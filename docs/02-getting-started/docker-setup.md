@@ -157,8 +157,8 @@ Seeding is idempotent (safe to restart the stack) and never runs in Production.
 ## Images
 
 - All seven service images are built from one Dockerfile template (see any `src/**/Dockerfile`):
-  - one `dotnet publish` on `mcr.microsoft.com/dotnet/sdk:10.0.401`;
-  - a runtime stage on `aspnet:10.0.12`, which is **Ubuntu 24.04**;
+  - one `dotnet publish` on `mcr.microsoft.com/dotnet/sdk:10.0.405`;
+  - a runtime stage on `aspnet:10.0.16`, which is **Ubuntu 24.04**;
   - run as the non-root UID/GID `999`;
   - a healthcheck on `/health/ready`.
 - Every image in `docker-compose.yml` uses an exact version tag, and Dependabot proposes updates.

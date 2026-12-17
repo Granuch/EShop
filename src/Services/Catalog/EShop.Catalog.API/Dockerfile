@@ -8,7 +8,7 @@
 # Build: restore, then publish
 # --------------------------------------------
 # Exact SDK version, so a rebuild is reproducible; Dependabot (docker ecosystem) proposes each new patch.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
 # Project files first, so the restore layer is reused until a .csproj changes. The list must hold every project
@@ -36,7 +36,7 @@ RUN dotnet publish "EShop.Catalog.API.csproj" \
 # --------------------------------------------
 # Runtime
 # --------------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS final
 
 # curl serves the HEALTHCHECK below and the compose healthchecks. The loop retries update + install together:
 # when the Ubuntu mirrors are unreachable, "apt-get update" only warns and exits 0, and the failure surfaces as

@@ -33,6 +33,7 @@ updates:
       dotnet-platform:
         patterns:
           - "Microsoft.AspNetCore.*"
+          - "Microsoft.Bcl.*"
           - "Microsoft.EntityFrameworkCore*"
           - "Microsoft.Extensions.*"
           - "Npgsql.EntityFrameworkCore*"
