@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="8.0.1" />
-    <PackageReference Include="MassTransit" Version="8.5.12" />
+    <PackageReference Include="MassTransit" Version="8.5.13" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

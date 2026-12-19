@@ -92,6 +92,13 @@ Each step runs even when an earlier one failed, so one run reports every problem
 An unset variable renders as an empty string, so a warning is treated as a failure. This means **a new `${VAR:?…}` in a
 compose file needs a matching line in `.env.example`**; no workflow edit is needed.
 
+A second step, `.github/scripts/otel-config-validate.sh`, runs the collector's own `validate` command on
+`infrastructure/otel-collector/otel-collector-config.yml` once for every `otel/opentelemetry-collector-contrib` tag
+pinned in `docker-compose.yml` or `deploy/`. compose and `deploy/` share that one file, and collector minors remove
+config keys: 0.167 rejects `resource_to_telemetry_conversion`, so Dependabot's bump from 0.165 (#162) would have
+crash-looped the production collector. CI never starts the collector, so this step is the only place such a break
+shows up before a deploy.
+
 ### manifests
 
 Runs `deploy/validate.sh` on the Kubernetes manifests in `deploy/` (see [deploy/README.md](../../deploy/README.md)):
@@ -259,6 +266,7 @@ bash .github/scripts/check-env-example.sh
 
 # compose-validate
 bash .github/scripts/ci-env.sh /tmp/ci.env && bash .github/scripts/compose-validate.sh /tmp/ci.env
+bash .github/scripts/otel-config-validate.sh
 
 # manifests (kubeconform and a kustomize on PATH, Python 3 with PyYAML)
 bash deploy/validate.sh
