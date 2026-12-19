@@ -94,7 +94,7 @@ services:
   # via spanmetrics connector, forwards traces to Jaeger.
   # ============================================
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.146.1
+    image: otel/opentelemetry-collector-contrib:0.167.0
     container_name: eshop-otel-collector
     restart: unless-stopped
     depends_on:

@@ -51,11 +51,14 @@ exporters:
     tls:
       insecure: true
 
-  # Expose span-derived metrics for Prometheus to scrape
+  # Expose span-derived metrics for Prometheus to scrape. Every resource attribute becomes a label.
+  # `included: ["*"]` is the documented equivalent of the old `resource_to_telemetry_conversion: enabled: true`,
+  # which collector 0.167 rejects at validation (feature gate exporter.prometheus.DisableResourceToTelemetryConversion).
+  # `resource_constant_labels` exists since collector 0.160, so keep every collector image at 0.160 or later.
   prometheus:
     endpoint: 0.0.0.0:8889
-    resource_to_telemetry_conversion:
-      enabled: true
+    resource_constant_labels:
+      included: ["*"]
 
 processors:
   batch:

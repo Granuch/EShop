@@ -114,6 +114,12 @@ jobs:
           bash .github/scripts/ci-env.sh "$RUNNER_TEMP/ci.env"
           bash .github/scripts/compose-validate.sh "$RUNNER_TEMP/ci.env"
 
+      - name: Validate the OTel collector config with every pinned collector image
+        # compose and deploy/ share one collector config; a collector bump that no longer accepts it would otherwise
+        # only show as a crash-looping collector after the deploy.
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/otel-config-validate.sh
+
   manifests:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
