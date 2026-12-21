@@ -1158,7 +1158,7 @@ services:
   # Seq - Centralized Structured Logging
   # ============================================
   seq:
-    image: datalust/seq:2025.1.14117
+    image: datalust/seq:2025.2.16202
     container_name: eshop-seq
     restart: unless-stopped
     ports:
