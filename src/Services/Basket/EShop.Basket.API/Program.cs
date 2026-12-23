@@ -87,8 +87,8 @@ try
         options.AddPolicy(OwnerOrReadPermissionRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrReadPermissionRequirement()));
     });
 
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles or from a permission claim. The staff-only endpoints ask for one directly.
+    // Decision Q4c: one policy per permission, held through a permission claim or
+    // through the Admin role. The staff-only endpoints ask for one directly.
     builder.Services.AddEShopPermissions();
     builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrReadPermissionHandler>();
 

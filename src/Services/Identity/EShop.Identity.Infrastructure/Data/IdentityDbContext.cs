@@ -117,6 +117,11 @@ public class IdentityDbContext : BaseIdentityDbContext<ApplicationUser, Applicat
         builder.Entity<IdentityUserClaim<string>>().ToTable("user_claims");
         builder.Entity<IdentityUserLogin<string>>().ToTable("user_logins");
         builder.Entity<IdentityUserToken<string>>().ToTable("user_tokens");
-        builder.Entity<IdentityRoleClaim<string>>().ToTable("role_claims");
+        builder.Entity<IdentityRoleClaim<string>>(entity =>
+        {
+            // What a role may do: one row per permission (RolePermissionResolver).
+            entity.ToTable("role_claims");
+            entity.HasIndex(claim => new { claim.RoleId, claim.ClaimType, claim.ClaimValue }).IsUnique();
+        });
     }
 }

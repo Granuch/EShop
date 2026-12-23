@@ -61,6 +61,7 @@ public class RefreshTokenHashingTests
             _repositoryMock.Object,
             _unitOfWorkMock.Object,
             Mock.Of<ICachedUserRolesService>(),
+            Mock.Of<IRolePermissionResolver>(),
             Mock.Of<IRevokedTokenCache>());
     }
 

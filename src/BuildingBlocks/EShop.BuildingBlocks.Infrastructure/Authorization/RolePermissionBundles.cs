@@ -1,12 +1,13 @@
 namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 
 /// <summary>
-/// Which permissions each role carries (decision Q4c: "permission claims with roles as bundles").
+/// Which permissions a role carries by code (decision Q4c: "permission claims with roles as bundles"): all of them for
+/// <c>Admin</c>, and nothing for any other.
 ///
 /// <para>
-/// This map is the <b>only</b> place a role is turned into what it may do. Adding a
-/// <c>Manager</c> or <c>Support</c> role later is an edit here plus a role row in Identity — no
-/// endpoint changes, because endpoints name permissions rather than roles.
+/// <b>Do not add a role here.</b> What the others carry is stored in Identity's database and reaches a service as
+/// <c>permission</c> claims in the token. A caller holds what this map and the token grant <i>together</i>, so a role
+/// that is in both would keep every permission named here after it was taken away in the database.
 /// </para>
 ///
 /// <para>
@@ -18,7 +19,7 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// </summary>
 public static class RolePermissionBundles
 {
-    /// <summary>The single administrator role that exists today.</summary>
+    /// <summary>The administrator role.</summary>
     public const string AdminRole = "Admin";
 
     private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> Bundles =
@@ -32,8 +33,7 @@ public static class RolePermissionBundles
 
     /// <summary>
     /// Whether <paramref name="role"/> carries <paramref name="permission"/>. An unknown role
-    /// carries nothing — a role that exists in Identity but not here grants no permission, which is
-    /// the safe direction.
+    /// carries nothing here; if it holds permissions, the token names them.
     /// </summary>
     public static bool Grants(string role, string permission)
         => Bundles.TryGetValue(role, out var permissions) && permissions.Contains(permission);

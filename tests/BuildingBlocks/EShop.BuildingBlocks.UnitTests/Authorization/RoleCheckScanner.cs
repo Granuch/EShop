@@ -13,8 +13,8 @@ internal sealed record RoleCheck(string File, int Line, string Code);
 /// <summary>
 /// Finds role checks in source text. It looks for the ways one can be written, not for the ways it is written today:
 /// every authorization API that takes a role, whatever its argument; every read of a role claim; every string equal to
-/// the name of a role with a bundle, which covers a policy named after it; every policy that admits "or an admin"; and
-/// every <c>IsAdmin</c>-style member.
+/// the name of a role that carries permissions from the start, which covers a policy named after it; every use of
+/// Identity's constants for those names; every policy that admits "or an admin"; and every <c>IsAdmin</c>-style member.
 ///
 /// <para>
 /// It works on text rather than on endpoint metadata because half of the checks are not on an endpoint: they sit in a
@@ -47,8 +47,9 @@ internal static class RoleCheckScanner
         new(@"\b(Default)?RoleClaimType\b", Options),
         new(@"\busing\s+(static\s+|\w+\s*=\s*)[\w.:]*\bClaimTypes\b", Options),
 
-        // The administrator role by its constant.
+        // The administrator role by its constant, and any role by Identity's.
         new(@"\bAdminRole\b", Options),
+        new(@"\bBuiltInRoles\b", Options),
 
         // IsAdmin(), isAdmin, RequesterIsAdmin: a role check's result, kept under a role's name.
         new(@"\b\w*[iI]sAdmin\w*", Options),
@@ -147,9 +148,14 @@ internal static class RoleCheckScanner
            // or compared. Looking one up ignores case, so the casing says nothing there.
            || (AnyRoleClaimName.IsMatch(literal.Value) && ClaimLookup.IsMatch(code[..literal.Start]));
 
-    // Read from the bundles, so a role added there is guarded from the same commit on.
-    private static bool IsKnownRole(string value)
-        => RolePermissionBundles.KnownRoles.Contains(value, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// The roles with a bundle, read from the bundles, and the ones that Identity creates with stored permissions. The
+    /// second list is written out because this project does not reference Identity; Identity's own tests compare the two.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KnownRoles =
+        [.. RolePermissionBundles.KnownRoles, "CatalogManager", "OrderManager", "Support"];
+
+    private static bool IsKnownRole(string value) => KnownRoles.Contains(value, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The text between the parenthesis at <paramref name="open"/> and the one that closes it.</summary>
     private static string ArgumentsAt(string code, int open)

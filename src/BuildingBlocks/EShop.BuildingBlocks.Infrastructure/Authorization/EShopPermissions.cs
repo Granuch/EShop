@@ -6,8 +6,8 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// <para>
 /// A permission names <b>what may be done</b>, not <b>who may do it</b>. That separation is the
 /// whole point: <c>RequireRole("Admin")</c> spread across six components means introducing a
-/// second operator class later is a change to every endpoint, whereas a permission is a change to
-/// <see cref="RolePermissionBundles"/> alone.
+/// second operator class later is a change to every endpoint, whereas with permissions it is a
+/// change to what Identity stores for a role, and to no code at all.
 /// </para>
 ///
 /// <para>
@@ -21,12 +21,11 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// </summary>
 public static class EShopPermissions
 {
-    /// <summary>The claim type carrying a permission directly, for a future per-user grant.</summary>
+    /// <summary>The claim type that carries a permission, one claim for each.</summary>
     /// <remarks>
-    /// Nothing issues this claim today — permissions are resolved from the caller's roles through
-    /// <see cref="RolePermissionBundles"/>. It is honoured from the start so that granting a
-    /// permission to one user later is an Identity-only change and touches no endpoint and no
-    /// policy.
+    /// Identity's <c>TokenService</c> writes it into the access token for every permission of the caller's roles that
+    /// <see cref="RolePermissionBundles"/> does not already grant, so an administrator's token has none. The same string
+    /// is the type of the rows in Identity's <c>role_claims</c> table: changing it would silently empty every stored role.
     /// </remarks>
     public const string ClaimType = "permission";
 

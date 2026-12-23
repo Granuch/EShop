@@ -70,8 +70,9 @@ that the admin panel's notification page is built on, and the operator actions o
 
 The three journal reads require the `notifications.read` **permission** policy, not the `Admin` role.
 Notification has never declared an `"Admin"` policy of its own, which is the case the permission
-model exists for; `RolePermissionBundles` maps `Admin` to every permission, so an existing
-administrator's token works unchanged, and a future operator role is a change to that one map.
+model exists for: the `Admin` role holds every permission, so an administrator's token works
+unchanged, and an operator role reaches the journal when its stored permissions include this one
+(`OrderManager` and `Support` do from the start).
 
 | Method | Path | Returns |
 |--------|------|---------|

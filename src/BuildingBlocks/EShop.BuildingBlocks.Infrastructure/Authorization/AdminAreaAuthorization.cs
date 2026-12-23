@@ -12,7 +12,7 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// an endpoint needs without copying every service's policy table, and a copy would drift. So it asks only whether
 /// the caller could be entitled to <i>anything</i> administrative, and the service still asks the exact question
 /// (<c>catalog.write</c>, <c>payments.refund</c>, the <c>Admin</c> role, …). Both must pass. A customer holds no
-/// permission and is refused at the gateway, as before; an operator whose role bundles only some permissions reaches
+/// permission and is refused at the gateway, as before; an operator whose role carries only some permissions reaches
 /// the service, which decides. <c>RequireRole("Admin")</c>, which this replaces at the gateway, refused such an
 /// operator even where the service would have admitted them.
 /// </para>

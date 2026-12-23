@@ -47,8 +47,8 @@ public record UserDto
     /// <summary>
     /// What <see cref="Roles"/> grant, in the vocabulary of <c>EShopPermissions</c>
     /// (frontend-contracts F-07), so a client can show or hide admin screens without knowing which
-    /// role carries which permission. Derived from the roles through the same table every service
-    /// authorizes against; the token itself carries no <c>permission</c> claim.
+    /// role carries which permission. Resolved the same way as for the access token, which names only
+    /// the permissions that the <c>Admin</c> role does not already imply.
     /// </summary>
     public List<string> Permissions { get; init; } = new();
 }

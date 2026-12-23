@@ -47,6 +47,7 @@ public class TokenServiceTransactionTests
             refreshRepo.Object,
             unitOfWork.Object,
             Mock.Of<ICachedUserRolesService>(),
+            Mock.Of<IRolePermissionResolver>(),
             Mock.Of<IRevokedTokenCache>());
 
         var oldToken = new RefreshTokenEntity

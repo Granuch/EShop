@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EShop.Identity.IntegrationTests.Helpers;
 
 /// <summary>
-/// Signs in a caller no login can produce while <c>Admin</c> is the only role that carries permissions: an account that
-/// exists, with exactly the permissions a test names. The endpoint policies read the token, so it gets such a caller as
+/// Signs in an account that exists with exactly the permissions a test names, whatever its roles hold: the caller whose
+/// token is older than the last change to their rights. The endpoint policies read the token, so it gets such a caller as
 /// far as the handler, which is where the rules about other accounts live.
 /// </summary>
 internal static class OperatorTokens

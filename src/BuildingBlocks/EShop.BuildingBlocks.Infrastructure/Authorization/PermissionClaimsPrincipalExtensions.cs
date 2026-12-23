@@ -10,7 +10,8 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// <b>This is the one place a caller is turned into a permission.</b> <see cref="PermissionAuthorizationHandler"/> and
 /// <see cref="AdminAreaAuthorizationHandler"/> both answer through it, so a policy and a check in a handler cannot
 /// disagree about the same caller. No service asks <see cref="RolePermissionBundles"/> what a role carries on its own;
-/// the only other reader is Identity's <c>RolePermissionResolver</c>, which reports the same answer to the client.
+/// the only other reader is Identity's <c>RolePermissionResolver</c>, which decides what a token has to carry and
+/// reports the same answer to the client.
 /// </para>
 /// </summary>
 public static class PermissionClaimsPrincipalExtensions

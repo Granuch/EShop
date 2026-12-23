@@ -93,11 +93,11 @@ reason: adding a route without listing its policy fails the build.
 
 Gateway authorization is defence in depth, not the enforcement point — every service re-checks the
 caller. On admin routes the gateway asks only **"does the caller hold any permission?"**
-(`AdminArea`, by a `permission` claim or a role bundle) and the service asks the exact question:
+(`AdminArea`, by a `permission` claim or the `Admin` role) and the service asks the exact question:
 `/api/v1/notifications/*` is `AdminArea` here and `notifications.read` (the journal) or
 `notifications.manage` (the operator actions) in Notification, and both must pass. Until
 2026-09-27 the gateway asked for the `Admin` role instead, which would have refused an operator
-whose role bundles only some permissions (frontend-contracts F-08); there is no `Admin` policy in
+whose role carries only some permissions (frontend-contracts F-08); there is no `Admin` policy in
 the gateway any more.
 
 An admin endpoint under a storefront prefix needs its own `AdminArea` route with a lower `Order`,

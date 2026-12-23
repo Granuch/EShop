@@ -276,9 +276,8 @@ try
             policy.Requirements.Add(new InternalServiceRequirement()));
     });
 
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission. The caller holds it by a permission claim, which TokenService writes
+    // for every role stored with permissions, or by the Admin role, which bundles every permission.
     builder.Services.AddEShopPermissions();
 
     builder.Services.AddSingleton<IAuthorizationHandler, InternalServiceAuthorizationHandler>();
@@ -437,13 +436,13 @@ try
                 {
                     Log.Information("Seeding default roles and admin user...");
                     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-                    await SeedData.SeedRolesAndAdminAsync(roleManager, userManager, app.Configuration, Log.Logger);
+                    await SeedData.SeedRolesAndAdminAsync(dbContext, roleManager, userManager, app.Configuration, Log.Logger);
                 }
                 else
                 {
                     // Seed default roles in all other non-testing environments
                     Log.Information("Seeding default roles...");
-                    await SeedData.SeedRolesAsync(roleManager, Log.Logger);
+                    await SeedData.SeedRolesAsync(dbContext, roleManager, Log.Logger);
                 }
 
                 Log.Information("Seeding completed successfully");

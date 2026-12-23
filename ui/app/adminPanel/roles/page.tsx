@@ -18,7 +18,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
   const session = await getAdminSession();
   if (!hasPermission(session, "users.read")) return <AccessDenied />;
 
-  // One page of 100 holds every role in practice (two exist by default); the API's own page is 50.
+  // One page of 100 holds every role in practice (five exist by default); the API's own page is 50.
   let roles: Role[];
   let total: number;
   try {
@@ -41,7 +41,10 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Roles" description="Admin holds every permission. Roles created here do not grant any yet." />
+      <PageHeader
+        title="Roles"
+        description="Admin holds every permission, and the operator roles hold a part of them. Roles created here do not grant any yet."
+      />
 
       {deleted && (
         <Alert role="status">

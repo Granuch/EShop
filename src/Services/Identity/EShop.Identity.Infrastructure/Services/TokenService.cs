@@ -28,6 +28,7 @@ public class TokenService : ITokenService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICachedUserRolesService _cachedUserRolesService;
+    private readonly IRolePermissionResolver _permissionResolver;
     private readonly IRevokedTokenCache _revokedTokenCache;
     private readonly ILogger<TokenService>? _logger;
 
@@ -45,6 +46,7 @@ public class TokenService : ITokenService
         IRefreshTokenRepository refreshTokenRepository,
         IUnitOfWork unitOfWork,
         ICachedUserRolesService cachedUserRolesService,
+        IRolePermissionResolver permissionResolver,
         IRevokedTokenCache revokedTokenCache,
         ILogger<TokenService>? logger = null)
     {
@@ -53,6 +55,7 @@ public class TokenService : ITokenService
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
         _cachedUserRolesService = cachedUserRolesService ?? throw new ArgumentNullException(nameof(cachedUserRolesService));
+        _permissionResolver = permissionResolver ?? throw new ArgumentNullException(nameof(permissionResolver));
         _revokedTokenCache = revokedTokenCache ?? throw new ArgumentNullException(nameof(revokedTokenCache));
         _logger = logger;
     }
@@ -81,6 +84,11 @@ public class TokenService : ITokenService
         };
 
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+
+        // The services know what Admin may do and nothing about any other role, so the token tells them the rest. That
+        // keeps them from asking Identity, and it is why a change to a role reaches its members with their next token.
+        var permissions = await _permissionResolver.GetTokenPermissionsAsync(roles, cancellationToken);
+        claims.AddRange(permissions.Select(permission => new Claim(EShopPermissions.ClaimType, permission)));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SecretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

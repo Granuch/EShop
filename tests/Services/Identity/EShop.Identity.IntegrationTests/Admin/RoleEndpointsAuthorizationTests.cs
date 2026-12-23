@@ -20,8 +20,7 @@ namespace EShop.Identity.IntegrationTests.Admin;
 /// <para>
 /// An administrator and a customer cannot show that: one holds every permission, the other none. So every endpoint is
 /// also asked by a caller who holds exactly what it names, and by one who holds everything <b>except</b> one of those
-/// permissions. The tokens are signed here, because no login can produce such a caller while <c>Admin</c> is the only
-/// role that carries permissions.
+/// permissions. The tokens are signed here, so a caller needs neither a role nor an account made for each such set.
 /// </para>
 ///
 /// <para>

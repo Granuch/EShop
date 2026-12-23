@@ -74,8 +74,8 @@ try
         options.AddPolicy("Authenticated", policy => policy.RequireAuthenticatedUser());
     });
 
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles, plus AdminArea ("holds any permission"). Every admin YARP route uses
+    // Decision Q4c: one policy per permission, held through a permission claim or
+    // through the Admin role, plus AdminArea ("holds any permission"). Every admin YARP route uses
     // AdminArea rather than the Admin role (frontend-contracts F-08/F-45): the gateway asks whether the
     // caller is an operator at all, and the service asks the exact question. There is deliberately no
     // "Admin" policy here any more, so a route that names it fails YARP's config validation at startup.

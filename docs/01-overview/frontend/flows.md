@@ -389,7 +389,7 @@ sequenceDiagram
   `/reset-password` page ([`POST /admin/users`](identity.md#post-apiv1adminusers)). Build one reset-password page,
   not two.
 - **A role change is not retroactive on an issued token.** `PUT /{id}/roles` changes what the *next* login's token
-  contains; a session already open keeps its old `roles` claim for up to 15 minutes. Don't promise "permissions
+  contains; a session already open keeps its old roles and permissions for up to 15 minutes. Don't promise "permissions
   applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
   once, so a client that refreshes its menu from the profile can show a screen the old token cannot yet open (403)
   until the token is refreshed or the user logs in again. The shop's admin panel says so on that 403.

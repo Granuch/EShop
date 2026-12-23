@@ -345,12 +345,14 @@ Introduce a named permission model, `EShopPermissions` (`BuildingBlocks.Infrastr
 where the permission string **is** the ASP.NET Core policy name, so there is no second table that
 can drift out of sync with the code. `RolePermissionBundles` maps the existing `Admin` role to all
 15 permissions. A caller is authorized for a permission if they present either an explicit
-`permission` claim **or** a role claim with a bundle that includes it — so every existing
-role-based token keeps working unmodified. `AddEShopPermissions()` is called in all seven
+`permission` claim **or** the `Admin` role claim — so every existing
+role-based token keeps working unmodified. Since 2026-12-23 the permissions of every other role are
+rows in Identity's `role_claims` table, and Identity writes them into the access token as `permission`
+claims; `Admin` stays in code and cannot be edited. `AddEShopPermissions()` is called in all seven
 components (the gateway and all six services). The service layer is where a permission is
 actually checked. The gateway's admin routes use one coarse policy, `AdminArea` ("holds at least
-one permission", by claim or bundle), rather than a role: until 2026-09-27 they required the
-`Admin` role, which would have turned away an operator whose role bundles only some permissions
+one permission", by claim or by the `Admin` role), rather than a role: until 2026-09-27 they required the
+`Admin` role, which would have turned away an operator whose role carries only some permissions
 even where the service admits them (frontend-contracts F-08).
 
 ### Consequences
@@ -364,6 +366,8 @@ even where the service admits them (frontend-contracts F-08).
   2026-12-23, and a unit test over the source (`RoleCheckGuardTests`) fails on a new one. See
   [Security Architecture — Permission Model](security-architecture.md#permission-model).
 - Existing role-based tokens and the `Admin` role continue to work with no migration.
+- A role can be given other permissions without a deploy, and no service has to ask Identity about it:
+  the claim it already accepted carries the answer.
 
 **Negative:**
 - Two authorization layers (gateway `AdminArea` gate, service permission check) apply to every
@@ -371,11 +375,11 @@ even where the service admits them (frontend-contracts F-08).
   its own `AdminArea` route; each service's integration suite checks that against the gateway's
   shipped route table (`EveryAdminEndpoint_IsBehindTheGatewaysAdminGate`), so a missing one fails
   the build.
-- No component issues a `permission` claim today. A client learns what it may do from the
-  `permissions` list on the login response and on `GET /api/v1/account/profile`, which Identity
-  derives from the caller's roles through the same `RolePermissionBundles` table the services
-  authorize against (added 2026-09-27, frontend-contracts F-07). Until then a client could only
-  infer capabilities from `user.roles`.
+- An operator's token grows with the permissions of their roles, by about 350 characters if a role holds
+  all 15. An administrator's and a customer's do not: neither needs a `permission` claim.
+- What a role grants is no longer visible in the code, except for `Admin`. A client learns what it may do
+  from the `permissions` list on the login response and on `GET /api/v1/account/profile` (added
+  2026-09-27, frontend-contracts F-07), which come from the same lookup as the token's claims.
 
 **Risks:**
 - The gateway's gate is deliberately coarse: an operator holding any permission reaches every
@@ -384,7 +388,7 @@ even where the service admits them (frontend-contracts F-08).
   `GET /categories/{id}/stats` had no gateway gate at all until 2026-09-27 (frontend-contracts
   F-44, F-45). See [Security Architecture — Permission Model](security-architecture.md#permission-model).
 - A role deletion or role-membership change is not retroactive on an already-issued access token: a
-  caller can act on a permission bundle they were just stripped of until the token expires. The window
+  caller can act on permissions they were just stripped of until the token expires. The window
   was an hour, and has been 15 minutes since 2026-12-23. They cannot use it to get the role back,
   because Identity reads the caller's rights from the database before it changes an account or a role.
 
@@ -397,8 +401,18 @@ incremental adoption path for the admin panel's staged rollout.
 
 #### Per-endpoint ad-hoc policy names, no central permission catalogue
 Pros: no upfront design, fastest to add a single endpoint.  
-Cons: the exact failure mode `RolePermissionBundles` was built to avoid — policy-name drift between
+Cons: the exact failure mode `EShopPermissions` was built to avoid — policy-name drift between
 services, and no single place to see what `Admin` actually grants.
+
+#### Keep every role's permissions in code
+Pros: one table that every component already has, checked by tests; short tokens.  
+Cons: a new role, or one more permission for an existing one, is a change in the code and a deploy of all
+seven components. This is how it worked until 2026-12-23.
+
+#### Services ask Identity what a role grants
+Pros: a change takes effect at once.  
+Cons: every service would depend on Identity, or on a shared cache, for each admin request. The token
+already carries the answer and lives 15 minutes.
 
 ---
 

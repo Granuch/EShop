@@ -1,11 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using EShop.Identity.Application.Security;
-using EShop.Identity.IntegrationTests.Fixtures;
 using EShop.Identity.IntegrationTests.Helpers;
-using EShop.Identity.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
-using static EShop.Identity.IntegrationTests.Infrastructure.OperatorRolesApiFactory;
+using static EShop.Identity.IntegrationTests.Helpers.CustomRoles;
 
 namespace EShop.Identity.IntegrationTests.Admin;
 
@@ -20,17 +18,14 @@ public class OperatorRoleTests : IntegrationTestBase
 {
     private const string Users = "/api/v1/admin/users";
     private const string Roles = "/api/v1/roles";
-
-    protected override async Task<IdentityApiFactory> CreateFactoryAsync() => await OperatorRolesApiFactory.CreateAsync();
+    private const string Password = "Test@123456";
 
     [OneTimeSetUp]
     public async Task CreateRolesAsync()
     {
-        using var admin = await SeededAdminAsync();
         foreach (var name in Permissions.Keys)
         {
-            using var response = await admin.PostAsJsonAsync(Roles, new { Name = name });
-            response.EnsureSuccessStatusCode();
+            await CustomRoles.CreateAsync(Factory.Services, name);
         }
     }
 
@@ -146,7 +141,7 @@ public class OperatorRoleTests : IntegrationTestBase
         {
             if (allowed)
             {
-                (await admin.PostAsJsonAsync(Roles, new { Name = name })).EnsureSuccessStatusCode();
+                await CustomRoles.CreateAsync(Factory.Services, name);
             }
         }
     }
@@ -189,8 +184,16 @@ public class OperatorRoleTests : IntegrationTestBase
         }
     }
 
+    /// <summary>Signed in for real, so what the token allows and what the guard reads both come from the stored role.</summary>
     private async Task<HttpClient> OperatorAsync(string role)
-        => Factory.CreateOperatorClient(await CreateTestUserAsync(role: role), permissions: Permissions[role]);
+    {
+        var email = $"{role}-{Guid.NewGuid():N}@test.com";
+        await CreateTestUserAsync(email, Password, role);
+
+        var client = Factory.CreateClient();
+        client.SetBearerToken(await client.GetAccessTokenAsync(email, Password));
+        return client;
+    }
 
     private async Task<HttpClient> SeededAdminAsync()
         => Factory.CreateOperatorClient(

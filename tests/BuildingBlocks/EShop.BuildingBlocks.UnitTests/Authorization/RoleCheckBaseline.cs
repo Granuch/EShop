@@ -17,8 +17,9 @@ internal static class RoleCheckBaseline
     public const string Remaining = "";
 
     /// <summary>
-    /// Role vocabulary that is not an access decision and stays: the one place a role becomes permissions, the token's
-    /// own role claims, and Identity managing the roles themselves.
+    /// Role vocabulary that is not an access decision and stays: the two places a role becomes permissions, the token's
+    /// own role claims, and Identity managing the roles themselves: their names, their starting permissions, which of them
+    /// cannot be deleted.
     /// </summary>
     public const string Permitted = """
         src/BuildingBlocks/EShop.BuildingBlocks.Infrastructure/Authorization/PermissionClaimsPrincipalExtensions.cs
@@ -32,11 +33,23 @@ internal static class RoleCheckBaseline
         src/Services/Identity/EShop.Identity.API/Program.cs
           1 x options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
         src/Services/Identity/EShop.Identity.Application/Roles/Commands/DeleteRole/DeleteRoleCommandHandler.cs
-          1 x private static readonly string[] SystemRoles = ["Admin", "User"];
+          1 x if (BuiltInRoles.Contains(role.Name))
+        src/Services/Identity/EShop.Identity.Domain/Security/BuiltInRoles.cs
+          1 x public static class BuiltInRoles
+          1 x public const string Admin = "Admin";
+          1 x public const string CatalogManager = "CatalogManager";
+          1 x public const string OrderManager = "OrderManager";
+          1 x public const string Support = "Support";
+        src/Services/Identity/EShop.Identity.Infrastructure/Data/OperatorRoleDefaults.cs
+          1 x new(BuiltInRoles.CatalogManager,
+          1 x new(BuiltInRoles.OrderManager,
+          1 x new(BuiltInRoles.Support,
         src/Services/Identity/EShop.Identity.Infrastructure/Data/SeedData.cs
-          1 x var roles = new[] { "Admin", "User" };
+          1 x var roles = new[] { BuiltInRoles.Admin, BuiltInRoles.User };
           1 x FirstName = "Admin",
-          1 x await userManager.AddToRoleAsync(adminUser, "Admin");
+          1 x await userManager.AddToRoleAsync(adminUser, BuiltInRoles.Admin);
+        src/Services/Identity/EShop.Identity.Infrastructure/Services/RolePermissionResolver.cs
+          1 x .Where(role => !BuiltInRoles.HasFixedPermissions(role))
         src/Services/Identity/EShop.Identity.Infrastructure/Services/TokenService.cs
           1 x claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
         """;

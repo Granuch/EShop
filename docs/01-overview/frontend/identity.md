@@ -161,8 +161,8 @@ Checks the credentials and returns a token pair. Source: `LoginCommand`.
   counter. Refusals count as failed attempts, as described in [Failed logins and lockout](#failed-logins-and-lockout),
   except `Auth.EmailNotConfirmed`: the credentials were right, so it is not counted.
 - **Permissions.** Use `user.permissions` to decide which admin screens and actions to show, and `user.roles` only to
-  display the role names. Do not decode the JWT for either: it carries the roles under a long claim type and no
-  permissions at all ([conventions.md §4](conventions.md#claims-and-roles), [§5](conventions.md#5-permissions-and-admin-access)).
+  display the role names. Do not decode the JWT for either: it carries the roles under a long claim type, and an
+  administrator's names no permission at all ([conventions.md §4](conventions.md#claims-and-roles), [§5](conventions.md#5-permissions-and-admin-access)).
 - **Email verification.** `user.emailConfirmed` says whether the address is confirmed; the access token carries the same
   value as its `email_verified` claim. See [Email verification and ordering](#email-verification-and-ordering).
 
@@ -572,8 +572,8 @@ The permission lets a caller use an endpoint. These rules then look at the accou
    deleting or locking them, is 409 `User.LastAdministrator`. An administrator who is deactivated, deleted or locked, or
    who was invited and has not set a password yet, does not count as remaining.
 
-An administrator holds everything, so only the third rule can stop them. `Admin` is the only role that carries permissions
-today, so an ordinary operator can work with customers' accounts and with nothing of an administrator's.
+An administrator holds everything, so only the third rule can stop them. An operator can work with customers' accounts, and
+with a colleague's when they hold everything the colleague does.
 
 - **The caller's rights are read from the database**, not from their token. Someone who has just lost a role cannot use
   a token that still names it to take it back, and a deactivated or locked caller holds nothing here.
@@ -884,12 +884,15 @@ One page of roles, sorted by name, as a
 
 ```json
 {"items":[{"id":"c12baa2c-f292-417f-b1da-69a5131be679","name":"Admin","description":"Admin role for the application"},
+ {"id":"0f6c1f0e-6a55-4f0c-9d5e-3b7a2c1d8e41","name":"CatalogManager","description":"Manages products and categories"},
+ …
  {"id":"82dbd2dd-d48a-4c02-a8ea-f671ff07c725","name":"User","description":"User role for the application"}],
- "pageNumber":1,"pageSize":50,"totalCount":2,"totalPages":1,"hasPreviousPage":false,"hasNextPage":false}
+ "pageNumber":1,"pageSize":50,"totalCount":5,"totalPages":1,"hasPreviousPage":false,"hasNextPage":false}
 ```
 
 **Query** ([`RoleListQuery`](#rolelistquery)): `pageNumber` (default 1, ≥ 1) and `pageSize` (default **50**, 1–100).
-Only two roles exist by default, so one request without parameters normally returns them all.
+Five roles exist by default ([conventions.md §5](conventions.md#the-roles-that-exist-from-the-start)), so one request
+without parameters normally returns them all.
 
 | Status | `errorCode` | When |
 |---|---|---|
@@ -902,8 +905,8 @@ spaces, `_` and `-`) and `description` (optional, at most 250 characters).
 
 **201** [`Role`](#role). `Location` names the internal host (F-32).
 
-A new role grants **no permissions**: only `Admin` has a permission bundle
-([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
+A new role grants **no permissions**, and no endpoint can give it any yet
+([conventions.md §5](conventions.md#the-roles-that-exist-from-the-start)).
 
 | Status | `errorCode` | When |
 |---|---|---|
@@ -931,7 +934,7 @@ no longer list it (F-33 fixed that for tokens: a member's cached role list used 
 
 | Status | `errorCode` | When |
 |---|---|---|
-| 400 | `Role.CannotDelete` | `Admin` or `User` |
+| 400 | `Role.CannotDelete` | `Admin`, `User`, `CatalogManager`, `OrderManager` or `Support` |
 | 403 | `Role.HigherAccess` | The role carries a permission the caller does not hold |
 | 404 | `Role.NotFound` | |
 | 400 | `Role.DeleteFailed` | ASP.NET Identity refused it. From source, not observed |
@@ -1042,7 +1045,7 @@ A union of two shapes. Branch on `requires2FA`.
 Source: `UserDto`. `id`, `email`, `firstName`, `lastName` (strings), `emailConfirmed` (boolean: whether the address is
 confirmed, the same value as the token's `email_verified` claim), `roles` (string[]) and `permissions` (string[]:
 what the roles grant, each [permission](conventions.md#the-permission-vocabulary) once, in the vocabulary's order;
-empty for a role with no bundle).
+empty when none of them holds any).
 
 #### RefreshTokenRequest
 

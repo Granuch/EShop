@@ -24,10 +24,11 @@ that it could not answer. Shared rules (errors, auth, CORS) are in [conventions.
 | `GET /api/v1/admin/settings` | permission `system.manage` | Ordering and Payment check `system.manage` again |
 | `GET /api/v1/admin/feature-flags` | permission `system.manage` | Payment checks `system.manage` again |
 
-- The gateway forwards the caller's bearer token to the services, so the service half is a real second check. Today
-  only the `Admin` role holds these permissions ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
-- Anonymous → **401**, a signed-in non-admin → **403**, both from the gateway with an empty body (verified on all
-  four).
+- The gateway forwards the caller's bearer token to the services, so the service half is a real second check. Of the
+  roles that exist from the start, only `Admin` holds these permissions
+  ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
+- Anonymous → **401**, a signed-in caller without the permission → **403**, both from the gateway with an empty body
+  (verified on all four).
 - **Rate limit:** the gateway's global limiter only (100 requests per 60 s per client IP). Each call also costs one
   request per service it reads, against that service's own global limiter.
 

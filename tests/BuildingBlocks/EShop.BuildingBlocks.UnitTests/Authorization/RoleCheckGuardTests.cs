@@ -78,6 +78,8 @@ public class RoleCheckGuardTests
     [TestCase("""const string Name = @"Admin";""", TestName = "Finds_TheRoleNameInAVerbatimString")]
     [TestCase("const string Name = \"\"\"Admin\"\"\";", TestName = "Finds_TheRoleNameInARawString")]
     [TestCase("""if (roles.Contains(RolePermissionBundles.AdminRole)) return;""", TestName = "Finds_TheRoleConstant")]
+    [TestCase("""if (roles.Contains(BuiltInRoles.Support)) return;""", TestName = "Finds_IdentitysRoleConstants")]
+    [TestCase("""if (role == "OrderManager") return;""", TestName = "Finds_AnOperatorRolesName")]
     [TestCase("""public static bool IsAdmin(this ClaimsPrincipal user) => Check(user);""", TestName = "Finds_AnIsAdminHelper")]
     [TestCase("""if (!request.RequesterIsAdmin) return;""", TestName = "Finds_AnIsAdminFlag")]
     [TestCase("""app.MapGet("/x", H).RequireAuthorization("OrderOwnerOrAdmin");""", TestName = "Finds_AnOwnerOrAdminPolicy")]
@@ -109,9 +111,10 @@ public class RoleCheckGuardTests
     }
 
     [Test]
-    public void EveryRoleWithABundle_IsARoleNameToTheScanner()
+    public void EveryRoleThatStartsWithPermissions_IsARoleNameToTheScanner()
     {
-        foreach (var role in RolePermissionBundles.KnownRoles)
+        Assert.That(RoleCheckScanner.KnownRoles, Is.SupersetOf(RolePermissionBundles.KnownRoles));
+        foreach (var role in RoleCheckScanner.KnownRoles)
         {
             Assert.That(RoleCheckScanner.ScanCode("File.cs", $"Require(\"{role}\");"), Has.Count.EqualTo(1), role);
         }

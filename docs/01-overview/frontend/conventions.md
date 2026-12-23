@@ -485,12 +485,15 @@ The JWT carries:
   `POST /api/v1/orders` require `true`; `user.emailConfirmed` in the login response carries the same value;
 - `iss` `EShop.Identity` and `aud` `EShop.Services`;
 - `exp`;
-- the role under the long claim type `http://schemas.microsoft.com/ws/2008/06/identity/claims/role`.
+- the role under the long claim type `http://schemas.microsoft.com/ws/2008/06/identity/claims/role`;
+- `permission`, only for someone in a role other than `Admin` that holds permissions: a string for one, an array for
+  several. An administrator's token does not have it, although they hold everything.
 
-It has no `iat`, `nbf` or `permission` claims.
+It has no `iat` or `nbf` claims.
 
 **Use `user.permissions` and `user.roles` from the login response**, not the decoded token. The role claim's type is
-the long URI above, it is a string for one role but an array for several, and the token carries no permissions.
+the long URI above, it is a string for one role but an array for several, and an administrator's token names no
+permission at all.
 `GET /api/v1/account/profile` returns the same two lists ([§5](#5-permissions-and-admin-access)).
 
 > **Token storage (recommendation for Next.js).**
@@ -512,7 +515,7 @@ the long URI above, it is a string for one role but an array for several, and th
 Admin endpoints are authorized at **two layers**:
 
 1. **The gateway route policy.** This is anonymous, signed in, or **`AdminArea`** ([§1](#gateway-route-table)):
-   the caller holds **at least one** of the permissions below, through a role bundle or a `permission` claim. The
+   the caller holds **at least one** of the permissions below, through the `Admin` role or a `permission` claim. The
    gateway does not know which permission an endpoint needs; it only turns away callers who hold none, such as a
    customer.
 2. **The service policy.** This is a named **permission**, never a role, and it is checked inside the service.
@@ -524,15 +527,16 @@ apart and does not need to.
 
 ### The permission vocabulary
 
-There are 15 permissions. A caller holds a permission through a role bundle. **Today the only bundle is `Admin`, and
-it holds all 15.** The default `User` role holds none.
+There are 15 permissions. A caller holds one through a role: `Admin` holds all 15 and always will, the default `User`
+role holds none and never will, and any other role holds whatever Identity has stored for it.
 
 **What the caller holds** is in `user.permissions` on the login response and in `permissions` on
 `GET /api/v1/account/profile` ([identity.md](identity.md#post-apiv1authlogin)): each permission once, in the order of
-the table below, and `[]` for a customer. Identity computes it from the caller's roles with the same table the services
-authorize against, so show an admin screen exactly when it lists the permission that screen's endpoints need. The
-access token itself carries no `permission` claim. The link to the admin panel is for everyone whose list is not empty.
-Never decide by the name of a role: `Admin` will not stay the only one that carries permissions.
+the table below, and `[]` for a customer. Identity computes it from the caller's roles in the same way as for the
+access token, so show an admin screen exactly when it lists the permission that screen's endpoints need.
+The link to the admin panel is for everyone whose list is not empty. Never decide by the name of a role: what a role
+holds can change at any time, except for `Admin` and `User`. The change reaches the role's members with their next
+token, so within 15 minutes.
 
 | Permission | Grants |
 |---|---|
@@ -569,6 +573,22 @@ endpoint uses.
 that holds more than the caller, and the removal of the last administrator
 ([identity.md, "Who may change whom"](identity.md#who-may-change-whom)).
 
+### The roles that exist from the start
+
+| Role | Permissions | Can be changed | Can be deleted |
+|---|---|---|---|
+| `Admin` | all 15 | no | no |
+| `User` | none | no | no |
+| `CatalogManager` | `catalog.read`, `catalog.write` | yes | no |
+| `OrderManager` | `catalog.read`, `orders.read`, `orders.write`, `payments.read`, `users.read`, `notifications.read` | yes | no |
+| `Support` | `catalog.read`, `orders.read`, `payments.read`, `users.read`, `notifications.read`, `baskets.read` | yes | no |
+
+The lists for the last three are what the role is created with. Refunds, accounts, roles, the audit trail and the system
+screens are in none of them. On a database that already had a role with one of these names, that role stays as it was,
+without permissions.
+
+There is no endpoint yet that shows or changes what a role holds.
+
 ### What an admin screen needs
 
 | Screen | Gateway | Service |
@@ -588,9 +608,8 @@ that holds more than the caller, and the removal of the last administrator
 | Audit log | the gateway itself | `audit.read` |
 | System (health, settings, flags) | the gateway itself | `system.manage` |
 
-Today `AdminArea` and the `Admin` role admit the same people, because `Admin` is the only role with a bundle. A
-future role that bundles only some permissions passes the gateway on every admin path, and each service then admits it
-exactly where it holds the permission the endpoint names.
+An operator who holds only some permissions passes the gateway on every admin path, and each service then admits them
+exactly where they hold the permission the endpoint names.
 
 ---
 

@@ -55,7 +55,8 @@ Issue tokens with `tests/Shared/TestAccessToken.cs`, which is linked into the in
 all six services. It signs a token with any roles and any `permission` claims,
 including a role name that exists nowhere. Test an admin endpoint with the permission and no role, and with a different
 permission: a suite that signs in only as `Admin` cannot tell a permission check from a role check. Identity's suite
-signs in for real, and uses the helper only for callers no login can produce yet, such as one with `users.read` alone.
+signs in for real: its `CustomRoles` helper stores a role with any permissions, and a login then produces the token.
+It signs a token itself only for a caller whose token and stored rights differ, or for a long list of permission sets.
 
 What a component does with an expired, unsigned, wrongly signed or misaddressed token is tested in one place,
 `tests/Shared/AccessTokenValidationContract.cs`. Each of the seven integration suites derives an

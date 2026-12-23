@@ -70,24 +70,45 @@ for the decision record (context, alternatives considered, and the risks accepte
 Every admin endpoint is authorized by a fine-grained permission layer,
 `EShopPermissions` (`BuildingBlocks/…/Authorization/`): 15 named permissions
 (`users.read`, `users.manage`, `payments.write`, `system.manage`, `audit.read`, …), where the
-permission string **is** the policy name. `RolePermissionBundles` maps the `Admin` role to all 15,
-so a caller is granted a permission by either an explicit `permission` claim or an `Admin` role
-claim — existing role-based tokens keep working with no re-issue needed. `AddEShopPermissions()` is
-called in all seven components (gateway + six services).
+permission string **is** the policy name. A caller holds a permission by an `Admin` role claim, which
+carries all 15, or by a `permission` claim, which Identity writes into the token for every other role.
+`AddEShopPermissions()` is called in all seven components (gateway + six services).
+
+**What a role may do** comes from one of two places:
+
+| Role | Its permissions | Can they change |
+|---|---|---|
+| `Admin` | All 15, in code (`RolePermissionBundles`), so every component knows them | No |
+| `User` | None. Every customer has this role, so anything stored for it is ignored | No |
+| Any other | One row per permission in Identity's `role_claims` table | Yes, without a deploy |
+
+Identity reads the table each time it issues a token (`RolePermissionResolver`) and adds the permissions
+the role names do not already say. The other components never ask Identity and never look a role up. An
+administrator's token and a customer's carry no `permission` claim. A stored value that is not in
+`EShopPermissions` is ignored.
+
+**Do not add a second role to `RolePermissionBundles`.** A caller's rights are what the code and the token
+grant together, so a permission taken away from that role in the database would keep working.
+
+**Operator roles.** Identity creates three at startup when they do not exist, with a starting set
+(`OperatorRoleDefaults`): `CatalogManager`, `OrderManager` and `Support`
+([their permissions](../01-overview/frontend/conventions.md#the-roles-that-exist-from-the-start)). After that the table
+decides: a later start changes nothing in them, and they cannot be deleted. A role of the same name that was there
+before is left as it is, without permissions, so its members gain nothing by the name.
 
 Code that decides about a caller outside a policy asks `user.HasPermission(EShopPermissions.X)`. The
 policies answer through the same method, so the two cannot disagree. An anonymous caller holds
-nothing, and neither does a role that has no bundle; permissions carried in the token count whatever
-the role is called.
+nothing, and neither does a role name other than `Admin`; permissions carried in the token count
+whatever the role is called.
 
 Holding a write permission does not grant the matching read one. `EShopPermissions.RequiredRead`
 names the read each acting permission needs, and `EShopPermissions.MissingReads(...)` reports what a
-set of permissions lacks. A test applies it to every role bundle.
+set of permissions lacks. Tests apply it to the `Admin` bundle and to the starting sets.
 
 Two layers apply independently and both must pass:
 - **Gateway layer**: every admin route requires `AdminArea` at the route level
   (`AuthorizationPolicy: AdminArea` in the YARP route table): the caller must hold **at least one**
-  permission, by a `permission` claim or a role bundle. This is a coarse gate — the gateway does not
+  permission, by a `permission` claim or the `Admin` role. This is a coarse gate — the gateway does not
   know which permission an endpoint needs and leaves that to the service. Admin paths under a
   storefront prefix (Ordering's list, stats, notes, history, ship and deliver; Payment's list,
   settle, offline, stats, export, simulation, webhook replay, events and refund; Catalog's
@@ -114,7 +135,7 @@ Two layers apply independently and both must pass:
 (`tests/BuildingBlocks/EShop.BuildingBlocks.UnitTests/Authorization/`) reads all of `src` and fails
 when one appears. `RoleCheckBaseline` beside it has two lists: `Remaining`, the old checks, now empty,
 and `Permitted`, the few places that name a role without deciding access by it, such as the bundle
-table and the seed data.
+table, the names of the built-in roles (`BuiltInRoles`) and the seed data.
 
 **No self-promotion.** A policy sees that the caller has `users.manage` or
 `roles.manage`, not whom the request is about, and either permission would otherwise be a way to become an
@@ -138,13 +159,12 @@ Refusals are ordinary results with an `errorCode`, and the audit trail records t
   any signed-in (or any) caller. Each service's integration suite reads the gateway's shipped route
   table and fails if one of its admin endpoints lands on a route without `AdminArea`
   (`EveryAdminEndpoint_IsBehindTheGatewaysAdminGate`), so the gap cannot reopen silently.
-- **Permissions are reported, not carried.** Access tokens carry no `permission` claim. The login
-  response's `user.permissions` and `GET /api/v1/account/profile`'s `permissions` list what the
-  caller's roles grant, computed from the same `RolePermissionBundles` table the services
-  authorize against, so the UI and the services cannot disagree about the bundle. They report the
-  roles held *now*, which after a role change can differ from the roles in a token already issued.
+- **What the client is told can be newer than the token it holds.** The login response's
+  `user.permissions` and `GET /api/v1/account/profile`'s `permissions` come from the same resolver as the
+  token's claims, so all three agree when they are issued. The profile then follows a role change at
+  once, and the token does not.
 - **A role change and a role deletion are not retroactive on an already-issued token.** It keeps the
-  old roles until it expires, 15 minutes at most. Identity's own rules about accounts and roles do not
+  old roles and permissions until it expires, 15 minutes at most. Identity's own rules about accounts and roles do not
   rely on it (see "No self-promotion" above).
 - **The admin panel only mirrors these checks.** It shows a section, a form or the link to itself by the
   `permissions` list of the profile, never by a role name, and every page and server action checks again

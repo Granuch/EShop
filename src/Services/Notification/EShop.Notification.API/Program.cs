@@ -85,7 +85,7 @@ try
     // ---------------------------------------------------------------------------------------------------------
     builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through RolePermissionBundles.
+    // Decision Q4c: one policy per permission, held through a permission claim or through the Admin role.
     // Notification deliberately declares NO "Admin" policy — it has never had one, and the root guide's rule is to
     // reach for a permission exactly here. The journal endpoints require notifications.read; an Admin token carries
     // every permission through the bundle, so nothing has to be granted for an existing administrator to use them.

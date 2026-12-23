@@ -25,9 +25,8 @@ public sealed class PermissionRequirement : IAuthorizationRequirement
 
 /// <summary>
 /// Grants a <see cref="PermissionRequirement"/> when
-/// <see cref="PermissionClaimsPrincipalExtensions.HasPermission"/> is true: by a <c>permission</c> claim — nothing
-/// issues one today, but honouring it from the start means granting one later is an Identity-only change — or by a
-/// role bundle, which is how every administrator is authorized today.
+/// <see cref="PermissionClaimsPrincipalExtensions.HasPermission"/> is true: by the <c>Admin</c> role's bundle, or by a
+/// <c>permission</c> claim, which is how an operator in any other role is authorized.
 ///
 /// <para>
 /// <b>Registered as a singleton and it must stay stateless.</b> Ordering audit H1 was a singleton
