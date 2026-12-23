@@ -59,6 +59,15 @@ so a caller is granted a permission by either an explicit `permission` claim or 
 claim — existing role-based tokens keep working with no re-issue needed. `AddEShopPermissions()` is
 called in all seven components (gateway + six services).
 
+Code that decides about a caller outside a policy asks `user.HasPermission(EShopPermissions.X)`. The
+policies answer through the same method, so the two cannot disagree. An anonymous caller holds
+nothing, and neither does a role that has no bundle; permissions carried in the token count whatever
+the role is called.
+
+Holding a write permission does not grant the matching read one. `EShopPermissions.RequiredRead`
+names the read each acting permission needs, and `EShopPermissions.MissingReads(...)` reports what a
+set of permissions lacks. A test applies it to every role bundle.
+
 Two layers apply independently and both must pass:
 - **Gateway layer**: every admin route requires `AdminArea` at the route level
   (`AuthorizationPolicy: AdminArea` in the YARP route table): the caller must hold **at least one**
@@ -74,8 +83,10 @@ Two layers apply independently and both must pass:
   `payments.read`/`payments.write`; Notification's: `notifications.read`/`notifications.manage`;
   Catalog's/Ordering's system endpoints: `system.manage`; every service's own audit endpoint:
   `audit.read`) or, on endpoints that predate the permission model and have not been migrated, the
-  `Admin` role directly (Payment's refund, settle and simulation endpoints; two of Basket's outbox
-  endpoints).
+  `Admin` role directly (Catalog's product and category management; Ordering's list, stats, notes,
+  history, ship and deliver; Payment's refund, settle and simulation endpoints; Identity's `/roles`;
+  two of Basket's outbox endpoints). The owner-or-admin rules on a customer's orders, payments and
+  basket, and Catalog's visibility of drafts, also still ask for the role.
 
 **Known gaps, not yet fixed (docs-only findings, tracked for a decision):**
 - **A new admin endpoint under a storefront prefix needs its own gateway route.** The storefront
@@ -260,4 +271,4 @@ Mitigation is distributed across gateway policy, service validation, configurati
 ---
 
 **Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Last Updated**: 2026-12-23

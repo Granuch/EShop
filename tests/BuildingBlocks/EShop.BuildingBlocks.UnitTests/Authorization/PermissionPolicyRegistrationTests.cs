@@ -84,4 +84,16 @@ public class PermissionPolicyRegistrationTests
             RolePermissionBundles.PermissionsFor(RolePermissionBundles.AdminRole),
             Is.EquivalentTo(EShopPermissions.All));
     }
+
+    [Test]
+    public void EveryBundle_ThatActsOnData_CanAlsoReadIt()
+    {
+        foreach (var role in RolePermissionBundles.KnownRoles)
+        {
+            Assert.That(
+                EShopPermissions.MissingReads(RolePermissionBundles.PermissionsFor(role)),
+                Is.Empty,
+                $"'{role}' may change data it is not allowed to open");
+        }
+    }
 }

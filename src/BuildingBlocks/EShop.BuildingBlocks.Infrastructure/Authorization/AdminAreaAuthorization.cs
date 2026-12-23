@@ -31,8 +31,8 @@ public sealed class AdminAreaRequirement : IAuthorizationRequirement
 }
 
 /// <summary>
-/// Grants <see cref="AdminAreaRequirement"/> when <see cref="PermissionAuthorizationHandler.Holds"/> is true for any
-/// permission in the vocabulary. Stateless and registered as a singleton, for the same reason as
+/// Grants <see cref="AdminAreaRequirement"/> when <see cref="PermissionClaimsPrincipalExtensions.HasPermission"/> is
+/// true for any permission in the vocabulary. Stateless and registered as a singleton, for the same reason as
 /// <see cref="PermissionAuthorizationHandler"/>.
 /// </summary>
 public sealed class AdminAreaAuthorizationHandler : AuthorizationHandler<AdminAreaRequirement>
@@ -41,8 +41,7 @@ public sealed class AdminAreaAuthorizationHandler : AuthorizationHandler<AdminAr
         AuthorizationHandlerContext context,
         AdminAreaRequirement requirement)
     {
-        if (context.User?.Identity?.IsAuthenticated == true
-            && EShopPermissions.All.Any(permission => PermissionAuthorizationHandler.Holds(context.User, permission)))
+        if (EShopPermissions.All.Any(permission => context.User.HasPermission(permission)))
         {
             context.Succeed(requirement);
         }

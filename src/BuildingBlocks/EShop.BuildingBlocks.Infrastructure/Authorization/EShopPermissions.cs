@@ -15,7 +15,7 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// resolves the policy that <c>AddEShopPermissionPolicies()</c> registered under the same string,
 /// so there is no second table mapping one to the other and nothing to keep in sync. A typo
 /// therefore fails loudly at request time with "The AuthorizationPolicy named ... was not found"
-/// rather than silently authorizing — but see <c>PermissionPolicyTests</c>, which asserts every
+/// rather than silently authorizing — but see <c>PermissionPolicyRegistrationTests</c>, which asserts every
 /// constant here is registered, so a typo fails at build time instead.
 /// </para>
 /// </summary>
@@ -111,4 +111,43 @@ public static class EShopPermissions
         AuditRead,
         SystemManage
     ];
+
+    /// <summary>
+    /// For each permission that acts on data, the read permission it is useless without: whoever may ship an order has
+    /// to be able to open it. A permission that is itself a read, or that names no data to read
+    /// (<see cref="SystemManage"/>), has no entry.
+    /// </summary>
+    /// <remarks>
+    /// This is a rule about composing a role, not about authorizing a request. Holding a write permission does
+    /// <b>not</b> grant the read one, so a role that has the first without the second is locked out of its own screens.
+    /// <see cref="MissingReads"/> finds that before the role is used.
+    /// </remarks>
+    public static readonly IReadOnlyDictionary<string, string> RequiredRead =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [CatalogWrite] = CatalogRead,
+            [OrdersWrite] = OrdersRead,
+            [PaymentsWrite] = PaymentsRead,
+            [PaymentsRefund] = PaymentsRead,
+            [UsersManage] = UsersRead,
+            [RolesManage] = UsersRead,
+            [NotificationsManage] = NotificationsRead
+        };
+
+    /// <summary>
+    /// The read permissions that <paramref name="permissions"/> needs and does not contain, in the order of
+    /// <see cref="All"/> and without duplicates. Empty means the set is complete.
+    /// </summary>
+    public static IReadOnlyList<string> MissingReads(IEnumerable<string> permissions)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+
+        var held = permissions.ToHashSet(StringComparer.Ordinal);
+        var needed = held
+            .Where(RequiredRead.ContainsKey)
+            .Select(permission => RequiredRead[permission])
+            .ToHashSet(StringComparer.Ordinal);
+
+        return All.Where(permission => needed.Contains(permission) && !held.Contains(permission)).ToList();
+    }
 }
