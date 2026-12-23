@@ -1,13 +1,12 @@
 using System.Net;
-using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Auditing;
 using EShop.BuildingBlocks.Infrastructure.Extensions;
 using EShop.BuildingBlocks.Infrastructure.Hosting;
 using EShop.Ordering.API.Endpoints;
-using EShop.Ordering.API.Infrastructure.Configuration;
 using EShop.Ordering.API.Infrastructure.HealthChecks;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.BuildingBlocks.Infrastructure.Configuration;
@@ -17,10 +16,8 @@ using EShop.Ordering.Infrastructure.Data;
 using EShop.Ordering.Infrastructure.Extensions;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Prometheus;
 using Scalar.AspNetCore;
@@ -165,34 +162,12 @@ try
     }
 
     // Configure JWT Authentication
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
-
-    // Audit M7, decision D18: the shared JwtSecretGuard. A missing or short key fails everywhere; a
+    // Audit M7, decision D18: the shared JwtSecretGuard runs inside. A missing or short key fails everywhere; a
     // placeholder (the seven patterns Identity checks) fails outside Development and Testing. Ordering's
     // own copy of this list once had five patterns and omitted LOCAL_ and REPLACE_WITH_, so the exact
     // placeholder that crash-loops Identity booted Ordering cleanly on the same shared key.
     // Configuration/StartupGuardTests boots this file as Production to prove the call is still here.
-    JwtSecretGuard.Validate(jwtSettings.SecretKey, builder.Environment);
-
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
     // Add Authorization
     builder.Services.AddAuthorization(options =>

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using System.Threading.RateLimiting;
 using EShop.ApiGateway.AuditLog;
 using EShop.ApiGateway.Configuration;
@@ -8,17 +7,16 @@ using EShop.ApiGateway.Middleware;
 using EShop.ApiGateway.Notifications;
 using EShop.ApiGateway.Simulation;
 using EShop.ApiGateway.SystemAdmin;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Configuration;
 using EShop.BuildingBlocks.Infrastructure.Extensions;
 using EShop.BuildingBlocks.Infrastructure.Hosting;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using HealthChecks.UI.Client;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.IdentityModel.Tokens;
 using Prometheus;
 using Serilog;
 using Serilog.Events;
@@ -64,33 +62,12 @@ try
     // works under Docker/Kubernetes, and logs rather than silently dropping an unparseable entry.
     var forwardedHeadersEnabled = builder.Services.AddEShopForwardedHeaders(builder.Configuration);
 
-    var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-    // docker-ci DC-36: the shared guards every service already calls. The gateway used to check only length and
-    // emptiness, so under the production override it started on the public CHANGE_ME key from .env.example while all
-    // six services refused it. Both guards exempt Development and Testing only; Configuration/StartupGuardTests boots
+    // docker-ci DC-36: the shared guards every service already calls; JwtSecretGuard runs inside the first of these two
+    // calls. The gateway used to check only length and emptiness, so under the production override it started on the
+    // public CHANGE_ME key from .env.example while all six services refused it. Both guards exempt Development and Testing only; Configuration/StartupGuardTests boots
     // this file as Production to prove the calls are still here.
-    var jwtSecretKey = JwtSecretGuard.Validate(jwtSettings["SecretKey"], builder.Environment);
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
     var corsAllowedOrigins = CorsOriginGuard.GetValidatedOrigins(builder.Configuration, builder.Environment);
-
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings["Issuer"],
-            ValidAudience = jwtSettings["Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
 
     builder.Services.AddAuthorization(options =>
     {

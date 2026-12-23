@@ -110,7 +110,7 @@ via the shared `tests/Shared/GatewayAdminGate.cs`), so a missing route fails the
 
 ### JWT Validation
 
-Gateway requires valid JWT configuration (`SecretKey`, `Issuer`, `Audience`) and enforces token validation before forwarding protected requests.
+Gateway requires valid JWT configuration (`SecretKey`, `Issuer`, `Audience`) and enforces token validation before forwarding protected requests. The check is the one every service uses, `AddEShopJwtAuthentication`: see [JWT-Based Authentication](../03-architecture/security-architecture.md#jwt-based-authentication).
 
 ### Authorization Policies
 
@@ -219,4 +219,4 @@ Gateway exposes:
 ---
 
 **Version**: 2.2  
-**Last Updated**: 2026-09-26
+**Last Updated**: 2026-12-23

@@ -227,6 +227,8 @@ The platform requires stateless authentication and route-level authorization con
 
 Use JWT authentication with issuer/audience validation and role/policy authorization. Gateway enforces access policies on routed endpoints.
 
+The gateway and every service validate tokens with one shared method, `AddEShopJwtAuthentication`, which also pins the signing algorithm (added 2026-12-23; before that each component had its own copy of the setup). See [JWT-Based Authentication](security-architecture.md#jwt-based-authentication).
+
 ### Consequences
 
 **Positive:**

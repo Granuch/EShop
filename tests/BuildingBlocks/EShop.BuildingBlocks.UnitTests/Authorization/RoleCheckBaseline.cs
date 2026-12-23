@@ -101,7 +101,7 @@ internal static class RoleCheckBaseline
         src/Services/Identity/EShop.Identity.API/Infrastructure/HealthChecks/IdentityHealthChecks.cs
           1 x var adminRoleExists = await _roleManager.RoleExistsAsync("Admin");
         src/Services/Identity/EShop.Identity.API/Program.cs
-          1 x RoleClaimType = ClaimTypes.Role
+          1 x options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
         src/Services/Identity/EShop.Identity.Application/Roles/Commands/DeleteRole/DeleteRoleCommandHandler.cs
           1 x private static readonly string[] SystemRoles = ["Admin", "User"];
         src/Services/Identity/EShop.Identity.Infrastructure/Data/SeedData.cs

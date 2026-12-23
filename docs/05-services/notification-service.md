@@ -155,8 +155,9 @@ every 502.
 
 Gaining a web surface meant gaining the rest of the stack every other service already had:
 
-- **JWT bearer authentication** against `JwtSettings:SecretKey` / `Issuer` / `Audience`, with
-  `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime` and zero clock skew.
+- **JWT bearer authentication** against `JwtSettings:SecretKey` / `Issuer` / `Audience`, through the
+  shared `AddEShopJwtAuthentication`: issuer, audience and lifetime are checked with zero clock skew, and
+  only HS256 signatures are accepted.
 - **CORS** through the shared `CorsOriginGuard`, validated while the host is composed rather than
   inside the `AddPolicy` lambda that CORS builds lazily.
 - **A global rate limiter** partitioned per client address, off under `Testing` unless
@@ -225,4 +226,4 @@ And emits structured logs, traces, and metrics for operational diagnostics.
 ---
 
 **Version**: 2.3  
-**Last Updated**: 2026-09-26
+**Last Updated**: 2026-12-23

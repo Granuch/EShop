@@ -33,7 +33,23 @@ Security controls are applied across multiple layers:
 
 ### JWT-Based Authentication
 
-Current stack uses JWT validation with issuer/audience/signing key checks.
+The gateway and every service validate access tokens themselves, in memory, on every request. Nobody
+asks Identity. All seven do it through one shared method, `AddEShopJwtAuthentication`
+(`BuildingBlocks/…/Authentication/EShopJwtAuthentication.cs`), so the rules cannot differ between them:
+
+- The token must be signed, with the configured key and with **HS256**. That algorithm is pinned: a token
+  signed with another one, such as HS384 or HS512, is refused even if the key is right.
+- Issuer and audience must match `JwtSettings:Issuer` and `JwtSettings:Audience`.
+- Lifetime is checked with **zero clock skew**.
+- The key itself passes `JwtSecretGuard` first. A missing key or one under 32 characters stops the host in
+  every environment, a placeholder everywhere outside Development and Testing.
+
+Anything else gets 401. `AccessTokenValidationContract` (`tests/Shared/`) sends a good token and each kind
+of bad one to every component, and `JwtAuthenticationSourceTests` fails when a component sets up token
+validation of its own.
+
+HS256 uses one shared key, so whatever can check a token can also create one. Every component holds that
+key, and a leak from any of them is a leak of the right to issue tokens.
 
 Typical flow:
 1. Client authenticates via identity endpoints.

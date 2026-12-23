@@ -60,8 +60,7 @@ On startup, after migrations, Identity seeds baseline data via `SeedData`
 ### Security Configuration Guards
 
 Identity startup validates critical configuration, including:
-- JWT secret strength
-- Placeholder detection in non-local environments
+- JWT secret strength and placeholder detection, through the shared `JwtSecretGuard`
 - Internal service API key requirements in non-local environments
 
 ### Distributed Cache
@@ -105,7 +104,7 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
 
 ## Authorization Model
 
-- JWT bearer authentication
+- JWT bearer authentication, checked as in every other component (`AddEShopJwtAuthentication`)
 - Role-based and policy-based access checks
 - The permission model (`EShopPermissions`, 15 named permissions; `Admin` role bundles all of
   them) gates the admin-users and roles-management surface — see
@@ -144,4 +143,4 @@ Identity service exposes health endpoints and emits:
 ---
 
 **Version**: 2.2  
-**Last Updated**: 2026-09-26
+**Last Updated**: 2026-12-23

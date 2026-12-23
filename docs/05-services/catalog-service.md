@@ -59,7 +59,7 @@ On startup, after migrations, Catalog seeds a small baseline catalog via `Catalo
 
 ### Startup Validation
 
-Catalog startup validates critical configuration in non-local environments, including database and JWT settings.
+Catalog startup validates critical configuration in non-local environments, including database and JWT settings. The JWT key goes through the shared `JwtSecretGuard`.
 
 ### Cache Strategy
 
@@ -248,4 +248,4 @@ Catalog service exposes health endpoints and emits:
 ---
 
 **Version**: 2.3  
-**Last Updated**: 2026-09-26
+**Last Updated**: 2026-12-23
