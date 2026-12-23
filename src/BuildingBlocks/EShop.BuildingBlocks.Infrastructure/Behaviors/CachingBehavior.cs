@@ -361,6 +361,10 @@ public class CacheInvalidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         // Execute the handler first
         var response = await next();
 
+        // From here on the write is committed, so a client that hangs up must not leave the old data in the cache. The
+        // caller's token would do that: a cancelled removal fails, and the failure is only logged.
+        cancellationToken = CancellationToken.None;
+
         // Only invalidate cache for commands that implement ICacheInvalidatingCommand
         if (request is not ICacheInvalidatingCommand invalidatingCommand)
         {
