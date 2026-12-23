@@ -2,7 +2,8 @@
 # with Mailpit instead of real email, no Stripe keys, and throwaway credentials. Nothing is exposed; use
 # `kubectl -n eshop-local port-forward svc/ui 3000:3000` (and svc/api-gateway 7000:8080 for API checks).
 #
-# The Secret comes from secrets.env, which is gitignored: create it with ./make-secrets.sh first.
+# The Secret comes from secrets.env and the public key from jwt-public-key.env. Both are gitignored: create them with
+# ./make-secrets.sh first.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -22,6 +23,12 @@ secretGenerator:
     options:
       # A fixed name: every manifest refers to "eshop-secrets".
       disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: eshop-config
+    behavior: merge
+    envs:
+      - jwt-public-key.env
 
 # "master" moves with every merge, so always pull it.
 patches:

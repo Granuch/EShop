@@ -84,6 +84,11 @@ and not JWTs, so changing the algorithm, in either direction, signs nobody out.
 To replace a key, add the new public key to every list, give Identity the new private key, and remove the old
 public key once the last token signed with it has expired (`AccessTokenExpirationMinutes`).
 
+The steps for production and Compose, with the checks between them, are in
+[Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md). What the code cannot see, that every
+component of a deployment has the same public keys and only Identity the private one, CI checks on the rendered
+Compose files and manifests (`.github/scripts/check_jwt_keys.py`).
+
 Typical flow:
 1. Client authenticates via identity endpoints.
 2. Token is issued.

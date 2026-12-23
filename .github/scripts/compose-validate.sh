@@ -5,6 +5,9 @@
 # never saw an app service or the production override (docker-ci DC-03). A warning fails the run too: an unset
 # variable renders as an empty string and would otherwise pass silently.
 #
+# It also checks who is given the keys of the access tokens: the public ones go to every service, the private one to
+# Identity alone (check_jwt_keys.py).
+#
 # Usage: bash .github/scripts/compose-validate.sh <env file>   (build one with ci-env.sh)
 set -euo pipefail
 
@@ -40,7 +43,18 @@ check "development"        "${base[@]}" --profile development
 check "production"         "${production[@]}" --profile production --profile monitoring
 check "public"             "${public[@]}" --profile sandbox --profile monitoring
 
+check_keys() {
+  local name=$1; shift
+  printf '%-20s ' "$name keys"
+  # The rendered settings hold the generated secrets, so they go straight into the check and are never printed.
+  docker compose --env-file "$env_file" "$@" config --format json | python3 .github/scripts/check_jwt_keys.py compose - \
+    || failures=$((failures + 1))
+}
+
+check_keys "sandbox"    "${base[@]}" --profile sandbox
+check_keys "production" "${production[@]}" --profile production
+
 if (( failures > 0 )); then
-  echo "$failures compose render(s) failed"
+  echo "$failures compose check(s) failed"
   exit 1
 fi

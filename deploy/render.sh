@@ -44,10 +44,12 @@ case "$overlay" in
     build "$root/deploy/overlays/server/apps" | retag > "$out/apps/apps.yaml"
     ;;
   local)
-    if [ ! -f "$root/deploy/overlays/local/secrets.env" ]; then
-      echo "deploy/overlays/local/secrets.env is missing: run deploy/overlays/local/make-secrets.sh first" >&2
-      exit 1
-    fi
+    for file in secrets.env jwt-public-key.env; do
+      if [ ! -f "$root/deploy/overlays/local/$file" ]; then
+        echo "deploy/overlays/local/$file is missing: run deploy/overlays/local/make-secrets.sh first" >&2
+        exit 1
+      fi
+    done
     mkdir -p "$out"
     build "$root/deploy/overlays/local" | retag > "$out/local.yaml"
     ;;

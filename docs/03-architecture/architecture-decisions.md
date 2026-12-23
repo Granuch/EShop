@@ -439,7 +439,9 @@ them can make a valid `Admin` token.
   check are removed after the switch.
 
 The settings and the format of the keys are in
-[Security Architecture](security-architecture.md#signing-the-shared-secret-and-the-key-pair).
+[Security Architecture](security-architecture.md#signing-the-shared-secret-and-the-key-pair); the order of the releases is
+in [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md). Removing the secret is a code change
+that is still to be written.
 
 ### Consequences
 

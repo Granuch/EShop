@@ -31,8 +31,9 @@ Every service runs in the `Sandbox` environment by default, and Sandbox is guard
 **refuses to start** when a secret is missing or still holds a placeholder such as `CHANGE_ME…`. It exits with code 1
 and logs the reason. So a plain copy of the template is not enough.
 
-The quickest working `.env` is the one CI uses. It copies `.env.example` and replaces every `CHANGE_ME` value with a
-random one:
+The quickest working `.env` is the one CI uses. It copies `.env.example`, replaces every `CHANGE_ME` value with a
+random one and adds a key pair for access tokens (unused until `JWT_SIGNING_ALGORITHM` is `ES256`, see
+[Signing access tokens with a key pair](jwt-key-pair.md#docker-compose)):
 
 ```bash
 bash .github/scripts/ci-env.sh .env      # overwrites an existing .env

@@ -126,7 +126,8 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
   cached
 - `AccessTokenSigning` holds the key new access tokens are signed with: the shared secret (HS256, the default) or the
   private key (ES256), by `JwtSettings:SigningAlgorithm` — see
-  [Security Architecture](../03-architecture/security-architecture.md#signing-the-shared-secret-and-the-key-pair)
+  [Security Architecture](../03-architecture/security-architecture.md#signing-the-shared-secret-and-the-key-pair), and
+  [the operator's guide](../02-getting-started/jwt-key-pair.md) before changing it anywhere
 - `TokenService` writes those permissions into the access token as `permission` claims, which is how the gateway and
   the other services learn them. A token of an administrator or a customer has none
 - The built-in roles (`BuiltInRoles`) cannot be deleted, and the permissions of `Admin` and `User` cannot be changed

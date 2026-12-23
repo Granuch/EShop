@@ -109,6 +109,8 @@ copy of that key: without it the file cannot be changed or recovered).
   (`kubectl -n eshop rollout restart deploy/<name>`), because environment variables are read at start.
 - **Database passwords** are also stored inside each PostgreSQL data directory. Changing one in the Secret alone
   locks the services out: run `ALTER USER postgres PASSWORD '…'` in the pod first.
+- **The keys access tokens are signed with** (`jwt-private-key`, `jwt-secret-key`) have an order of their own: a wrong one
+  signs everybody out. Follow [Signing access tokens with a key pair](jwt-key-pair.md).
 - `validate.sh` (CI's `manifests` job) refuses a commit in which the file holds an unencrypted value.
 
 ## Certificate
