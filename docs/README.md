@@ -241,8 +241,8 @@ Details:
 ## Security Highlights
 
 - JWT-based authentication and policy enforcement
-- a permission model (`EShopPermissions`, 15 named permissions) layered under role checks: the
-  gateway gates admin routes by role, each service also checks a permission or a role-bundle claim
+- a permission model (`EShopPermissions`, 15 named permissions): the gateway admits a caller who holds
+  any permission to the admin routes, and each service asks for the exact one; roles only carry permissions
 - strict non-local configuration validation for placeholders/secrets
 - role/user-scoped authorization patterns
 - environment-aware runtime safeguards

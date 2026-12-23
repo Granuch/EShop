@@ -4,7 +4,7 @@ Every endpoint of the platform on one page: method, path, auth at the gateway an
 
 **Verified at:** `85b69f5` on `feature/admin-panel` (2026-09-25); the gateway auth column at `3217d43`, which fixed F-08, F-44 and F-45. 142 application endpoints across six services plus 4 the gateway serves itself.
 
-Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by a client). "anon" = no token needed. `p:x.y` = permission policy. `R:Admin` = the `Admin` role/policy. `AdminArea` = the gateway's admin gate: the caller holds at least one permission ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
+Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by a client). "anon" = no token needed. `p:x.y` = permission policy. No endpoint asks for a role. `AdminArea` = the gateway's admin gate: the caller holds at least one permission ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
 
 ---
 
@@ -45,14 +45,14 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 | POST | `/api/v1/admin/users/{id}/disable-2fa` | AdminArea | p:users.read + p:users.manage | Admin | [link](identity.md#post-apiv1adminusersiddisable-2fa) |
 | PUT | `/api/v1/admin/users/{id}/roles` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#put-apiv1adminusersidroles) |
 | POST | `/api/v1/admin/users/{id}/revoke-tokens` | AdminArea | p:users.read + p:users.manage | Admin | [link](identity.md#post-apiv1adminusersidrevoke-tokens) |
-| GET | `/api/v1/roles` | AdminArea | R:Admin | Admin | [link](identity.md#get-apiv1roles) |
-| POST | `/api/v1/roles` | AdminArea | R:Admin | Admin | [link](identity.md#post-apiv1roles) |
-| GET | `/api/v1/roles/{id}` | AdminArea | R:Admin | Admin | [link](identity.md#get-apiv1rolesid) |
-| PUT | `/api/v1/roles/{id}` | AdminArea | R:Admin | Admin | [link](identity.md#put-apiv1rolesid) |
-| DELETE | `/api/v1/roles/{id}` | AdminArea | R:Admin | Admin | [link](identity.md#delete-apiv1rolesid) |
-| GET | `/api/v1/roles/{roleName}/users` | AdminArea | R:Admin | Admin | [link](identity.md#get-apiv1rolesrolenameusers) |
-| POST | `/api/v1/roles/{roleName}/users/{userId}` | AdminArea | R:Admin | Admin | [link](identity.md#post-apiv1rolesrolenameusersuserid) |
-| DELETE | `/api/v1/roles/{roleName}/users/{userId}` | AdminArea | R:Admin | Admin | [link](identity.md#delete-apiv1rolesrolenameusersuserid) |
+| GET | `/api/v1/roles` | AdminArea | p:users.read | Admin | [link](identity.md#get-apiv1roles) |
+| POST | `/api/v1/roles` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#post-apiv1roles) |
+| GET | `/api/v1/roles/{id}` | AdminArea | p:users.read | Admin | [link](identity.md#get-apiv1rolesid) |
+| PUT | `/api/v1/roles/{id}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#put-apiv1rolesid) |
+| DELETE | `/api/v1/roles/{id}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#delete-apiv1rolesid) |
+| GET | `/api/v1/roles/{roleName}/users` | AdminArea | p:users.read | Admin | [link](identity.md#get-apiv1rolesrolenameusers) |
+| POST | `/api/v1/roles/{roleName}/users/{userId}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#post-apiv1rolesrolenameusersuserid) |
+| DELETE | `/api/v1/roles/{roleName}/users/{userId}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#delete-apiv1rolesrolenameusersuserid) |
 | GET | `/api/v1/users/{userId}/contact` | — | InternalService API key | Internal | [link](identity.md#not-callable-by-clients) |
 | GET | `/api/v1/admin/audit` | — (gateway serves its own) | p:audit.read | Internal | [link](identity.md#not-callable-by-clients) |
 

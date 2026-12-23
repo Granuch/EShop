@@ -7,7 +7,7 @@ using FluentAssertions;
 namespace EShop.Identity.IntegrationTests.Admin;
 
 /// <summary>
-/// Integration tests for Roles Management endpoints (Admin only)
+/// Integration tests for Roles Management endpoints, called as an administrator and as a customer
 /// </summary>
 [TestFixture]
 public class RolesManagementTests : IntegrationTestBase

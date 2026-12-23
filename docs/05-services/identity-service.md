@@ -89,9 +89,9 @@ section is a summary, not a duplicate.**
   `users.manage`/`roles.manage`): list/stats/detail/roles/sessions, create/update, activate/
   deactivate/restore/lock/unlock, admin-initiated reset-password and confirm-email, disable-2FA,
   revoke-tokens, delete.
-- **Roles** (`/api/v1/roles/*`, gateway `AdminArea`, service `[Authorize(Roles="Admin")]`): CRUD plus
-  membership add/remove. Its two list endpoints return a `PagedResult` (`pageNumber`/`pageSize`,
-  default 50, at most 100).
+- **Roles** (`/api/v1/roles/*`, gateway `AdminArea`, service `users.read`, with `roles.manage` on top
+  for every write): CRUD plus membership add/remove. Its two list endpoints return a `PagedResult`
+  (`pageNumber`/`pageSize`, default 50, at most 100).
 - **Internal**: `GET /api/v1/users/{userId}/contact` is not routed through the gateway; it is
   called service-to-service with the `InternalService` API key.
 
@@ -105,7 +105,7 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
 ## Authorization Model
 
 - JWT bearer authentication, checked as in every other component (`AddEShopJwtAuthentication`)
-- Role-based and policy-based access checks
+- Admin endpoints ask for permissions, never for a role; roles only carry them
 - The permission model (`EShopPermissions`, 15 named permissions; `Admin` role bundles all of
   them) gates the admin-users and roles-management surface — see
   [Admin Audit Trail](../03-architecture/audit-log.md) and

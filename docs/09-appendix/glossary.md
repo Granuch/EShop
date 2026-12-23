@@ -21,7 +21,7 @@ MediatR pipeline behavior. See [Design Patterns](../03-architecture/design-patte
 
 ### Authorization Policy
 Named rule set used to restrict access to routes or operations. See also **Permission** below —
-this repository layers named permissions under role-based policies for admin endpoints.
+admin endpoints name a permission as their policy, and roles only carry permissions.
 
 ---
 

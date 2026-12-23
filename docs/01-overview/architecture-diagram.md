@@ -57,7 +57,7 @@
 - Enforces JWT-based policies (`Authenticated`, `AdminArea`) on protected routes; every admin
   route, Ordering's and Payment's included, requires `AdminArea` (the caller holds at least one
   permission), and each service additionally checks the exact permission (`EShopPermissions`,
-  e.g. `users.read`, `payments.write`) or the `Admin` role, whose bundle holds all 15 (see
+  e.g. `users.read`, `payments.write`); the `Admin` role holds all 15 (see
   [Security Architecture](../03-architecture/security-architecture.md)).
 - Applies rate limiting and correlation middleware.
 - Exposes health and metrics endpoints, plus four endpoints it serves itself: a merged admin

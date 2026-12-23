@@ -351,19 +351,19 @@ sequenceDiagram
 
     alt admin sets a password
         A->>GW: POST /api/v1/admin/users { email, …, password }
-        GW->>ID: (proxied, Admin role)
+        GW->>ID: (proxied, users.manage)
         ID-->>A: 201 { userId, inviteSent:false }
         Note over A: The user can sign in immediately with that password
     else admin leaves password unset
         A->>GW: POST /api/v1/admin/users { email, … }
-        GW->>ID: (proxied, Admin role)
+        GW->>ID: (proxied, users.manage)
         ID-->>A: 201 { userId, inviteSent:true }
         ID--)MAIL: "Reset your EShop password" email
         Note over MAIL: Same link and same landing page as<br/>a self-service forgot-password (see §1)
     end
 
     A->>GW: PUT /api/v1/admin/users/{id}/roles { roles:[...] }
-    GW->>ID: (proxied, Admin role, roles.manage)
+    GW->>ID: (proxied, roles.manage)
     ID-->>A: 204
     Note over ID: Takes effect on the user's NEXT login.<br/>Their current access token keeps its old roles for up to 60 min
 

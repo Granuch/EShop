@@ -5,7 +5,8 @@ management screens.
 
 **Verified at:** `1fcb630` (`feature/admin-panel`, 2026-09-23); [Failed logins and lockout](#failed-logins-and-lockout) was re-verified after the F-28 fix, at `bb8c148`; the admin list's `sortBy` at `30e1221`, which fixed F-01; `permissions` on login and profile, the role lists and the
 admin date filters at `e2ec172`, which fixed F-07, F-12 and F-15; the gateway policies at `3217d43`, which fixed
-F-08. Every endpoint was checked against the C# source and
+F-08. The permissions on `/roles` (`users.read`, `roles.manage`) replaced the `Admin` role on 2026-12-23 and are checked
+by `RoleEndpointsAuthorizationTests`. Every endpoint was checked against the C# source and
 the service's OpenAPI document, and called through the gateway on the compose `sandbox` stack. Shared rules (errors,
 paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated here.
 
@@ -823,8 +824,19 @@ expire. Errors: 404 `User.NotFound`.
 
 ### Roles (`/api/v1/roles`)
 
-**Auth, both layers:** gateway `AdminArea` · service `Admin` **role** (not a permission). 401 and 403 have empty
-bodies; for a customer, the gateway answers 403 itself.
+**Auth, both layers:**
+
+| Endpoints | Gateway | Service |
+|---|---|---|
+| every `GET` | `AdminArea` | `users.read` |
+| every write: create, edit and delete a role, add and remove a member | `AdminArea` | `users.read` **and** `roles.manage` |
+
+So whoever may look at accounts can also see the roles and their members, and changes neither. `roles.manage` without
+`users.read` opens nothing here. The `Admin` role holds both. 401 and 403 have empty bodies; for a customer, the gateway
+answers 403 itself, and a caller who holds some other permission passes the gateway and gets the 403 from Identity.
+
+> ⚠ **`roles.manage` is as strong as `Admin` for now**: its holder can add any user, themselves included, to any role.
+> Do not hand it out separately from `Admin`.
 
 Two different identifiers are used:
 

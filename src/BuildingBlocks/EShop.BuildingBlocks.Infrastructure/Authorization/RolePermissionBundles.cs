@@ -12,10 +12,8 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// <para>
 /// <b><c>Admin</c> must bundle every permission, and that is enforced by a test</b>
 /// (<c>PermissionPolicyRegistrationTests.TheAdminBundle_CoversTheWholeVocabulary</c>), not by
-/// remembering. The migration onto permissions is safe precisely because of this invariant: every endpoint that reads
-/// <c>RequireAuthorization("Admin")</c> today can move to a permission policy without any existing
-/// administrator losing access. Break the invariant and the failure is silent — an admin simply
-/// starts getting 403s on one endpoint.
+/// remembering. Endpoints ask for permissions and never for the role, so this bundle is all that lets an administrator
+/// through. Break the invariant and the failure is silent — an admin simply starts getting 403s on one endpoint.
 /// </para>
 /// </summary>
 public static class RolePermissionBundles

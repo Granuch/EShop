@@ -11,13 +11,10 @@ namespace EShop.BuildingBlocks.UnitTests.Authorization;
 internal static class RoleCheckBaseline
 {
     /// <summary>
-    /// Access decisions still made by role. <b>This list only shrinks</b>: moving a check to a permission deletes its
-    /// line here in the same commit. It is empty when every administrative decision asks for a permission.
+    /// Access decisions still made by role. <b>Empty since 2026-12-23, and it stays empty</b>: every administrative
+    /// decision asks for a permission, so a check that appears here in a failing test has to ask for one too.
     /// </summary>
-    public const string Remaining = """
-        src/Services/Identity/EShop.Identity.API/Controllers/RolesController.cs
-          1 x [Authorize(Roles = "Admin")]
-        """;
+    public const string Remaining = "";
 
     /// <summary>
     /// Role vocabulary that is not an access decision and stays: the one place a role becomes permissions, the token's

@@ -508,7 +508,7 @@ Admin endpoints are authorized at **two layers**:
    the caller holds **at least one** of the permissions below, through a role bundle or a `permission` claim. The
    gateway does not know which permission an endpoint needs; it only turns away callers who hold none, such as a
    customer.
-2. **The service policy.** This is the `Admin` role or a named **permission**, and it is checked again inside the service.
+2. **The service policy.** This is a named **permission**, never a role, and it is checked inside the service.
 
 A request needs both. Each endpoint in the service files lists the two, for example
 "gateway: `AdminArea` · service: `notifications.read`". A caller who passes the gateway but lacks the service's
@@ -537,7 +537,7 @@ access token itself carries no `permission` claim.
 | `payments.refund` | Refund a payment, and nothing else |
 | `users.read` | List and read user accounts, their roles and sessions |
 | `users.manage` | Create, edit, lock, deactivate, delete and restore accounts |
-| `roles.manage` | Create and delete roles, change membership |
+| `roles.manage` | Create, edit and delete roles, change membership. Every endpoint that asks for it asks for `users.read` too |
 | `notifications.read` | Read the notification journal |
 | `notifications.manage` | Resend, retry, close notifications, send template tests |
 | `baskets.read` | Read another user's basket |
@@ -554,16 +554,15 @@ export type Permission =
   | 'baskets.read' | 'audit.read' | 'system.manage';
 ```
 
-Not every admin endpoint uses a permission yet. Identity's `/roles` still requires the `Admin` **role** directly.
-
-The service files say which one each endpoint uses.
+Every admin endpoint asks for a permission, and none asks for the `Admin` role. The service files say which one each
+endpoint uses.
 
 ### What an admin screen needs
 
 | Screen | Gateway | Service |
 |---|---|---|
 | Users | `AdminArea` | `users.read`; writes add `users.manage`; setting roles adds `roles.manage` |
-| Roles | `AdminArea` | `Admin` role |
+| Roles | `AdminArea` | `users.read`; writes add `roles.manage` |
 | Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `catalog.read` (drafts, `/deleted`, `/export`, `/stats`, low stock); every write, bulk action and import is `catalog.write` |
 | Cache invalidation | `AdminArea` | `system.manage` |
 | Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `orders.read`; adding a note, ship and deliver are `orders.write` |

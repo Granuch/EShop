@@ -67,7 +67,7 @@ The gateway enforces route-level authorization policies (for example authenticat
 See [ADR-008](architecture-decisions.md#adr-008-layer-a-fine-grained-permission-model-under-role-based-authorization)
 for the decision record (context, alternatives considered, and the risks accepted on adoption).
 
-Underneath the gateway's role checks sits a fine-grained permission layer,
+Every admin endpoint is authorized by a fine-grained permission layer,
 `EShopPermissions` (`BuildingBlocks/…/Authorization/`): 15 named permissions
 (`users.read`, `users.manage`, `payments.write`, `system.manage`, `audit.read`, …), where the
 permission string **is** the policy name. `RolePermissionBundles` maps the `Admin` role to all 15,
@@ -94,15 +94,15 @@ Two layers apply independently and both must pass:
   `/products/deleted`, `/products/export` and `/categories/{id}/stats`) have their own routes that
   take precedence over the storefront route by `Order`. There is no gateway `Admin` role policy any
   more (frontend-contracts F-08, F-44, F-45, fixed 2026-09-27).
-- **Service layer**: the service re-checks, either a specific permission (Identity's admin-users
-  endpoints: `users.read`/`users.manage`/`roles.manage`; Payment's administration:
+- **Service layer**: the service asks for a specific permission, never for a role (Identity's
+  admin-users endpoints: `users.read`/`users.manage`/`roles.manage`; its `/roles`: `users.read` to
+  look, with `roles.manage` on top to change a role or its members; Payment's administration:
   `payments.read`/`payments.write`, with refunds alone on `payments.refund`; Notification's: `notifications.read`/`notifications.manage`;
   Catalog's product and category administration: `catalog.read`/`catalog.write`;
   Ordering's list, stats, notes, history, ship and deliver: `orders.read`/`orders.write`;
   Catalog's/Ordering's system endpoints: `system.manage`; every service's own audit endpoint:
-  `audit.read`; Basket's carts: `baskets.read`, its outbox dead letters: `system.manage`) or, on
-  endpoints that predate the permission model and have not been migrated, the `Admin` role directly
-  (Identity's `/roles`). On a customer's basket, orders and payments the rule is
+  `audit.read`; Basket's carts: `baskets.read`, its outbox dead letters: `system.manage`).
+  On a customer's basket, orders and payments the rule is
   owner-or-permission: the owner always passes, anyone else needs `baskets.read`, `orders.read` or
   `payments.read` to read, `orders.write` to change an order and `payments.write` to start its
   payment. Someone else's payment is answered 404, like one that does not exist. **A basket is
@@ -110,13 +110,16 @@ Two layers apply independently and both must pass:
   administrator is refused as well.
   Catalog's visibility of drafts and deactivated categories asks for `catalog.read`.
 
-**No new role checks.** The remaining ones are listed line by line in `RoleCheckBaseline`
-(`tests/BuildingBlocks/EShop.BuildingBlocks.UnitTests/Authorization/`). `RoleCheckGuardTests` reads
-all of `src` and fails when a check by role appears that is not on the list, or when a listed one is
-gone and its line was left behind. Moving a check to a permission means deleting its line in the same
-commit; nothing is added.
+**No role checks.** Since 2026-12-23 no access decision in `src` is made by role. `RoleCheckGuardTests`
+(`tests/BuildingBlocks/EShop.BuildingBlocks.UnitTests/Authorization/`) reads all of `src` and fails
+when one appears. `RoleCheckBaseline` beside it has two lists: `Remaining`, the old checks, now empty,
+and `Permitted`, the few places that name a role without deciding access by it, such as the bundle
+table and the seed data.
 
 **Known gaps, not yet fixed (docs-only findings, tracked for a decision):**
+- **`roles.manage` is as strong as `Admin`.** Its holder can add any user, themselves included, to any
+  role, through `/roles/{roleName}/users/{userId}` or `/admin/users/{id}/roles`. Only `Admin` holds it
+  today, so nobody gains anything yet; do not hand it out separately.
 - **A new admin endpoint under a storefront prefix needs its own gateway route.** The storefront
   catch-alls (`/api/v1/orders/**`, `/api/v1/payments/**`, the anonymous Catalog reads) still admit
   any signed-in (or any) caller. Each service's integration suite reads the gateway's shipped route
@@ -132,8 +135,7 @@ commit; nothing is added.
   deletion.
 
 See [`docs/01-overview/frontend/conventions.md`](../01-overview/frontend/conventions.md#5-permissions-and-admin-access)
-for the full table of admin screens and the permission/role each needs, verified live against the
-running stack.
+for the full table of admin screens and the permission each needs.
 
 ---
 

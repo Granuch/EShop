@@ -45,7 +45,7 @@ This keeps ownership boundaries explicit and avoids shared write access across d
 | Component | Technology | Purpose |
 |-----------|------------|---------|
 | Authentication | JWT (ASP.NET auth stack) | Token-based identity validation |
-| Authorization | Policy + role-based authorization, plus a fine-grained permission layer (`EShopPermissions`, 15 permissions; `Admin` role bundles all of them) | Route-level access control for storefront and admin-panel endpoints |
+| Authorization | Policy-based authorization over fine-grained permissions (`EShopPermissions`, 15 permissions; the `Admin` role bundles all of them) | Route-level access control for storefront and admin-panel endpoints |
 | Gateway Protections | Rate limiting + proxy guards | Abuse control and downstream protection |
 | Internal Service Access | API key header convention | Controlled service-to-service sensitive calls |
 

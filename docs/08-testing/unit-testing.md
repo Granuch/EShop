@@ -83,8 +83,8 @@ For every behavior change:
 
 Some rules cannot be seen from a running service. `RoleCheckGuardTests` in `EShop.BuildingBlocks.UnitTests` reads
 `src` and fails when an access decision is made by role instead of by permission. If it fails on your change, ask for a
-permission (`RequireAuthorization(EShopPermissions.X)` or `user.HasPermission(EShopPermissions.X)`). If you removed an
-old role check, delete its line from `RoleCheckBaseline`.
+permission (`RequireAuthorization(EShopPermissions.X)`, `[Authorize(Policy = EShopPermissions.X)]` or
+`user.HasPermission(EShopPermissions.X)`). `RoleCheckBaseline.Remaining` is empty; do not add to it.
 
 ---
 

@@ -53,8 +53,8 @@ Build and maintain a realistic .NET 10 microservices reference system that suppo
 - **API Gateway**: centralized entrypoint and policy enforcement.
 
 ### Platform Capabilities
-- JWT authentication and role-based authorization, with a fine-grained permission layer
-  (`EShopPermissions`) underneath the role checks for admin-panel endpoints.
+- JWT authentication, and permission-based authorization (`EShopPermissions`) for admin-panel
+  endpoints. Roles carry the permissions; no endpoint asks for a role.
 - API routing and policy enforcement through YARP.
 - Redis-backed caching and basket persistence.
 - PostgreSQL persistence with service-specific databases.

@@ -1,5 +1,6 @@
 using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Pagination;
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Identity.Application.Roles.Commands.AddUserToRole;
 using EShop.Identity.Application.Roles.Commands.CreateRole;
 using EShop.Identity.Application.Roles.Commands.DeleteRole;
@@ -28,9 +29,16 @@ namespace EShop.Identity.API.Controllers;
 /// The status code is still passed explicitly at every site rather than inferred from the error
 /// code — see <see cref="ApiControllerBase"/> for why that contract matters here.
 /// </summary>
+/// <remarks>
+/// <b>Reading needs <c>users.read</c>; changing anything needs <c>roles.manage</c> as well.</b> The attributes on the
+/// class and on an action add up, as in <see cref="AdminUsersController"/>, so every write asks for both, and an action
+/// added here without an attribute of its own is still not open to every signed-in caller. Such an action would be
+/// readable with <c>users.read</c> alone, which is why <c>RoleEndpointsAuthorizationTests</c> lists every endpoint with
+/// the exact permissions it asks for.
+/// </remarks>
 [ApiController]
 [Route("api/v1/[controller]")]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = EShopPermissions.UsersRead)]
 public class RolesController : ApiControllerBase
 {
     private readonly IMediator _mediator;
@@ -79,6 +87,7 @@ public class RolesController : ApiControllerBase
     /// Create a new role
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(typeof(RoleResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<RoleResponse>> CreateRole(
@@ -99,6 +108,7 @@ public class RolesController : ApiControllerBase
     /// Update a role
     /// </summary>
     [HttpPut("{id}")]
+    [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -129,6 +139,7 @@ public class RolesController : ApiControllerBase
     /// Delete a role
     /// </summary>
     [HttpDelete("{id}")]
+    [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -182,6 +193,7 @@ public class RolesController : ApiControllerBase
     /// Add user to role
     /// </summary>
     [HttpPost("{roleName}/users/{userId}")]
+    [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -206,6 +218,7 @@ public class RolesController : ApiControllerBase
     /// Remove user from role
     /// </summary>
     [HttpDelete("{roleName}/users/{userId}")]
+    [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
