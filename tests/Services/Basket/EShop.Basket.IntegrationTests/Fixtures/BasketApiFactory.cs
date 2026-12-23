@@ -1,10 +1,10 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using EShop.Basket.Application.Abstractions;
 using EShop.Basket.Infrastructure.Outbox;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -74,28 +74,16 @@ public class BasketApiFactory : WebApplicationFactory<Program>
     public static string CreateToken(
         string userId, bool isAdmin = false, IEnumerable<string>? permissions = null, string? emailVerified = "true")
     {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId) };
-        if (emailVerified is not null)
-        {
-            claims.Add(new Claim(EmailVerification.ClaimType, emailVerified, ClaimValueTypes.Boolean));
-        }
+        Claim[] extraClaims = emailVerified is null
+            ? []
+            : [new Claim(EmailVerification.ClaimType, emailVerified, ClaimValueTypes.Boolean)];
 
-        if (isAdmin)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
-        }
-
-        claims.AddRange((permissions ?? []).Select(p => new Claim(EShopPermissions.ClaimType, p)));
-
-        var token = new JwtSecurityToken(
-            issuer: JwtIssuer,
-            audience: JwtAudience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(30),
-            signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtSecret)), SecurityAlgorithms.HmacSha256));
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return TestAccessToken.Create(
+            new TestTokenSettings(JwtSecret, JwtIssuer, JwtAudience),
+            userId,
+            roles: isAdmin ? ["Admin"] : [],
+            permissions,
+            extraClaims);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

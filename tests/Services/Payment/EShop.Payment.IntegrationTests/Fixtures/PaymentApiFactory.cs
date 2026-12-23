@@ -1,5 +1,6 @@
 using EShop.Payment.Domain.Entities;
 using EShop.Payment.Infrastructure.Data;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,9 @@ public class PaymentApiFactory : WebApplicationFactory<Program>
     internal const string TestJwtSecretKey = "THIS_IS_A_TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM";
     internal const string TestJwtIssuer = "ESHOP_PAYMENT_TEST_ISSUER";
     internal const string TestJwtAudience = "ESHOP_PAYMENT_TEST_AUDIENCE";
+
+    /// <summary>The same three settings, for issuing a token this host accepts.</summary>
+    internal static readonly TestTokenSettings TokenSettings = new(TestJwtSecretKey, TestJwtIssuer, TestJwtAudience);
 
     internal static readonly IReadOnlyDictionary<string, string?> Settings = new Dictionary<string, string?>
     {

@@ -163,6 +163,27 @@ public class NotificationAuthorizationTests
     }
 
     [Test]
+    public async Task ARoleWithNoBundle_OpensTheJournal_OnlyThroughThePermissionsInItsToken()
+    {
+        // A role composed outside the code reaches a service as an unknown name. Alone it must grant nothing; with the
+        // permission beside it in the token it must be enough, or such a role could never work.
+        Assert.That(await JournalStatusFor(NotificationApiFactory.CustomRoleToken("RegionalAuditor")),
+            Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(
+            await JournalStatusFor(NotificationApiFactory.CustomRoleToken("RegionalAuditor", EShopPermissions.NotificationsRead)),
+            Is.EqualTo(HttpStatusCode.OK));
+
+        async Task<HttpStatusCode> JournalStatusFor(string token)
+        {
+            using var client = _factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await client.GetAsync("/api/v1/notifications");
+            return response.StatusCode;
+        }
+    }
+
+    [Test]
     public async Task ADifferentPermission_DoesNotOpenTheJournal()
     {
         // Control for the test above: it must be notifications.read that admits, not "any permission claim at all".

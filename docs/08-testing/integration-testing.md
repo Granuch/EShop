@@ -51,6 +51,12 @@ Include integration checks for:
 - forbidden role/policy behavior
 - allowed role/user-path behavior
 
+Issue tokens with `tests/Shared/TestAccessToken.cs`, which is linked into the integration projects of the gateway,
+Basket, Catalog, Notification, Ordering and Payment. It signs a token with any roles and any `permission` claims,
+including a role name that exists nowhere. Test an admin endpoint with the permission and no role, and with a different
+permission: a suite that signs in only as `Admin` cannot tell a permission check from a role check. Identity's suite
+signs in for real instead.
+
 ---
 
 ## Data and Messaging Validation
@@ -95,4 +101,4 @@ Run integration tests locally for affected services and in CI for protected bran
 ---
 
 **Version**: 2.0  
-**Last Updated**: 2026-04-14
+**Last Updated**: 2026-12-23

@@ -28,4 +28,9 @@
     <ProjectReference Include="..\..\..\src\ApiGateways\EShop.ApiGateway\EShop.ApiGateway.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Issues this suite's access tokens, with chosen roles and permissions. -->
+    <Compile Include="..\..\Shared\TestAccessToken.cs" Link="Shared\TestAccessToken.cs" />
+  </ItemGroup>
+
 </Project>

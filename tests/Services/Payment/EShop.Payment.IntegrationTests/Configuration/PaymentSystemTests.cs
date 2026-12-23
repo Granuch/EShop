@@ -1,14 +1,11 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.SystemAdmin;
 using EShop.Payment.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Payment.IntegrationTests.Configuration;
 
@@ -163,27 +160,11 @@ public sealed class PaymentSystemTests
     }
 
     private static string Token(string? role, string? permission = null)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, "operator-1"),
-            new(JwtRegisteredClaimNames.Sub, "operator-1"),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-        if (role is not null) claims.Add(new Claim(ClaimTypes.Role, role));
-        if (permission is not null) claims.Add(new Claim(EShopPermissions.ClaimType, permission));
-
-        var token = new JwtSecurityToken(
-            issuer: PaymentApiFactory.TestJwtIssuer,
-            audience: PaymentApiFactory.TestJwtAudience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(PaymentApiFactory.TestJwtSecretKey)),
-                SecurityAlgorithms.HmacSha256));
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
+        => TestAccessToken.Create(
+            PaymentApiFactory.TokenSettings,
+            "operator-1",
+            roles: role is null ? [] : [role],
+            permissions: permission is null ? [] : [permission]);
 
     /// <summary>Stripe on, the webhook bypass on, a publishable key, and simulator values unlike the base host's.</summary>
     private sealed class StripeHost() : StripeEnabledPaymentApiFactory(verifyWebhookSignatures: false)
