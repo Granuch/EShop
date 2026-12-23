@@ -2,7 +2,7 @@
 
 Every endpoint of the platform on one page: method, path, auth at the gateway and in the service, audience, and a link to its contract. Cross-checked against every service's live `/openapi/v1.json`: every operation each document lists has a route here, and every route here is documented.
 
-**Verified at:** `85b69f5` on `feature/admin-panel` (2026-09-25); the gateway auth column at `3217d43`, which fixed F-08, F-44 and F-45. 142 application endpoints across six services plus 4 the gateway serves itself.
+**Verified at:** `85b69f5` on `feature/admin-panel` (2026-09-25); the gateway auth column at `3217d43`, which fixed F-08, F-44 and F-45. 143 application endpoints across six services plus 4 the gateway serves itself.
 
 Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by a client). "anon" = no token needed. `p:x.y` = permission policy. No endpoint asks for a role. `AdminArea` = the gateway's admin gate: the caller holds at least one permission ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
 
@@ -49,6 +49,7 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 | POST | `/api/v1/roles` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#post-apiv1roles) |
 | GET | `/api/v1/roles/{id}` | AdminArea | p:users.read | Admin | [link](identity.md#get-apiv1rolesid) |
 | PUT | `/api/v1/roles/{id}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#put-apiv1rolesid) |
+| PUT | `/api/v1/roles/{id}/permissions` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#put-apiv1rolesidpermissions) |
 | DELETE | `/api/v1/roles/{id}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#delete-apiv1rolesid) |
 | GET | `/api/v1/roles/{roleName}/users` | AdminArea | p:users.read | Admin | [link](identity.md#get-apiv1rolesrolenameusers) |
 | POST | `/api/v1/roles/{roleName}/users/{userId}` | AdminArea | p:users.read + p:roles.manage | Admin | [link](identity.md#post-apiv1rolesrolenameusersuserid) |
@@ -185,7 +186,7 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 | GET | `/api/v1/admin/settings` | p:system.manage (Ordering + Payment) | Ordering and Payment check p:system.manage again | Admin | [link](admin-platform.md#get-apiv1adminsettings) |
 | GET | `/api/v1/admin/feature-flags` | p:system.manage (Payment + gateway simulation) | Payment checks p:system.manage again | Admin | [link](admin-platform.md#get-apiv1adminfeature-flags) |
 
-Total: **142** application endpoints (Identity 43 · Catalog 42 · Basket 11 · Ordering 17 · Payment 16 · Notification 9 · Gateway 4).
+Total: **143** application endpoints (Identity 44 · Catalog 42 · Basket 11 · Ordering 17 · Payment 16 · Notification 9 · Gateway 4).
 
 ---
 

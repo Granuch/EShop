@@ -69,7 +69,8 @@ say which), with its outcome:
 | `Rejected` | The command refused, for example a validation failure or a business rule. **Something may still have been written**; do not read it as "nothing changed" | The refusal's `errorCode`, for example `"ValidationError"`, `"Notification.Final"`. Rows are kept for good, so a validation refusal recorded before 2026-09-26 still reads `"Validation.Failed"` (the sample below is one) |
 | `Failed` | The command threw | The exception's **type name**, for example `"OperationCanceledException"` (observed) |
 
-A batch command (Catalog's bulk actions) writes one row per item. Reads are not recorded, and neither is Payment's
+A batch command (Catalog's bulk actions) writes one row per item. A change of a role's permissions is one row that holds
+the role's name and its set before and after. Reads are not recorded, and neither is Payment's
 `create-intent`.
 
 **Query** [`AuditLogQuery`](#auditlogquery); all optional:
@@ -117,7 +118,7 @@ under the filters it was issued with.
 - `id` is a number that is **unique only within its service**. Key a row by `service` + `id`.
 - `nextCursor` is opaque. Do not build or edit one: anything this endpoint did not issue is 400.
 
-**`payloadJson`** is the command's input, as a **JSON string** (parse it a second time), rendered for the record:
+**`payloadJson`** is the command's input (for the two exceptions above, what concerns the item or the role), as a **JSON string** (parse it a second time), rendered for the record:
 - secrets and personal data are masked as `"****"` (for example a test send's `"email":"****"`);
 - a list is cut after 25 items, and the cut is marked by a string item `"[TruncatedAfter:25]"`, even inside a list of
   ids;

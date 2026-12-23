@@ -51,6 +51,13 @@ public sealed class RolePermissionResolver : IRolePermissionResolver
             .Where(role => EShopPermissions.All.All(permission => RolePermissionBundles.Grants(role, permission)))
             .ToList());
 
+    /// <summary>What one role grants when <paramref name="stored"/> is stored for it, by the same rules as above.</summary>
+    internal static IReadOnlyList<string> PermissionsOf(string role, IReadOnlySet<string> stored)
+        => EShopPermissions.All
+            .Where(permission => RolePermissionBundles.Grants(role, permission)
+                || (stored.Contains(permission) && !BuiltInRoles.HasFixedPermissions(role)))
+            .ToList();
+
     private static bool GrantedByCode(List<string> roles, string permission)
         => roles.Any(role => RolePermissionBundles.Grants(role, permission));
 

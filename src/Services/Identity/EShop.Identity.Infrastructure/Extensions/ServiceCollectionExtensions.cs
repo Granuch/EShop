@@ -113,6 +113,7 @@ public static class ServiceCollectionExtensions
         // Add repositories
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
 
         // Read-side projections for the admin user screens (Admin panel S6). Separate from
         // IUserRepository on purpose: that is the write-side boundary and returns tracked
@@ -165,6 +166,7 @@ public static class ServiceCollectionExtensions
 
         // Add security services
         services.AddScoped<IAccountChangeGuard, AccountChangeGuard>();
+        services.AddSingleton<IPermissionVocabulary, PermissionVocabulary>();
         services.AddScoped<ILoginAttemptTracker, LoginAttemptTracker>();
         services.AddScoped<IEmailConfirmationResendThrottle, EmailConfirmationResendThrottle>();
 

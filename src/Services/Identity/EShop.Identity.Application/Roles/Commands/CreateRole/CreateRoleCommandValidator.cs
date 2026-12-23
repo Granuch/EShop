@@ -1,3 +1,4 @@
+using EShop.Identity.Application.Security;
 using FluentValidation;
 
 namespace EShop.Identity.Application.Roles.Commands.CreateRole;
@@ -9,7 +10,7 @@ namespace EShop.Identity.Application.Roles.Commands.CreateRole;
 /// </summary>
 public class CreateRoleCommandValidator : AbstractValidator<CreateRoleCommand>
 {
-    public CreateRoleCommandValidator()
+    public CreateRoleCommandValidator(IPermissionVocabulary vocabulary)
     {
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Role name is required")
@@ -22,5 +23,7 @@ public class CreateRoleCommandValidator : AbstractValidator<CreateRoleCommand>
         RuleFor(x => x.Description)
             .MaximumLength(250).WithMessage("Description must not exceed 250 characters")
             .When(x => x.Description is not null);
+
+        RuleFor(x => x.Permissions).MustBeAPermissionSet(vocabulary);
     }
 }

@@ -87,6 +87,11 @@ the role names do not already say. The other components never ask Identity and n
 administrator's token and a customer's carry no `permission` claim. A stored value that is not in
 `EShopPermissions` is ignored.
 
+An administrator changes a role's set with `PUT /api/v1/roles/{id}/permissions`, or gives a new role one when creating it
+([the contract](../01-overview/frontend/identity.md#put-apiv1rolesidpermissions)). The change is in each member's next
+token. An edit names the version of the role it is based on, so of two people who edit the same role the second gets a
+409, and their sets never mix.
+
 **Do not add a second role to `RolePermissionBundles`.** A caller's rights are what the code and the token
 grant together, so a permission taken away from that role in the database would keep working.
 
@@ -103,7 +108,8 @@ whatever the role is called.
 
 Holding a write permission does not grant the matching read one. `EShopPermissions.RequiredRead`
 names the read each acting permission needs, and `EShopPermissions.MissingReads(...)` reports what a
-set of permissions lacks. Tests apply it to the `Admin` bundle and to the starting sets.
+set of permissions lacks. Identity refuses to save a role that lacks one, and tests apply it to the `Admin` bundle and to
+the starting sets.
 
 Two layers apply independently and both must pass:
 - **Gateway layer**: every admin route requires `AdminArea` at the route level
@@ -139,17 +145,20 @@ table, the names of the built-in roles (`BuiltInRoles`) and the seed data.
 
 **No self-promotion.** A policy sees that the caller has `users.manage` or
 `roles.manage`, not whom the request is about, and either permission would otherwise be a way to become an
-administrator: create one, join the role, or take over an account by changing its email, resetting its
-password or turning off its second factor. Identity's commands therefore ask `IAccountChangeGuard`:
+administrator: create one, join the role, add permissions to a role they are in, or take over an account by changing its
+email, resetting its password or turning off its second factor. Identity's commands therefore ask `IAccountChangeGuard`:
 - **Nobody gives out more than they hold**, in `/admin/users`, `/admin/users/{id}/roles` or `/roles`.
-- **Nobody changes an account that holds more than they do**, or deletes such a role. This covers every
-  write that names a user, not only the ones that lead to a takeover.
+- **Nobody changes an account that holds more than they do.** This covers every write that names a user, not only
+  the ones that lead to a takeover.
+- **Nobody edits a role beyond their own rights**: they need everything it has now and everything it would have after.
+  Its description and its deletion need the first half, a new role the second.
 - **An administrator who can sign in always remains.**
 
 The guard compares permissions, found through `IRolePermissionResolver`, and never role names, so it
 covers any role that carries permissions. It reads the caller's rights from the database, because their
 token can be up to 15 minutes old. These commands take one PostgreSQL advisory lock for the length of
-their transaction, so two administrators removed at the same moment cannot both pass the check.
+their transaction, so two administrators removed at the same moment cannot both pass the check, and a role does not
+change between the check and the save.
 Refusals are ordinary results with an `errorCode`, and the audit trail records them. The contract is in
 [frontend/identity.md](../01-overview/frontend/identity.md#who-may-change-whom).
 

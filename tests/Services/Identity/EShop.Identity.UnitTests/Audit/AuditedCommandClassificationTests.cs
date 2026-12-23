@@ -34,6 +34,7 @@ public class AuditedCommandClassificationTests
         "ResetUserPasswordCommand",
         "RestoreUserCommand",
         "RevokeUserTokensCommand",
+        "SetRolePermissionsCommand",
         "SetUserRolesCommand",
         "UnlockUserCommand",
         "UpdateRoleCommand",

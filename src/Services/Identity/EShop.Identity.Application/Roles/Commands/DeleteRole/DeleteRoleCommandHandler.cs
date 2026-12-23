@@ -34,6 +34,10 @@ public class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, Resul
 
     public async Task<Result<Unit>> Handle(DeleteRoleCommand request, CancellationToken cancellationToken)
     {
+        // Asked before the role is loaded, so that a change of its permissions made meanwhile is seen, and answered after
+        // the refusals that hold for every caller.
+        var refused = await _guard.CheckRoleAsync(request.RoleId, cancellationToken);
+
         var role = await _roleManager.FindByIdAsync(request.RoleId);
 
         if (role is null)
@@ -48,7 +52,7 @@ public class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, Resul
             return Result<Unit>.Failure(RoleErrors.CannotDeleteSystemRole);
         }
 
-        if (await _guard.CheckRoleAsync(role.Name!, cancellationToken) is { } refused)
+        if (refused is not null)
         {
             return Result<Unit>.Failure(refused);
         }

@@ -3,9 +3,9 @@ using EShop.BuildingBlocks.Application;
 namespace EShop.Identity.Application.Security;
 
 /// <summary>
-/// The rules about who may change whom, asked by every admin command that changes an account, its roles, or deletes a role:
-/// nobody gives out more than they hold, nobody changes an account that holds more than they do, and an administrator who
-/// can sign in always remains.
+/// The rules about who may change whom, asked by every admin command that changes an account, its roles, or a role itself:
+/// nobody gives out more than they hold, nobody changes an account or a role that holds more than they do, and an
+/// administrator who can sign in always remains.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -36,8 +36,22 @@ public interface IAccountChangeGuard
     /// <summary>Whether the caller holds everything these roles carry, and so may give them to someone.</summary>
     Task<Error?> CheckGrantAsync(IReadOnlyCollection<string> roles, CancellationToken cancellationToken = default);
 
-    /// <summary>Whether the caller holds everything this role carries, and so may change or delete it.</summary>
-    Task<Error?> CheckRoleAsync(string role, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Whether the caller may change or delete the role with this id: they manage roles, and hold everything it carries now.
+    /// An id that does not exist carries nothing, and the command answers its own not-found.
+    /// </summary>
+    /// <remarks>
+    /// <c>roles.manage</c> is asked again here although the endpoint has asked for it, because the endpoint read it from the
+    /// token: whoever lost it a minute ago must not empty or delete roles on their way out.
+    /// </remarks>
+    Task<Error?> CheckRoleAsync(string roleId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the caller may make these the permissions of a role: they manage roles, and hold every one of them.
+    /// </summary>
+    /// <remarks>For an edit, ask <see cref="CheckRoleAsync"/> as well: taking permissions away is limited too.</remarks>
+    Task<Error?> CheckRolePermissionsAsync(
+        IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Whether the caller holds <c>roles.manage</c>. For the one command that puts someone in a role and is guarded by

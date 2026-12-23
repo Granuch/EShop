@@ -55,6 +55,9 @@ its payload would have named only the first 25, because the renderer cuts every 
 whole (validation, a missing target category) or thrown is one row with no entity, like any other command. A command
 opts in through `IAuditedCommand.AuditItemsFromResult`.
 
+`SetRolePermissionsCommand` uses the same member for its one role, because the request holds only the new set: its row
+has `{ roleName, before, after }` instead of the request. When it is refused, the row has the request, as usual.
+
 **The payload is the log line.** Both writers use `SafeRequestRenderer`, so a property redacted in the logs
 (`[SensitiveData]` or a name such as `Password`) is redacted in the table, and nothing is stored that the Information
 log did not already show. Unlike the logs, rows are kept indefinitely — there is no retention job.

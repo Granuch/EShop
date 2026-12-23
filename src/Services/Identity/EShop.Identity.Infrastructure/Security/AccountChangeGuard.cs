@@ -68,13 +68,28 @@ public sealed class AccountChangeGuard : IAccountChangeGuard
             : Refuse(RoleErrors.GrantNotAllowed, string.Join(",", roles));
     }
 
-    public async Task<Error?> CheckRoleAsync(string role, CancellationToken cancellationToken = default)
+    public async Task<Error?> CheckRoleAsync(string roleId, CancellationToken cancellationToken = default)
     {
         await LockAsync(cancellationToken);
 
-        return await CallerHoldsAllOfAsync(await StoredNamesAsync([role], cancellationToken), cancellationToken)
+        var name = await _db.Roles
+            .Where(role => role.Id == roleId)
+            .Select(role => role.Name!)
+            .ToListAsync(cancellationToken);
+
+        return await CallerManagesRolesAsync(cancellationToken) && await CallerHoldsAllOfAsync(name, cancellationToken)
             ? null
-            : Refuse(RoleErrors.HigherAccess, role);
+            : Refuse(RoleErrors.HigherAccess, roleId);
+    }
+
+    public async Task<Error?> CheckRolePermissionsAsync(
+        IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default)
+    {
+        await LockAsync(cancellationToken);
+
+        return (await CallerPermissionsAsync(cancellationToken)).IsSupersetOf([EShopPermissions.RolesManage, .. permissions])
+            ? null
+            : Refuse(RoleErrors.PermissionNotHeld, string.Join(",", permissions));
     }
 
     public async Task<bool> CallerManagesRolesAsync(CancellationToken cancellationToken = default)

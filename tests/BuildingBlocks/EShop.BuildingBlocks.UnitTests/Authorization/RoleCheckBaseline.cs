@@ -19,7 +19,7 @@ internal static class RoleCheckBaseline
     /// <summary>
     /// Role vocabulary that is not an access decision and stays: the two places a role becomes permissions, the token's
     /// own role claims, and Identity managing the roles themselves: their names, their starting permissions, which of them
-    /// cannot be deleted.
+    /// cannot be deleted and which have permissions that cannot be changed.
     /// </summary>
     public const string Permitted = """
         src/BuildingBlocks/EShop.BuildingBlocks.Infrastructure/Authorization/PermissionClaimsPrincipalExtensions.cs
@@ -34,6 +34,8 @@ internal static class RoleCheckBaseline
           1 x options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
         src/Services/Identity/EShop.Identity.Application/Roles/Commands/DeleteRole/DeleteRoleCommandHandler.cs
           1 x if (BuiltInRoles.Contains(role.Name))
+        src/Services/Identity/EShop.Identity.Application/Roles/Commands/SetRolePermissions/SetRolePermissionsCommand.cs
+          1 x if (BuiltInRoles.HasFixedPermissions(role.Name))
         src/Services/Identity/EShop.Identity.Domain/Security/BuiltInRoles.cs
           1 x public static class BuiltInRoles
           1 x public const string Admin = "Admin";
@@ -50,6 +52,7 @@ internal static class RoleCheckBaseline
           1 x await userManager.AddToRoleAsync(adminUser, BuiltInRoles.Admin);
         src/Services/Identity/EShop.Identity.Infrastructure/Services/RolePermissionResolver.cs
           1 x .Where(role => !BuiltInRoles.HasFixedPermissions(role))
+          1 x || (stored.Contains(permission) && !BuiltInRoles.HasFixedPermissions(role)))
         src/Services/Identity/EShop.Identity.Infrastructure/Services/TokenService.cs
           1 x claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
         """;

@@ -348,7 +348,8 @@ can drift out of sync with the code. `RolePermissionBundles` maps the existing `
 `permission` claim **or** the `Admin` role claim — so every existing
 role-based token keeps working unmodified. Since 2026-12-23 the permissions of every other role are
 rows in Identity's `role_claims` table, and Identity writes them into the access token as `permission`
-claims; `Admin` stays in code and cannot be edited. `AddEShopPermissions()` is called in all seven
+claims; `Admin` stays in code and cannot be edited. An administrator changes a role's set through
+`PUT /api/v1/roles/{id}/permissions`. `AddEShopPermissions()` is called in all seven
 components (the gateway and all six services). The service layer is where a permission is
 actually checked. The gateway's admin routes use one coarse policy, `AdminArea` ("holds at least
 one permission", by claim or by the `Admin` role), rather than a role: until 2026-09-27 they required the

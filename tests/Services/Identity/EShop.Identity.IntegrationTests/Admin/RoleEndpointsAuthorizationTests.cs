@@ -3,11 +3,9 @@ using System.Net.Http.Json;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Identity.Infrastructure.Data;
 using EShop.Identity.IntegrationTests.Helpers;
-using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using HttpMethodMetadata = Microsoft.AspNetCore.Routing.HttpMethodMetadata;
 
@@ -20,7 +18,9 @@ namespace EShop.Identity.IntegrationTests.Admin;
 /// <para>
 /// An administrator and a customer cannot show that: one holds every permission, the other none. So every endpoint is
 /// also asked by a caller who holds exactly what it names, and by one who holds everything <b>except</b> one of those
-/// permissions. The tokens are signed here, so a caller needs neither a role nor an account made for each such set.
+/// permissions. The tokens are signed here, so a caller who is to be refused needs neither a role nor an account made for
+/// each such set. One who is to be served is a real account with the same rights in the database, because the rules
+/// behind the writes read them there.
 /// </para>
 ///
 /// <para>
@@ -44,6 +44,7 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
         ["GET api/v1/Roles/{roleName}/users"] = Read,
         ["POST api/v1/Roles"] = Write,
         ["PUT api/v1/Roles/{id}"] = Write,
+        ["PUT api/v1/Roles/{id}/permissions"] = Write,
         ["DELETE api/v1/Roles/{id}"] = Write,
         ["POST api/v1/Roles/{roleName}/users/{userId}"] = Write,
         ["DELETE api/v1/Roles/{roleName}/users/{userId}"] = Write
@@ -58,7 +59,19 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
            from missing in route.Value
            select new TestCaseData(route.Key, missing);
 
+    private const string RoleKeeper = "RoleKeeper";
+
     private Target _target = null!;
+    private string _adminId = null!;
+    private string _roleKeeperId = null!;
+
+    [OneTimeSetUp]
+    public async Task CreateServedCallersAsync()
+    {
+        _adminId = (await UserManagementHelper.GetUserIdByEmailAsync(Factory.Services, TestUsers.Admin.Email))!;
+        await CustomRoles.CreateAsync(Factory.Services, RoleKeeper, Write);
+        _roleKeeperId = await CreateTestUserAsync(role: RoleKeeper);
+    }
 
     /// <summary>
     /// A role with one member, and a user outside it, so that every write below would succeed and would show. New for each
@@ -68,7 +81,7 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
     public async Task SeedTargetAsync()
     {
         var name = $"Matrix_{Guid.NewGuid():N}";
-        using var admin = ClientFor(roles: [TestUsers.Roles.Admin]);
+        using var admin = ClientFor(_adminId, roles: [TestUsers.Roles.Admin]);
         using var created = await admin.PostAsJsonAsync("/api/v1/roles", new { Name = name, Description = "before" });
         created.EnsureSuccessStatusCode();
         var role = (await created.Content.ReadFromJsonAsync<RoleDto>())!;
@@ -76,6 +89,7 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
         _target = new Target(
             role.Id,
             name,
+            role.Version,
             MemberId: await CreateTestUserAsync(role: name),
             OutsiderId: await CreateTestUserAsync(),
             NewRoleName: $"New_{Guid.NewGuid():N}");
@@ -125,7 +139,7 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
     [TestCaseSource(nameof(Routes))]
     public async Task ACallerWithOnlyTheNamedPermissions_IsServed(string route)
     {
-        using var client = ClientFor(roles: ["RoleKeeper"], permissions: RequiredPermissions[route]);
+        using var client = ClientFor(_roleKeeperId, roles: [RoleKeeper], permissions: RequiredPermissions[route]);
 
         await AssertServedAsync(client, route);
     }
@@ -133,7 +147,7 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
     [TestCaseSource(nameof(Routes))]
     public async Task AnAdmin_IsServed(string route)
     {
-        using var admin = ClientFor(roles: [TestUsers.Roles.Admin]);
+        using var admin = ClientFor(_adminId, roles: [TestUsers.Roles.Admin]);
 
         await AssertServedAsync(admin, route);
     }
@@ -181,6 +195,7 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
         var expected = route switch
         {
             "POST api/v1/Roles" => HttpStatusCode.Created,
+            "PUT api/v1/Roles/{id}/permissions" => HttpStatusCode.OK,
             _ when WriteRoutes.Contains(route) => HttpStatusCode.NoContent,
             _ => HttpStatusCode.OK
         };
@@ -207,12 +222,14 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
         {
             "POST api/v1/Roles" => JsonContent.Create(new { Name = _target.NewRoleName, Description = "new" }),
             "PUT api/v1/Roles/{id}" => JsonContent.Create(new { Description = "after" }),
+            "PUT api/v1/Roles/{id}/permissions" => JsonContent.Create(
+                new { Permissions = new[] { EShopPermissions.UsersRead }, Version = _target.RoleVersion }),
             _ => null
         };
         return await client.SendAsync(request);
     }
 
-    /// <summary>Everything the requests could change, read from the tables: both roles, and who is in the seeded one.</summary>
+    /// <summary>Everything the requests could change, read from the tables: both roles, what the seeded one may do and who is in it.</summary>
     private async Task<string> StoredAsync()
     {
         using var scope = Factory.Services.CreateScope();
@@ -228,23 +245,21 @@ public class RoleEndpointsAuthorizationTests : IntegrationTestBase
             .Select(m => m.UserId)
             .OrderBy(id => id)
             .ToListAsync();
+        var permissions = await db.RoleClaims.AsNoTracking()
+            .Where(c => c.RoleId == _target.RoleId)
+            .Select(c => c.ClaimValue)
+            .ToListAsync();
 
-        return $"roles [{string.Join(", ", roles)}], members [{string.Join(", ", members)}]";
+        return $"roles [{string.Join(", ", roles)}], permissions [{string.Join(", ", permissions)}], "
+            + $"members [{string.Join(", ", members)}]";
     }
 
-    private HttpClient ClientFor(IEnumerable<string>? roles = null, IEnumerable<string>? permissions = null)
-    {
-        var settings = Factory.Services.GetRequiredService<IConfiguration>().GetSection("JwtSettings");
-        var client = Factory.CreateClient();
-        client.SetBearerToken(TestAccessToken.Create(
-            new TestTokenSettings(settings["SecretKey"]!, settings["Issuer"]!, settings["Audience"]!),
-            "matrix-caller",
-            roles,
-            permissions));
-        return client;
-    }
+    private HttpClient ClientFor(
+        string userId = "matrix-caller", IEnumerable<string>? roles = null, IEnumerable<string>? permissions = null)
+        => Factory.CreateOperatorClient(userId, roles, permissions);
 
-    private sealed record Target(string RoleId, string RoleName, string MemberId, string OutsiderId, string NewRoleName);
+    private sealed record Target(
+        string RoleId, string RoleName, string RoleVersion, string MemberId, string OutsiderId, string NewRoleName);
 
-    private sealed record RoleDto(string Id, string Name);
+    private sealed record RoleDto(string Id, string Name, string Version);
 }

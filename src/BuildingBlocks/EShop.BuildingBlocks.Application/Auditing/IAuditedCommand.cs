@@ -48,6 +48,10 @@ public interface IAuditedCommand
     /// <c>(EntityType, EntityId)</c> index, which a payload is not in either way.
     /// </para>
     /// <para>
+    /// A command about one thing may return a single item, when its row has to show something the request does not know, such
+    /// as the state before the change.
+    /// </para>
+    /// <para>
     /// Only a successful result is asked. A batch refused as a whole (validation) or thrown is still one row, like any
     /// other command, because no item was acted on.
     /// </para>

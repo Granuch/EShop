@@ -549,7 +549,7 @@ token, so within 15 minutes.
 | `payments.refund` | Refund a payment, and nothing else |
 | `users.read` | List and read user accounts, their roles and sessions |
 | `users.manage` | Create, edit, lock, deactivate, delete and restore accounts that hold no more than the caller |
-| `roles.manage` | Create, edit and delete roles, change membership, up to what the caller holds. Every endpoint that asks for it asks for `users.read` too |
+| `roles.manage` | Create, edit and delete roles, set their permissions, change membership, up to what the caller holds. Every endpoint that asks for it asks for `users.read` too |
 | `notifications.read` | Read the notification journal |
 | `notifications.manage` | Resend, retry, close notifications, send template tests |
 | `baskets.read` | Read another user's basket |
@@ -587,7 +587,10 @@ The lists for the last three are what the role is created with. Refunds, account
 screens are in none of them. On a database that already had a role with one of these names, that role stays as it was,
 without permissions.
 
-There is no endpoint yet that shows or changes what a role holds.
+[`GET /roles`](identity.md#get-apiv1roles) shows what each role holds, and
+[`PUT /roles/{id}/permissions`](identity.md#put-apiv1rolesidpermissions) changes it. A role can also be
+[created with its set](identity.md#post-apiv1roles). A write permission needs the read one of the same area
+(`payments.refund` needs `payments.read`; `roles.manage` needs `users.read`), and `system.manage` needs none.
 
 ### What an admin screen needs
 

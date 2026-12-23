@@ -5,6 +5,7 @@ using EShop.Identity.Application.Roles.Commands.AddUserToRole;
 using EShop.Identity.Application.Roles.Commands.CreateRole;
 using EShop.Identity.Application.Roles.Commands.DeleteRole;
 using EShop.Identity.Application.Roles.Commands.RemoveUserFromRole;
+using EShop.Identity.Application.Roles.Commands.SetRolePermissions;
 using EShop.Identity.Application.Roles.Commands.UpdateRole;
 using EShop.Identity.Application.Roles.Queries.GetRole;
 using EShop.Identity.Application.Roles.Queries.GetRoles;
@@ -84,12 +85,13 @@ public class RolesController : ApiControllerBase
     }
 
     /// <summary>
-    /// Create a new role
+    /// Create a new role, with the permissions it starts with
     /// </summary>
     [HttpPost]
     [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(typeof(RoleResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<RoleResponse>> CreateRole(
         [FromBody] CreateRoleCommand command,
         CancellationToken cancellationToken)
@@ -98,19 +100,20 @@ public class RolesController : ApiControllerBase
 
         if (!result.IsSuccess)
         {
-            return ProblemForError(result.Error!, StatusCodes.Status400BadRequest);
+            return ProblemForError(result.Error!, StatusFor(result.Error!.Code));
         }
 
         return CreatedAtAction(nameof(GetRole), new { id = result.Value!.Id }, result.Value);
     }
 
     /// <summary>
-    /// Update a role
+    /// Change a role's description
     /// </summary>
     [HttpPut("{id}")]
     [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> UpdateRole(
         string id,
@@ -126,13 +129,35 @@ public class RolesController : ApiControllerBase
             return NoContent();
         }
 
-        // Discriminates on the error code because this action has two distinct failure statuses;
-        // the status is still chosen here, not derived inside ProblemForError.
-        var status = result.Error!.Code == "Role.NotFound"
-            ? StatusCodes.Status404NotFound
-            : StatusCodes.Status400BadRequest;
+        return ProblemForError(result.Error!, StatusFor(result.Error!.Code));
+    }
 
-        return ProblemForError(result.Error, status);
+    /// <summary>
+    /// Replace the whole set of permissions of a role
+    /// </summary>
+    /// <remarks>
+    /// The caller has to hold everything the role has now and everything it would have after. <c>version</c> is the one from
+    /// the role as the caller read it; if the role has changed since, the answer is 409 and nothing is saved.
+    /// </remarks>
+    [HttpPut("{id}/permissions")]
+    [Authorize(Policy = EShopPermissions.RolesManage)]
+    [ProducesResponseType(typeof(RoleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RoleResponse>> SetRolePermissions(
+        string id,
+        [FromBody] SetRolePermissionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(
+            new SetRolePermissionsCommand { RoleId = id, Permissions = request.Permissions, Version = request.Version },
+            cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value!.Role)
+            : ProblemForError(result.Error!, StatusFor(result.Error!.Code));
     }
 
     /// <summary>
@@ -240,14 +265,16 @@ public class RolesController : ApiControllerBase
     }
 
     /// <summary>
-    /// For the endpoints that change who has what. A missing user and a missing role are both 404; the refusals of
+    /// For the endpoints that change something. A missing user and a missing role are both 404; the refusals of
     /// <c>IAccountChangeGuard</c> are 403 when they are about the caller and 409 when they are about the last administrator.
+    /// An edit of a role that has changed meanwhile is 409 too.
     /// </summary>
     private static int StatusFor(string errorCode) => errorCode switch
     {
         "Role.NotFound" or "User.NotFound" => StatusCodes.Status404NotFound,
-        "User.HigherAccess" or "Role.HigherAccess" or "Role.GrantNotAllowed" => StatusCodes.Status403Forbidden,
-        "User.LastAdministrator" => StatusCodes.Status409Conflict,
+        "User.HigherAccess" or "Role.HigherAccess" or "Role.GrantNotAllowed" or "Role.PermissionNotHeld"
+            => StatusCodes.Status403Forbidden,
+        "User.LastAdministrator" or "Role.Changed" => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status400BadRequest
     };
 }
@@ -255,4 +282,13 @@ public class RolesController : ApiControllerBase
 public record UpdateRoleRequest
 {
     public string? Description { get; init; }
+}
+
+public record SetRolePermissionsRequest
+{
+    /// <summary>The complete set, not a change to it. An empty list removes every permission.</summary>
+    public IReadOnlyList<string>? Permissions { get; init; }
+
+    /// <summary>The <c>version</c> of the role this edit is based on.</summary>
+    public string? Version { get; init; }
 }

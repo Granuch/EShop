@@ -16,4 +16,7 @@ public record CreateRoleCommand : IRequest<Result<RoleResponse>>, ITransactional
 
     public string Name { get; init; } = string.Empty;
     public string? Description { get; init; }
+
+    /// <summary>What the role may do from the start. Omitted or empty: nothing, until its permissions are set.</summary>
+    public IReadOnlyList<string>? Permissions { get; init; }
 }

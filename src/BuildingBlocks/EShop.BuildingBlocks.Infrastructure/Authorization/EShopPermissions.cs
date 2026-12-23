@@ -69,7 +69,7 @@ public static class EShopPermissions
     /// <summary>Create, edit, lock, deactivate, delete and restore user accounts.</summary>
     public const string UsersManage = "users.manage";
 
-    /// <summary>Create and delete roles, and change who is in them.</summary>
+    /// <summary>Create and delete roles, and change what they may do and who is in them.</summary>
     public const string RolesManage = "roles.manage";
 
     // Notification

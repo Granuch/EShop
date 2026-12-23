@@ -83,7 +83,7 @@ tables, TypeScript types) live in
 [frontend/identity.md](../01-overview/frontend/identity.md), the authoritative source. This
 section is a summary, not a duplicate.**
 
-42 endpoints in four groups:
+43 endpoints in four groups:
 - **Auth** (`/api/v1/auth/*`, anonymous, rate limits `auth`/`login`): register, login (with a
   `requires2FA` branch), refresh/revoke-token, confirm-email, forgot/reset-password.
 - **Account** (`/api/v1/account/*`, any signed-in user): profile GET/PUT, change-password,
@@ -93,7 +93,7 @@ section is a summary, not a duplicate.**
   deactivate/restore/lock/unlock, admin-initiated reset-password and confirm-email, disable-2FA,
   revoke-tokens, delete.
 - **Roles** (`/api/v1/roles/*`, gateway `AdminArea`, service `users.read`, with `roles.manage` on top
-  for every write): CRUD plus membership add/remove. Its two list endpoints return a `PagedResult`
+  for every write): CRUD, `PUT /{id}/permissions` for what a role may do, and membership add/remove. Its two list endpoints return a `PagedResult`
   (`pageNumber`/`pageSize`, default 50, at most 100).
 - **Internal**: `GET /api/v1/users/{userId}/contact` is not routed through the gateway; it is
   called service-to-service with the `InternalService` API key.
@@ -113,7 +113,7 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
   [Admin Audit Trail](../03-architecture/audit-log.md) and
   [frontend/conventions.md](../01-overview/frontend/conventions.md#5-permissions-and-admin-access)
 - Beyond the permission, `IAccountChangeGuard` refuses to give out more than the caller holds, to change
-  an account that holds more, and to remove the last administrator — see
+  an account or a role that holds more, and to remove the last administrator — see
   [Security Architecture](../03-architecture/security-architecture.md#permission-model)
 - An access token lives 15 minutes (`JwtSettings:AccessTokenExpirationMinutes`), which is also how long
   a role that was taken away keeps working in the other services
@@ -124,7 +124,9 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
   cached
 - `TokenService` writes those permissions into the access token as `permission` claims, which is how the gateway and
   the other services learn them. A token of an administrator or a customer has none
-- The built-in roles (`BuiltInRoles`) cannot be deleted
+- The built-in roles (`BuiltInRoles`) cannot be deleted, and the permissions of `Admin` and `User` cannot be changed
+- Roles are read and written together with their permissions through `IRoleRepository`. `ApplicationRole.Version` is the
+  concurrency stamp that `SetRolePermissionsCommand` compares, under the guard's lock, before it replaces a set
 
 ---
 
