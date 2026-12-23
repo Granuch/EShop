@@ -88,6 +88,12 @@ Two layers apply independently and both must pass:
   two of Basket's outbox endpoints). The owner-or-admin rules on a customer's orders, payments and
   basket, and Catalog's visibility of drafts, also still ask for the role.
 
+**No new role checks.** The remaining ones are listed line by line in `RoleCheckBaseline`
+(`tests/BuildingBlocks/EShop.BuildingBlocks.UnitTests/Authorization/`). `RoleCheckGuardTests` reads
+all of `src` and fails when a check by role appears that is not on the list, or when a listed one is
+gone and its line was left behind. Moving a check to a permission means deleting its line in the same
+commit; nothing is added.
+
 **Known gaps, not yet fixed (docs-only findings, tracked for a decision):**
 - **A new admin endpoint under a storefront prefix needs its own gateway route.** The storefront
   catch-alls (`/api/v1/orders/**`, `/api/v1/payments/**`, the anonymous Catalog reads) still admit

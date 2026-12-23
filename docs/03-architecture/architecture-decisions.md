@@ -358,6 +358,9 @@ even where the service admits them (frontend-contracts F-08).
   reissuing tokens or touching the gateway's route table.
 - The permission string doubling as the policy name removes an entire class of "the permission
   name in code doesn't match the string in the docs/database" drift.
+- Role checks cannot come back unnoticed. The ones that predate this decision are listed exactly, and a
+  unit test over the source (`RoleCheckGuardTests`, added 2026-12-23) fails on any other. See
+  [Security Architecture — Permission Model](security-architecture.md#permission-model).
 - Existing role-based tokens and the `Admin` role continue to work with no migration.
 
 **Negative:**
@@ -406,4 +409,4 @@ services, and no single place to see what `Admin` actually grants.
 ---
 
 **Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Last Updated**: 2026-12-23
