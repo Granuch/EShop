@@ -95,16 +95,17 @@ Two layers apply independently and both must pass:
   take precedence over the storefront route by `Order`. There is no gateway `Admin` role policy any
   more (frontend-contracts F-08, F-44, F-45, fixed 2026-09-27).
 - **Service layer**: the service re-checks, either a specific permission (Identity's admin-users
-  endpoints: `users.read`/`users.manage`/`roles.manage`; Payment's read/write endpoints:
-  `payments.read`/`payments.write`; Notification's: `notifications.read`/`notifications.manage`;
+  endpoints: `users.read`/`users.manage`/`roles.manage`; Payment's administration:
+  `payments.read`/`payments.write`, with refunds alone on `payments.refund`; Notification's: `notifications.read`/`notifications.manage`;
   Catalog's product and category administration: `catalog.read`/`catalog.write`;
   Ordering's list, stats, notes, history, ship and deliver: `orders.read`/`orders.write`;
   Catalog's/Ordering's system endpoints: `system.manage`; every service's own audit endpoint:
   `audit.read`) or, on endpoints that predate the permission model and have not been migrated, the
-  `Admin` role directly (Payment's refund, settle and simulation endpoints; Identity's `/roles`; two
-  of Basket's outbox endpoints). The owner-or-admin rules on a customer's payments and basket also
-  still ask for the role. On a customer's orders the rule is owner-or-permission: the owner always
-  passes, anyone else needs `orders.read` to read and `orders.write` to change.
+  `Admin` role directly (Identity's `/roles`; two of Basket's outbox endpoints). The owner-or-admin
+  rule on reading a customer's basket also still asks for the role. On a customer's orders and
+  payments the rule is owner-or-permission: the owner always passes, anyone else needs `orders.read`
+  or `payments.read` to read, `orders.write` to change an order and `payments.write` to start its
+  payment. Someone else's payment is answered 404, like one that does not exist.
   Catalog's visibility of drafts and deactivated categories asks for `catalog.read`.
 
 **No new role checks.** The remaining ones are listed line by line in `RoleCheckBaseline`

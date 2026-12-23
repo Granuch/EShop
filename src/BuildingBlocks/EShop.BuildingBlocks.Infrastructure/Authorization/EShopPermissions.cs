@@ -48,10 +48,13 @@ public static class EShopPermissions
     public const string OrdersWrite = "orders.write";
 
     // Payment
-    /// <summary>List and read any payment, and its event history.</summary>
+    /// <summary>List, export and read any payment and its event history, and read the simulator's settings.</summary>
     public const string PaymentsRead = "payments.read";
 
-    /// <summary>Record a payment, including an offline one (decision Q6a).</summary>
+    /// <summary>
+    /// Record a payment, including an offline one (decision Q6a), settle one through the simulator, replay failed webhooks
+    /// and start the payment of another user's order. It does not allow a refund.
+    /// </summary>
     public const string PaymentsWrite = "payments.write";
 
     /// <summary>

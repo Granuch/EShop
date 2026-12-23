@@ -145,18 +145,18 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 
 | Method | Path | Gateway auth | Service auth | Aud | Docs |
 |---|---|---|---|---|---|
-| POST | `/api/v1/payments/create-intent` | Authenticated | auth | Storefront | [link](payment.md#post-apiv1paymentscreate-intent) |
-| GET | `/api/v1/payments/{id}` | Authenticated | auth (other user's → 404) | Storefront | [link](payment.md#get-apiv1paymentsid) |
-| GET | `/api/v1/users/{userId}/payments` | Authenticated | SameUserOrAdmin | Storefront | [link](payment.md#get-apiv1usersuseridpayments) |
+| POST | `/api/v1/payments/create-intent` | Authenticated | owner or p:payments.write (other user's → 404) | Storefront | [link](payment.md#post-apiv1paymentscreate-intent) |
+| GET | `/api/v1/payments/{id}` | Authenticated | owner or p:payments.read (other user's → 404) | Storefront | [link](payment.md#get-apiv1paymentsid) |
+| GET | `/api/v1/users/{userId}/payments` | Authenticated | same user or p:payments.read | Storefront | [link](payment.md#get-apiv1usersuseridpayments) |
 | GET | `/api/v1/payments` | AdminArea | p:payments.read | Admin | [link](payment.md#get-apiv1payments) |
 | GET | `/api/v1/payments/stats` | AdminArea | p:payments.read | Admin | [link](payment.md#get-apiv1paymentsstats) |
 | GET | `/api/v1/payments/export` | AdminArea | p:payments.read | Admin | [link](payment.md#get-apiv1paymentsexport) |
 | GET | `/api/v1/payments/{id}/events` | AdminArea | p:payments.read | Admin | [link](payment.md#get-apiv1paymentsidevents) |
 | POST | `/api/v1/payments/offline` | AdminArea | p:payments.write | Admin | [link](payment.md#post-apiv1paymentsoffline) |
 | POST | `/api/v1/payments/webhooks/failed/replay` | AdminArea | p:payments.write | Admin | [link](payment.md#post-apiv1paymentswebhooksfailedreplay) |
-| POST | `/api/v1/payments` | AdminArea | R:Admin | Admin | [link](payment.md#post-apiv1payments) |
-| POST | `/api/v1/payments/{id}/refund` | AdminArea | R:Admin | Admin | [link](payment.md#post-apiv1paymentsidrefund) |
-| GET | `/api/v1/payments/simulation` | AdminArea | R:Admin | Admin | [link](payment.md#get-apiv1paymentssimulation) |
+| POST | `/api/v1/payments` | AdminArea | p:payments.write | Admin | [link](payment.md#post-apiv1payments) |
+| POST | `/api/v1/payments/{id}/refund` | AdminArea | p:payments.refund | Admin | [link](payment.md#post-apiv1paymentsidrefund) |
+| GET | `/api/v1/payments/simulation` | AdminArea | p:payments.read | Admin | [link](payment.md#get-apiv1paymentssimulation) |
 | POST | `/webhooks/stripe` | — | anon + Stripe-Signature, no rate limit | Internal | [link](payment.md#not-callable-by-clients) |
 | GET | `/api/v1/admin/settings` | — | p:system.manage | Internal | [link](payment.md#not-callable-by-clients) |
 | GET | `/api/v1/admin/feature-flags` | — | p:system.manage | Internal | [link](payment.md#not-callable-by-clients) |

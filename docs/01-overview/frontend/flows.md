@@ -220,10 +220,10 @@ sequenceDiagram
     end
 
     rect rgb(255, 245, 235)
-    Note over U,PAY: Refund — admin only, on a captured (Success) payment
+    Note over U,PAY: Refund — staff with payments.refund, on a captured (Success) payment
     actor A as Admin
     A->>GW: POST /api/v1/payments/{id}/refund { reason? }
-    GW->>PAY: (proxied, Admin role)
+    GW->>PAY: (proxied, payments.refund)
     alt payment is Success
         PAY-->>A: 200 Payment { status: "Refunded" }
         PAY--)ORD: refund message (async)

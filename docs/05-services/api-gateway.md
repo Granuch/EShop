@@ -61,7 +61,8 @@ Common routed areas include:
   lists, POST settles), `/offline`, `/stats`, `/export`, `/simulation`, `/webhooks/**`, and `/{id}/events`, `/{id}/refund`
 - `/api/v1/payments/*` -> payment (`Authenticated`; the storefront: `/create-intent` and `/{id}`). No proxy guard
   covers this prefix (a known, recorded hole — see the Middleware Pipeline section)
-- `/api/v1/users/{userId}/payments` -> payment (`Authenticated`; same-user-or-admin, service-checked)
+- `/api/v1/users/{userId}/payments` -> payment (`Authenticated`; the service lets the user themselves or a holder of
+  `payments.read` through)
 - `/api/v1/notifications/*` -> notification (`AdminArea`)
 - `/api/v1/admin/audit` -> **served by the gateway itself** (`audit.read`): it asks all five audited services for a
   page and merges them. Not a YARP route, so it is absent from the routing-table test and pinned by

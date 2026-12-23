@@ -51,7 +51,9 @@ public static class PaymentEndpoints
                     StatusCodes.Status503ServiceUnavailable);
             }
 
-            if (!TryResolveUserContext(user, out var subjectId, out var authError))
+            // payments.write, not payments.read: starting a payment changes it, so staff who may only read payments are
+            // customers here and pay only their own orders.
+            if (!TryResolveCaller(user, EShopPermissions.PaymentsWrite, out var subjectId, out var mayPayForOthers, out var authError))
             {
                 return authError!;
             }
@@ -63,7 +65,7 @@ public static class PaymentEndpoints
                 var result = await mediator.Send(new CreatePaymentIntentCommand(
                     request.OrderId,
                     subjectId,
-                    user.IsAdmin(),
+                    mayPayForOthers,
                     request.Email), cancellationToken);
 
                 return result.Match(
@@ -99,7 +101,7 @@ public static class PaymentEndpoints
         .ProducesProblem(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
-        // Payment audit Stage 3 (H4, D2). An admin tool: settles the order's recorded Pending payment through the
+        // Payment audit Stage 3 (H4, D2). A staff tool: settles the order's recorded Pending payment through the
         // simulator, for the recorded amount. It used to be open to every customer and create a payment from the
         // request's user, amount, currency and method, so a customer could settle an order without Stripe.
         group.MapPost("/", async (
@@ -121,7 +123,7 @@ public static class PaymentEndpoints
                     }));
         })
         .WithName("CreatePayment")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.PaymentsWrite)
         .Produces<PaymentDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -153,10 +155,6 @@ public static class PaymentEndpoints
                     }));
         })
         .WithName("SettleOfflinePayment")
-        // The permission, not the Admin role (decision Q4c, and EShopPermissions.PaymentsWrite names this endpoint in
-        // its own doc comment). Behaviour is unchanged for every existing caller: the Admin role bundles every
-        // permission. Payment's three older admin endpoints keep RequireAuthorization("Admin") and migrate when a
-        // stage touches them, which is the repo's stated rule for this transition.
         .RequireAuthorization(EShopPermissions.PaymentsWrite)
         .Produces<PaymentDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status403Forbidden)
@@ -250,7 +248,7 @@ public static class PaymentEndpoints
         .Produces(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // Admin panel S11 (endpoint #66). Admin-only, unlike GET /{id} beside it: the timeline names operators,
+        // Admin panel S11 (endpoint #66). Staff only, unlike GET /{id} beside it: the timeline names operators,
         // carries Stripe event ids and quotes decline reasons, none of which is a customer's business.
         group.MapGet("/{id:guid}/events", async (
             Guid id,
@@ -275,14 +273,14 @@ public static class PaymentEndpoints
             IMediator mediator,
             CancellationToken cancellationToken) =>
         {
-            if (!TryResolveUserContext(user, out var subjectId, out var authError))
+            if (!TryResolveCaller(user, EShopPermissions.PaymentsRead, out var subjectId, out var mayReadAny, out var authError))
             {
                 return authError!;
             }
 
             // Payment audit Stage 12. The query answers "not found" for another customer's payment, as /create-intent
             // does. This endpoint used to load the payment and answer 403, which confirmed that the id existed.
-            var result = await mediator.Send(new GetPaymentByIdQuery(id, subjectId, user.IsAdmin()), cancellationToken);
+            var result = await mediator.Send(new GetPaymentByIdQuery(id, subjectId, mayReadAny), cancellationToken);
 
             return result.Match(
                 value => Results.Ok(value),
@@ -309,11 +307,11 @@ public static class PaymentEndpoints
         })
         .WithTags("Payments")
         .WithName("GetPaymentsByUser")
-        .RequireAuthorization("SameUserOrAdmin")
+        .RequireAuthorization(PaymentPolicies.SameUserOrRead)
         .Produces<PagedResult<PaymentDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // Ordering audit Stage 11. Admin only: a refund is a manual Payment operation. This used to accept
+        // Ordering audit Stage 11. Staff only: a refund is a manual Payment operation. This used to accept
         // the payment's owner as well, and required only a successful payment, so a customer could refund
         // their own payment at any time — including after the order had shipped.
         group.MapPost("/{id:guid}/refund", async (
@@ -336,7 +334,9 @@ public static class PaymentEndpoints
                     }));
         })
         .WithName("RefundPayment")
-        .RequireAuthorization("Admin")
+        // Its own permission, which payments.write does not include: this is the one endpoint that sends money out, so
+        // an operator may record payments without being able to give them back.
+        .RequireAuthorization(EShopPermissions.PaymentsRefund)
         .Produces<PaymentDto>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -357,7 +357,7 @@ public static class PaymentEndpoints
                 settings.ForcedFailureReason));
         })
         .WithName("GetPaymentSimulationDiagnostics")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.PaymentsRead)
         .Produces<PaymentSimulationDiagnosticsResponse>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status403Forbidden);
 
@@ -470,19 +470,24 @@ public static class PaymentEndpoints
         .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 
-    private static bool TryResolveUserContext(ClaimsPrincipal user, out string? subjectId, out IResult? error)
+    /// <summary>
+    /// Who is asking, and whether <paramref name="permission"/> lets them past the ownership check that the request makes
+    /// after loading the payment. Without it they are a customer, who must be named by the token.
+    /// </summary>
+    private static bool TryResolveCaller(
+        ClaimsPrincipal user,
+        string permission,
+        out string? subjectId,
+        out bool holdsPermission,
+        out IResult? error)
     {
         // Every caller is authenticated: the endpoints RequireAuthorization. What is left to check is that a customer's
         // token names the customer. Payment audit Stage 12 removed an unreachable "not authenticated" branch.
         subjectId = user.GetSubjectId();
+        holdsPermission = user.HasPermission(permission);
         error = null;
 
-        if (user.IsAdmin())
-        {
-            return true;
-        }
-
-        if (string.IsNullOrWhiteSpace(subjectId))
+        if (!holdsPermission && string.IsNullOrWhiteSpace(subjectId))
         {
             error = ProblemResults.For(
                 "Unauthorized",

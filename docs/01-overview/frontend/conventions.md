@@ -532,9 +532,9 @@ access token itself carries no `permission` claim.
 | `catalog.write` | Create, change, publish, delete and restore products and categories |
 | `orders.read` | List and read any order, its notes and its history |
 | `orders.write` | Ship, deliver, cancel, edit lines and shipping address, add notes, create an order for a user |
-| `payments.read` | List and read any payment and its event history |
-| `payments.write` | Record a payment, including an offline one |
-| `payments.refund` | Refund a payment |
+| `payments.read` | List, export and read any payment and its event history, read the simulator's settings |
+| `payments.write` | Record a payment, including an offline one; settle through the simulator, replay failed webhooks, start the payment of another user's order. No refunds |
+| `payments.refund` | Refund a payment, and nothing else |
 | `users.read` | List and read user accounts, their roles and sessions |
 | `users.manage` | Create, edit, lock, deactivate, delete and restore accounts |
 | `roles.manage` | Create and delete roles, change membership |
@@ -556,8 +556,9 @@ export type Permission =
 
 Not every admin endpoint uses a permission yet. Some still require the `Admin` **role** directly, including:
 - Identity's `/roles`;
-- Payment's refund and settle endpoints. The service files
-say which one each endpoint uses.
+- two of Basket's outbox endpoints.
+
+The service files say which one each endpoint uses.
 
 ### What an admin screen needs
 
@@ -568,9 +569,9 @@ say which one each endpoint uses.
 | Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `catalog.read` (drafts, `/deleted`, `/export`, `/stats`, low stock); every write, bulk action and import is `catalog.write` |
 | Cache invalidation | `AdminArea` | `system.manage` |
 | Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `orders.read`; adding a note, ship and deliver are `orders.write` |
-| Payments (list, stats, export, events) | `AdminArea` | `payments.read` |
-| Payments (offline settle, webhook replay) | `AdminArea` | `payments.write` |
-| Payments (settle, refund, simulation) | `AdminArea` | `Admin` role |
+| Payments (list, stats, export, events, simulation) | `AdminArea` | `payments.read` |
+| Payments (settle, offline settle, webhook replay) | `AdminArea` | `payments.write` |
+| Payments (refund) | `AdminArea` | `payments.refund` |
 | Baskets (carts, abandoned) | `AdminArea` | `baskets.read` |
 | Basket outbox | `AdminArea` | `system.manage` (details) or `Admin` role (count, replay) |
 | Notifications | `AdminArea` | `notifications.read` / `notifications.manage` |

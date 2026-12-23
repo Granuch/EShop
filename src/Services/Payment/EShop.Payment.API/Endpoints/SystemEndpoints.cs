@@ -17,7 +17,7 @@ namespace EShop.Payment.API.Endpoints;
 /// sets known key values on its host and asserts they are absent from both bodies by value.
 /// </para>
 /// <para>
-/// <c>GET /api/v1/payments/simulation</c> (the older diagnostics endpoint, <c>Admin</c> role) overlaps the flags answer
+/// <c>GET /api/v1/payments/simulation</c> (the older diagnostics endpoint, <c>payments.read</c>) overlaps the flags answer
 /// and is left as it is: it is an existing contract, and this stage adds rather than moves.
 /// </para>
 /// </remarks>

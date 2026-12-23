@@ -105,19 +105,13 @@ try
 
     builder.Services.AddHttpContextAccessor();
 
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-        options.AddPolicy("SameUserOrAdmin", policy =>
-            policy.Requirements.Add(new SameUserOrAdminRequirement()));
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, and nothing here asks for a role. A staff-only endpoint names its
+    // permission; a user's own payment list takes the owner-or-permission policy from PaymentPolicies. An Admin token
+    // carries every permission through its bundle.
     builder.Services.AddEShopPermissions();
+    builder.Services.AddAuthorization(options => options.AddPaymentPolicies());
 
-    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrAdminHandler>();
+    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrPermissionHandler>();
 
     // Payment audit Stage 11 (M8). The shared CorsOriginGuard, run while the host is composed. The old check sat inside the
     // AddPolicy lambda, which CORS builds lazily, so a misconfigured deploy started healthy and threw on its first

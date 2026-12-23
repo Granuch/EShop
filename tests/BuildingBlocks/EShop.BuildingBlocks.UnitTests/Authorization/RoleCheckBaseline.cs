@@ -30,30 +30,6 @@ internal static class RoleCheckBaseline
           1 x options.AddPolicy(OwnerOrAdminReadRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrAdminReadRequirement()));
         src/Services/Identity/EShop.Identity.API/Controllers/RolesController.cs
           1 x [Authorize(Roles = "Admin")]
-        src/Services/Payment/EShop.Payment.API/Endpoints/PaymentEndpoints.cs
-          1 x user.IsAdmin(),
-          3 x .RequireAuthorization("Admin")
-          1 x var result = await mediator.Send(new GetPaymentByIdQuery(id, subjectId, user.IsAdmin()), cancellationToken);
-          1 x .RequireAuthorization("SameUserOrAdmin")
-          1 x if (user.IsAdmin())
-        src/Services/Payment/EShop.Payment.API/Infrastructure/Security/ClaimsPrincipalExtensions.cs
-          1 x public static bool IsAdmin(this ClaimsPrincipal user)
-          1 x return user.IsInRole("Admin");
-        src/Services/Payment/EShop.Payment.API/Infrastructure/Security/SameUserOrAdminAuthorization.cs
-          1 x if (context.User.IsAdmin())
-        src/Services/Payment/EShop.Payment.API/Program.cs
-          1 x options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-          1 x options.AddPolicy("SameUserOrAdmin", policy =>
-        src/Services/Payment/EShop.Payment.Application/Payments/Commands/CreatePaymentIntent/CreatePaymentIntentCommand.cs
-          1 x bool RequesterIsAdmin,
-        src/Services/Payment/EShop.Payment.Application/Payments/Commands/CreatePaymentIntent/CreatePaymentIntentCommandHandler.cs
-          1 x if (!request.RequesterIsAdmin
-        src/Services/Payment/EShop.Payment.Application/Payments/Commands/CreatePaymentIntent/CreatePaymentIntentCommandValidator.cs
-          1 x .When(x => !x.RequesterIsAdmin);
-        src/Services/Payment/EShop.Payment.Application/Payments/Queries/GetPaymentById/GetPaymentByIdQuery.cs
-          1 x public sealed record GetPaymentByIdQuery(Guid PaymentId, string? RequesterId, bool RequesterIsAdmin) : IRequest<Result<PaymentDto>>;
-        src/Services/Payment/EShop.Payment.Application/Payments/Queries/GetPaymentById/GetPaymentByIdQueryHandler.cs
-          1 x if (!request.RequesterIsAdmin
         """;
 
     /// <summary>
