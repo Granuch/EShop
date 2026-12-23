@@ -86,7 +86,8 @@ sequenceDiagram
 - **Refresh rotates the token, one at a time.** [`POST /refresh-token`](identity.md#post-apiv1authrefresh-token)
   invalidates the old refresh token as soon as it is used; run one refresh at a time (a parallel second refresh with
   the same token gets `Auth.InvalidToken` or, rarely, `Auth.TokenAlreadyUsed`) and store the new pair before any other
-  request that might itself trigger a refresh.
+  request that might itself trigger a refresh. How the shop's UI does this:
+  [ui/README.md, "Sessions"](../../../ui/README.md#sessions).
 - **A `password` field can also lock the account for 15 minutes** ([Failed logins and
   lockout](identity.md#failed-logins-and-lockout)): three wrong attempts throttle the account with an
   exponentially-growing delay (the reported wait itself is meaningful since the `bb8c148` fix), and a fifth locks it
@@ -391,7 +392,7 @@ sequenceDiagram
   contains; a session already open keeps its old `roles` claim for up to 15 minutes. Don't promise "permissions
   applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
   once, so a client that refreshes its menu from the profile can show a screen the old token cannot yet open (403)
-  until the user logs in again.
+  until the token is refreshed or the user logs in again. The shop's admin panel says so on that 403.
 - **Deleting a role works the same way for its members**: the next token and the next profile read no longer have it,
   and tokens already issued keep it until they expire.
 - **An operator can be refused for one account and not another.** Someone who holds more than they do answers 403

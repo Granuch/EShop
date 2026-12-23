@@ -1,12 +1,11 @@
-import { cookies } from 'next/headers'
 import { ConfirmEmailForm, ResendConfirmationForm } from '@/components/Auth/emailForms'
-import { REFRESH_COOKIE } from '@/lib/authCookies'
 import { LinkSearchParams, readLinkParams } from '@/lib/linkParams'
+import { getSession } from '@/lib/session'
 
 // Target of the link in the confirmation email (Notification's EmailConfirmation:ConfirmUrlBase).
 export default async function ConfirmEmailPage({ searchParams }: { searchParams: LinkSearchParams }) {
   const link = await readLinkParams(searchParams)
-  const signedIn = Boolean((await cookies()).get(REFRESH_COOKIE)?.value)
+  const signedIn = (await getSession()) !== null
 
   return (
     <div className='mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-16'>

@@ -23,6 +23,32 @@ rate limits and sign-in throttling apply per visitor rather than to the whole ap
 front of Next sets `X-Forwarded-For` and Next cannot be reached around it: without such a proxy, a browser could send
 its own header and choose its bucket. Unset, every visitor shares the Next server's address.
 
+### Sessions
+
+Both tokens live in `httpOnly` cookies (`lib/authCookies.ts`), so the browser's scripts never see them and every API call
+goes through this server. The access token lives 15 minutes. The refresh token lives 7 days, and every refresh issues a
+new one with 7 days again, so a user has to sign in again only after 7 days without a visit.
+
+- **`proxy.ts` refreshes an expired session before a page renders**, on every page, because a render cannot store cookies
+  and every page shows who is signed in. Server actions are covered too: they are posted to the page they are on. Only
+  `/account`, `/orders` and `/adminPanel` send a visitor to sign-in; every other page renders without a session.
+- **Requests with the same refresh token share one refresh** (`lib/tokenRefresh.ts`). Identity accepts a refresh token
+  once, so without this the second of two tabs would be signed out. The pair stays available for 60 seconds, for requests
+  that left with the old cookies or whose first answer never arrived.
+- **A refused refresh never deletes the cookies**, because a parallel request may have replaced them. An outage or a rate
+  limit does not sign anyone out either.
+- The proxy calls the gateway itself. It must not call its own address: behind a reverse proxy that ends TLS, that
+  address is `https://` on a port that speaks plain HTTP.
+- The shared state is in this process, so run one instance. With more, a request that reaches another instance at the
+  same moment can render signed out once; the session itself survives.
+
+### Permissions
+
+The UI decides what to show by the `permissions` of the profile (`hasPermission` in `lib/admin/auth.ts`, the sections in
+`lib/admin/permissions.ts`), never by the name of a role. The services make the decision again on every call. A refusal
+with a body says why, and the form shows it; one without a body to a user who holds the permission means that the access
+token is older than the change, and the page says how to get the new rights.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

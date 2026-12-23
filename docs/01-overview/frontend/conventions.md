@@ -462,13 +462,16 @@ This section is an overview. The request and response contracts are in [identity
 | Token | Lifetime | Notes |
 |---|---|---|
 | Access token (JWT, HS256) | **15 minutes** (`expiresIn: 900`, in seconds) | Validated with **zero clock skew** by the gateway and every service; it stops working exactly at `exp` |
-| Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair; the old refresh token is dead from then on |
+| Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair; the old refresh token is dead from then on. The new one has 7 days again, so only a user who stays away for 7 days has to sign in |
 
 - **Refresh.** Refresh shortly before `expiresIn` runs out, or on the first 401. Run only **one refresh at a time**: a
-  second refresh with the same token fails.
+  second refresh with the same token fails. Requests that go out together (several tabs, a page and an action) have to
+  share one refresh and its result.
 - **Rejected refresh tokens.** A replayed, revoked or expired refresh token answers **401 `Auth.InvalidToken`**
   (observed). The source also has `Auth.TokenAlreadyUsed` for a rotation that loses a database race, but four parallel
-  refreshes of one token all produced `Auth.InvalidToken`. Handle both codes the same way: sign the user out.
+  refreshes of one token all produced `Auth.InvalidToken`. Handle both codes the same way: the user has to sign in
+  again, unless another request of theirs has just refreshed. Do not delete a stored pair on this answer: the pair that
+  replaced the refused token may be in the same place by then.
 - **Log out.** `POST /api/v1/auth/revoke-token` with `{ "refreshToken": "…" }` answers **204**. The access token stays
   valid until it expires, so also drop it on the client.
 - **Password changes.** Changing or resetting the password revokes every refresh token of that user
@@ -495,6 +498,9 @@ the long URI above, it is a string for one role but an array for several, and th
 > - Keep the refresh token out of reach of page scripts: an `httpOnly`, `Secure`, `SameSite=Strict` cookie set by a
 >   Next.js route handler that calls `/auth/refresh-token` on the server.
 > - Never put either token in `localStorage`.
+>
+> The shop's own UI (`ui/`) keeps both tokens in `httpOnly` cookies instead and refreshes them on its server, before a
+> page renders ([ui/README.md](../../../ui/README.md#sessions)).
 >
 > The gateway allows credentials from the configured origins ([§8](#8-headers-and-cors)), but the API itself never
 > sets a cookie. Any cookie is the Next.js app's own.
@@ -525,7 +531,8 @@ it holds all 15.** The default `User` role holds none.
 `GET /api/v1/account/profile` ([identity.md](identity.md#post-apiv1authlogin)): each permission once, in the order of
 the table below, and `[]` for a customer. Identity computes it from the caller's roles with the same table the services
 authorize against, so show an admin screen exactly when it lists the permission that screen's endpoints need. The
-access token itself carries no `permission` claim.
+access token itself carries no `permission` claim. The link to the admin panel is for everyone whose list is not empty.
+Never decide by the name of a role: `Admin` will not stay the only one that carries permissions.
 
 | Permission | Grants |
 |---|---|
@@ -566,7 +573,7 @@ that holds more than the caller, and the removal of the last administrator
 
 | Screen | Gateway | Service |
 |---|---|---|
-| Users | `AdminArea` | `users.read`; writes add `users.manage`; setting roles adds `roles.manage` |
+| Users | `AdminArea` | `users.read`; writes add `users.manage`; setting roles adds `roles.manage`, also when creating an account with chosen roles |
 | Roles | `AdminArea` | `users.read`; writes add `roles.manage` |
 | Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `catalog.read` (drafts, `/deleted`, `/export`, `/stats`, low stock); every write, bulk action and import is `catalog.write` |
 | Cache invalidation | `AdminArea` | `system.manage` |

@@ -23,6 +23,8 @@ metadata:
     app.kubernetes.io/name: ui
     app.kubernetes.io/component: frontend
 spec:
+  # One replica: requests with the same expired session share one token refresh in the process (ui/lib/tokenRefresh.ts).
+  # With more, one that reaches another replica at the same moment can render signed out once; the session survives.
   replicas: 1
   revisionHistoryLimit: 3
   strategy:
