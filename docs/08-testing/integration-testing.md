@@ -57,6 +57,11 @@ including a role name that exists nowhere. Test an admin endpoint with the permi
 permission: a suite that signs in only as `Admin` cannot tell a permission check from a role check. Identity's suite
 signs in for real instead.
 
+What a component does with an expired, unsigned, wrongly signed or misaddressed token is tested in one place,
+`tests/Shared/AccessTokenValidationContract.cs`. Each of the seven integration suites derives an
+`AccessTokenValidationTests` from it. Give a test host its token settings with `UseSetting`, and never replace
+`TokenValidationParameters` in a fixture: the suite would then test the fixture's rules and not the service's.
+
 ---
 
 ## Data and Messaging Validation

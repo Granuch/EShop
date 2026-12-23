@@ -1,8 +1,6 @@
 using EShop.BuildingBlocks.Domain;
 using EShop.Ordering.Domain.Interfaces;
 using EShop.Ordering.Infrastructure.Data;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Ordering.IntegrationTests.Fixtures;
 
@@ -79,23 +76,6 @@ public class OrderingApiFactory : WebApplicationFactory<Program>
             // Catalog is an HTTP dependency; tests price from an in-process double instead.
             services.RemoveAll<IProductCatalogReader>();
             services.AddSingleton<IProductCatalogReader>(Catalog);
-
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = TestJwtIssuer,
-                    ValidAudience = TestJwtAudience,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestJwtSecretKey)),
-                    ClockSkew = TimeSpan.Zero,
-                    NameClaimType = System.Security.Claims.ClaimTypes.NameIdentifier,
-                    RoleClaimType = System.Security.Claims.ClaimTypes.Role
-                };
-            });
 
             ConfigureTestServices(services);
         });

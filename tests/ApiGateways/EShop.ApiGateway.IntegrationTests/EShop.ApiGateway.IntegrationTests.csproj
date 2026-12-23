@@ -31,6 +31,8 @@
   <ItemGroup>
     <!-- Issues this suite's access tokens, with chosen roles and permissions. -->
     <Compile Include="..\..\Shared\TestAccessToken.cs" Link="Shared\TestAccessToken.cs" />
+    <!-- What every component answers to a token that is expired, unsigned, signed otherwise or meant for someone else. -->
+    <Compile Include="..\..\Shared\AccessTokenValidationContract.cs" Link="Shared\AccessTokenValidationContract.cs" />
   </ItemGroup>
 
 </Project>

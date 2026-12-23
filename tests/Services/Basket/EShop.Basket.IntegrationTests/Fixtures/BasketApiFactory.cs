@@ -1,16 +1,13 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Text;
 using EShop.Basket.Application.Abstractions;
 using EShop.Basket.Infrastructure.Outbox;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Tests.Shared;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 
 namespace EShop.Basket.IntegrationTests.Fixtures;
@@ -97,19 +94,6 @@ public class BasketApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = false,
-                    ValidateAudience = false,
-                    ValidateLifetime = false,
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtSecret)),
-                    ClockSkew = TimeSpan.Zero
-                };
-            });
-
             // Only registered when RabbitMQ is configured, which Testing never is; removed anyway, so a test can
             // never race a background drain of the outbox it is asserting on.
             foreach (var descriptor in services
