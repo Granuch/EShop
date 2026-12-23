@@ -34,7 +34,7 @@ configMapGenerator:
       - RabbitMQ__Port=5672
       - JwtSettings__Issuer=EShop.Identity
       - JwtSettings__Audience=EShop.Services
-      - JwtSettings__AccessTokenExpirationMinutes=60
+      - JwtSettings__AccessTokenExpirationMinutes=15
       - JwtSettings__RefreshTokenExpirationDays=7
       - Cors__AllowedOrigins__0=http://localhost:3000
       - Cors__AllowedOrigins__1=https://localhost:3000

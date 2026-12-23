@@ -44,7 +44,7 @@ sequenceDiagram
         ID-->>U: 200 { accessToken, refreshToken, expiresIn, requires2FA:false, user }
     end
 
-    Note over U: Use accessToken for 60 min. Store user.permissions and user.roles —<br/>do not decode the JWT for authorization.<br/>user.emailConfirmed is false until the link is used.
+    Note over U: Use accessToken for 15 min. Store user.permissions and user.roles —<br/>do not decode the JWT for authorization.<br/>user.emailConfirmed is false until the link is used.
 
     U->>GW: POST /api/v1/auth/confirm-email { userId, token } (from the link)
     GW->>ID: (proxied)
@@ -54,7 +54,7 @@ sequenceDiagram
     ID-->>U: 200 { accessToken, refreshToken, expiresIn }
     Note over U: The new accessToken says email_verified=true,<br/>so this user can now place an order.
 
-    loop Every ~55 min, or on a 401
+    loop Every ~14 min, or on a 401
         U->>GW: POST /api/v1/auth/refresh-token { refreshToken }
         GW->>ID: (proxied)
         ID-->>U: 200 { accessToken, refreshToken, expiresIn }
@@ -64,7 +64,7 @@ sequenceDiagram
     U->>GW: POST /api/v1/auth/revoke-token { refreshToken }
     GW->>ID: (proxied)
     ID-->>U: 204
-    Note over U: Access token still works until it expires (up to 60 min).<br/>Drop it client-side too.
+    Note over U: Access token still works until it expires (up to 15 min).<br/>Drop it client-side too.
 ```
 
 - **Sign in at once, confirm before ordering.** [`POST /auth/register`](identity.md#post-apiv1authregister) is
@@ -365,7 +365,7 @@ sequenceDiagram
     A->>GW: PUT /api/v1/admin/users/{id}/roles { roles:[...] }
     GW->>ID: (proxied, roles.manage)
     ID-->>A: 204
-    Note over ID: Takes effect on the user's NEXT login.<br/>Their current access token keeps its old roles for up to 60 min
+    Note over ID: Takes effect on the user's NEXT login.<br/>Their current access token keeps its old roles for up to 15 min
 
     A->>GW: POST /api/v1/admin/users/{id}/lock { until, reason }
     GW->>ID: (proxied)
@@ -388,7 +388,7 @@ sequenceDiagram
   `/reset-password` page ([`POST /admin/users`](identity.md#post-apiv1adminusers)). Build one reset-password page,
   not two.
 - **A role change is not retroactive on an issued token.** `PUT /{id}/roles` changes what the *next* login's token
-  contains; a session already open keeps its old `roles` claim for up to 60 minutes. Don't promise "permissions
+  contains; a session already open keeps its old `roles` claim for up to 15 minutes. Don't promise "permissions
   applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
   once, so a client that refreshes its menu from the profile can show a screen the old token cannot yet open (403)
   until the user logs in again.
@@ -403,7 +403,7 @@ sequenceDiagram
   login after unlocking is the throttle, not the lock, reasserting itself — advise re-running unlock, which is
   idempotent.
 - **Deactivate/delete/revoke-tokens all revoke refresh tokens**, but not the access token already in the user's
-  browser — it keeps working for up to 60 minutes ([identity.md, "When the account is no longer
+  browser — it keeps working for up to 15 minutes ([identity.md, "When the account is no longer
   usable"](identity.md#when-the-account-is-no-longer-usable)). Where an admin needs an *immediate* cutoff (a
   compromised account), there is no faster mechanism than that window.
 

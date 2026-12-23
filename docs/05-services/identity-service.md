@@ -110,6 +110,8 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
   them) gates the admin-users and roles-management surface — see
   [Admin Audit Trail](../03-architecture/audit-log.md) and
   [frontend/conventions.md](../01-overview/frontend/conventions.md#5-permissions-and-admin-access)
+- An access token lives 15 minutes (`JwtSettings:AccessTokenExpirationMinutes`), which is also how long
+  a role that was taken away keeps working in the other services
 - Additional internal API key checks for designated internal scenarios
 - No token carries a `permission` claim. The login response and `GET /api/v1/account/profile`
   list the caller's `permissions`, derived from their roles through `RolePermissionBundles`

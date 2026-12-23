@@ -126,7 +126,7 @@ Checks the credentials and returns a token pair. Source: `LoginCommand`.
 1. **Signed in.**
 
    ```json
-   {"accessToken":"eyJhbGciOi…","refreshToken":"FfbrHl18…","expiresIn":3600,"tokenType":"Bearer","requires2FA":false,
+   {"accessToken":"eyJhbGciOi…","refreshToken":"FfbrHl18…","expiresIn":900,"tokenType":"Bearer","requires2FA":false,
     "user":{"id":"afc10747-33cb-491d-bf78-7de7ed9da476","email":"fe-contracts-s2a@example.com","firstName":"José",
     "lastName":"O'Brien-Müller","emailConfirmed":false,"roles":["User"],"permissions":[]}}
    ```
@@ -170,7 +170,7 @@ Exchanges a refresh token for a new pair. Source: `RefreshTokenCommand`.
 
 **Body** ([`RefreshTokenRequest`](#refreshtokenrequest)): `{ "refreshToken": "…" }`, required.
 
-**200** [`RefreshTokenResponse`](#refreshtokenresponse): `{ "accessToken": "…", "refreshToken": "…", "expiresIn": 3600 }`.
+**200** [`RefreshTokenResponse`](#refreshtokenresponse): `{ "accessToken": "…", "refreshToken": "…", "expiresIn": 900 }`.
 Unlike login, it carries no `user` and no `tokenType`.
 
 **The old refresh token is dead from this point.** Store the new one before anything else. Run one refresh at a time
@@ -712,7 +712,7 @@ trimmed) and `markConfirmed` (optional boolean).
 **204.** The new address is confirmed only if `markConfirmed` is `true`; **omitting it resets `emailConfirmed` to
 `false`**, even when it was confirmed before. When that turns a confirmed account unconfirmed, **every session of the
 user is signed out** (their refresh tokens stop working), so no old session keeps issuing `email_verified=true` tokens
-for the new address. An access token already issued stays valid until it expires (at most an hour).
+for the new address. An access token already issued stays valid until it expires (at most 15 minutes).
 
 | Status | `errorCode` | When |
 |---|---|---|
@@ -999,7 +999,7 @@ A union of two shapes. Branch on `requires2FA`.
 |---|---|---|
 | `accessToken` | the JWT | `""` |
 | `refreshToken` | opaque string | `""` |
-| `expiresIn` | `3600` (seconds) | `0` |
+| `expiresIn` | `900` (seconds) | `0` |
 | `tokenType` | `"Bearer"` | `"Bearer"` |
 | `requires2FA` | `false` | `true` |
 | `user` | [`UserSummary`](#usersummary) | `null` |
@@ -1297,7 +1297,7 @@ export interface UserSummary {
 export interface LoginSuccess {
   accessToken: string;
   refreshToken: string;
-  /** Seconds; 3600. */
+  /** Seconds; 900. */
   expiresIn: number;
   tokenType: 'Bearer';
   requires2FA: false;

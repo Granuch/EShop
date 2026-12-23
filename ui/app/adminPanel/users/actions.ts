@@ -111,7 +111,7 @@ export async function setRolesAction(userId: string, _state: FormState, formData
 /** Messages of the operations whose button stays in place; the others redirect with a notice (notices.ts). */
 const DONE: Partial<Record<AccountOperation, string>> = {
   "reset-password": "A password-reset email was sent.",
-  "revoke-tokens": "Signed out everywhere. Access tokens already issued work until they expire (at most an hour).",
+  "revoke-tokens": "Signed out everywhere. Access tokens already issued work until they expire (at most 15 minutes).",
 };
 
 /** The body-less account writes. 409 User.NotDeleted and 400 User.2FANotEnabled carry their own detail. */

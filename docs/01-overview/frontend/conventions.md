@@ -460,7 +460,7 @@ This section is an overview. The request and response contracts are in [identity
 
 | Token | Lifetime | Notes |
 |---|---|---|
-| Access token (JWT, HS256) | **60 minutes** (`expiresIn: 3600`, in seconds) | Validated with **zero clock skew** by the gateway and every service; it stops working exactly at `exp` |
+| Access token (JWT, HS256) | **15 minutes** (`expiresIn: 900`, in seconds) | Validated with **zero clock skew** by the gateway and every service; it stops working exactly at `exp` |
 | Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair; the old refresh token is dead from then on |
 
 - **Refresh.** Refresh shortly before `expiresIn` runs out, or on the first 401. Run only **one refresh at a time**: a

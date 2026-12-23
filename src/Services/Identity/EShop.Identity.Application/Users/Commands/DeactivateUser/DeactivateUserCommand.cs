@@ -20,7 +20,7 @@ namespace EShop.Identity.Application.Users.Commands.DeactivateUser;
 /// suspended user cannot mint a new access token — but their existing refresh tokens stay on the
 /// table looking live, and a re-activation hours later silently hands their old sessions back.
 /// Revoking now means re-enabling the account is a clean sign-in, and it bounds the existing access
-/// token's remaining hour rather than leaving anything open-ended.
+/// token's remaining minutes rather than leaving anything open-ended.
 /// </para>
 /// <para>
 /// The revoke has no <c>try/catch</c> and no <c>SaveChangesAsync</c> on purpose. Under
