@@ -64,7 +64,8 @@ tables, TypeScript types, the `OrderStatus` state machine) live in
 section is a summary, not a duplicate.**
 
 17 endpoints:
-- **Storefront** (owner or admin; `userId` is forced to the caller for non-admins on create):
+- **Storefront** (the owner, or staff with `orders.read` for a read and `orders.write` for a change; on create,
+  `userId` is forced to the caller unless they hold `orders.write`):
   create an order, get by id, `GET /api/v1/users/{userId}/orders` (filtered/paged), item
   add/update/remove, shipping-address update, cancel. Item and address changes are refused
   (409) once the order is paid.
@@ -72,12 +73,12 @@ section is a summary, not a duplicate.**
     `GET /api/v1/users/{userId}/orders` for it rather than getting one back from checkout.
   - `OrderStatus` is sent as its PascalCase **name** (`"Pending"`), which is also what the admin list's
     `status` filter takes, in any case.
-- **Admin** (gateway `Authenticated` only — see the note below — service's own `Admin` check):
-  list (name-only status filter), stats (buckets and window totals), notes (add/list), status
-  history (with the actor), ship, deliver.
+- **Admin** (gateway `AdminArea`, then one permission in the service): list (name-only status filter),
+  stats (buckets and window totals), notes and status history (with the actor) need `orders.read`;
+  adding a note, ship and deliver need `orders.write`. Owning the order does not open any of these.
 
 Each admin endpoint has its own gateway route with the `AdminArea` policy, ahead of the
-storefront's `/api/v1/orders/**` route, and Ordering checks the `Admin` role again behind it (see
+storefront's `/api/v1/orders/**` route, and Ordering checks the exact permission behind it, never a role (see
 [frontend/ordering.md](../01-overview/frontend/ordering.md#base-paths-through-the-gateway)).
 
 Exact route exposure is mediated by gateway policy and service authorization rules.

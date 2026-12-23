@@ -85,7 +85,7 @@ public class OrderingApiFactory : WebApplicationFactory<Program>
     /// Scope validation on, as <c>WebApplicationBuilder</c> does only in Development. The test host
     /// runs as "Testing", where it is off by default, so a Singleton holding a scoped service was
     /// resolved from the root provider here exactly as in Sandbox and Production — and every test
-    /// stayed green while <c>OrderOwnerOrAdminHandler</c> shared one <c>OrderingDbContext</c> across
+    /// stayed green while the order-owner handler shared one <c>OrderingDbContext</c> across
     /// all requests (Ordering audit H1). With this, any captive dependency fails host build, and so
     /// fails every test in the assembly.
     /// </summary>

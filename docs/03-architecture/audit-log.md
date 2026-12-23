@@ -23,7 +23,7 @@ GET /api/v1/admin/audit ──► gateway ──► GET /api/v1/admin/audit on e
 ## What is recorded
 
 Every execution of a command marked `IAuditedCommand` (BuildingBlocks.Application). A command is marked when an
-**admin-authorized endpoint can send it**, including owner-or-admin ones such as cancelling an order — the question
+**admin-authorized endpoint can send it**, including owner-or-staff ones such as cancelling an order — the question
 "who changed this order?" has the same answer shape whether the customer or an operator did it. Customer-only commands
 (login, checkout, own profile) and consumer-sent commands are not marked. Each service has an
 `AuditedCommandClassificationTests` unit test listing every command as audited or not, with a reason, so a new command

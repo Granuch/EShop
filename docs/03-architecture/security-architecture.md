@@ -98,11 +98,13 @@ Two layers apply independently and both must pass:
   endpoints: `users.read`/`users.manage`/`roles.manage`; Payment's read/write endpoints:
   `payments.read`/`payments.write`; Notification's: `notifications.read`/`notifications.manage`;
   Catalog's product and category administration: `catalog.read`/`catalog.write`;
+  Ordering's list, stats, notes, history, ship and deliver: `orders.read`/`orders.write`;
   Catalog's/Ordering's system endpoints: `system.manage`; every service's own audit endpoint:
   `audit.read`) or, on endpoints that predate the permission model and have not been migrated, the
-  `Admin` role directly (Ordering's list, stats, notes, history, ship and deliver; Payment's refund,
-  settle and simulation endpoints; Identity's `/roles`; two of Basket's outbox endpoints). The
-  owner-or-admin rules on a customer's orders, payments and basket also still ask for the role.
+  `Admin` role directly (Payment's refund, settle and simulation endpoints; Identity's `/roles`; two
+  of Basket's outbox endpoints). The owner-or-admin rules on a customer's payments and basket also
+  still ask for the role. On a customer's orders the rule is owner-or-permission: the owner always
+  passes, anyone else needs `orders.read` to read and `orders.write` to change.
   Catalog's visibility of drafts and deactivated categories asks for `catalog.read`.
 
 **No new role checks.** The remaining ones are listed line by line in `RoleCheckBaseline`

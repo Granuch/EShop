@@ -262,7 +262,7 @@ The basket is left as it was, so the same checkout works once the address is con
 - **On this 403, refresh once and retry.** If the retry is still 403, the address really is unconfirmed: show the
   `detail` and offer [`resend-confirmation`](#post-apiv1authresend-confirmation). The single retry also covers a token
   that predates the claim, which counts as unconfirmed.
-- An admin creating an order for a user with `POST /api/v1/orders` is not checked.
+- A holder of `orders.write` creating an order for a user with `POST /api/v1/orders` is not checked.
 
 #### `POST /api/v1/auth/resend-confirmation`
 

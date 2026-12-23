@@ -41,7 +41,10 @@ public static class EShopPermissions
     /// <summary>List and read any order, not only one's own.</summary>
     public const string OrdersRead = "orders.read";
 
-    /// <summary>Drive an order's lifecycle: ship, deliver, edit lines, edit the shipping address, add notes.</summary>
+    /// <summary>
+    /// Change any order: ship, deliver, cancel, edit lines and the shipping address, add notes, and create an order for
+    /// another user.
+    /// </summary>
     public const string OrdersWrite = "orders.write";
 
     // Payment

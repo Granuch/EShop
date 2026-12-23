@@ -169,26 +169,17 @@ try
     // Configuration/StartupGuardTests boots this file as Production to prove the call is still here.
     builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    // Add Authorization
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-        options.AddPolicy("OrderOwnerOrAdmin", policy =>
-            policy.Requirements.Add(new OrderOwnerOrAdminRequirement()));
-        options.AddPolicy("SameUserOrAdmin", policy =>
-            policy.Requirements.Add(new SameUserOrAdminRequirement()));
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, and nothing here asks for a role. A staff-only endpoint names its
+    // permission; one that a customer may use on their own order takes an owner-or-permission policy from
+    // OrderingPolicies. An Admin token carries every permission through its bundle.
     builder.Services.AddEShopPermissions();
+    builder.Services.AddAuthorization(options => options.AddOrderingPolicies());
 
     // Scoped, not Singleton: the owner check reads the database through the scoped IOrderRepository.
     // As a Singleton it captured one root-scoped OrderingDbContext shared by every request (audit H1);
     // outside Development nothing validates scopes, so that failed only under concurrent load.
-    builder.Services.AddScoped<IAuthorizationHandler, OrderOwnerOrAdminHandler>();
-    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrAdminHandler>();
+    builder.Services.AddScoped<IAuthorizationHandler, OrderOwnerOrPermissionHandler>();
+    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrPermissionHandler>();
 
     // Add CORS. Audit M7: the shared CorsOriginGuard, as Basket, Identity and Catalog use. It runs
     // HERE, while the host is composed — the old check sat inside the AddPolicy lambda, which CORS
@@ -426,13 +417,13 @@ try
             {
                 create = "POST /api/v1/orders",
                 getById = "GET /api/v1/orders/{id}",
-                getAll = "GET /api/v1/orders (Admin)",
+                getAll = "GET /api/v1/orders (orders.read)",
                 getByUser = "GET /api/v1/users/{userId}/orders",
                 addItem = "POST /api/v1/orders/{id}/items",
                 removeItem = "DELETE /api/v1/orders/{id}/items/{itemId}",
                 cancel = "POST /api/v1/orders/{id}/cancel",
-                ship = "POST /api/v1/orders/{id}/ship (Admin)",
-                deliver = "POST /api/v1/orders/{id}/deliver (Admin)"
+                ship = "POST /api/v1/orders/{id}/ship (orders.write)",
+                deliver = "POST /api/v1/orders/{id}/deliver (orders.write)"
             }
         }
     }))

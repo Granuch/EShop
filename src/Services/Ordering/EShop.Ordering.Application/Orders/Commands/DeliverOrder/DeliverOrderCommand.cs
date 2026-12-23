@@ -7,7 +7,7 @@ using EShop.BuildingBlocks.Application.Caching;
 namespace EShop.Ordering.Application.Orders.Commands.DeliverOrder;
 
 /// <summary>
-/// Marks a shipped order delivered (admin only). Ordering audit L2: <c>Order.Deliver()</c> existed but
+/// Marks a shipped order delivered (<c>orders.write</c>). Ordering audit L2: <c>Order.Deliver()</c> existed but
 /// nothing called it, so no order could ever become Delivered.
 /// </summary>
 public record DeliverOrderCommand : IRequest<Result>, ITransactionalCommand, ICacheInvalidatingCommand, IAuditedCommand

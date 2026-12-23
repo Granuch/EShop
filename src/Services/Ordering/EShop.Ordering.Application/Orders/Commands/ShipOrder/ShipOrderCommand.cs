@@ -7,7 +7,7 @@ using EShop.BuildingBlocks.Application.Caching;
 namespace EShop.Ordering.Application.Orders.Commands.ShipOrder;
 
 /// <summary>
-/// Command to ship an order (admin only)
+/// Command to ship an order (<c>orders.write</c>)
 /// </summary>
 public record ShipOrderCommand : IRequest<Result>, ITransactionalCommand, ICacheInvalidatingCommand, IAuditedCommand
 {

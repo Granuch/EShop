@@ -9,15 +9,19 @@ OpenAPI document, and called through the gateway on the compose `sandbox` stack.
 limits, CORS) are in [conventions.md](conventions.md) and are not repeated here. The item endpoints' effect on payment
 (F-47) was re-verified at `d29a520`, which fixed it, and every enum (`status`, `groupBy`, `fromStatus`/`toStatus`)
 at `30e1221`, which fixed F-01. The gateway's admin routes were re-verified at `3217d43`, which fixed F-45.
+The service permissions (`orders.read`, `orders.write`) replaced the `Admin` role on 2026-12-23 and are checked by
+`NonAdminAuthorizationTests`.
 
 ## Base paths through the gateway
 
 | Path | Methods | Gateway policy | Service policy | Audience |
 |---|---|---|---|---|
-| `/api/v1/orders` | POST | `Authenticated` | any signed-in user | Storefront |
-| `/api/v1/orders/{id}`, `/{id}/items/**`, `/{id}/shipping-address`, `/{id}/cancel` | GET, POST, PUT, DELETE | `Authenticated` | the order's owner **or** the `Admin` role | Storefront (and admin) |
-| `/api/v1/users/{userId}/orders` | GET | `Authenticated` | the same user **or** the `Admin` role | Storefront |
-| `/api/v1/orders` (GET), `/orders/stats`, `/{id}/notes`, `/{id}/history`, `/{id}/ship`, `/{id}/deliver` | as listed per endpoint | `AdminArea` | `Admin` role | Admin panel |
+| `/api/v1/orders` | POST | `Authenticated` | any signed-in user for themselves; `orders.write` for someone else | Storefront (and admin) |
+| `/api/v1/orders/{id}` | GET | `Authenticated` | the order's owner **or** `orders.read` | Storefront (and admin) |
+| `/api/v1/orders/{id}/items/**`, `/{id}/shipping-address`, `/{id}/cancel` | POST, PUT, DELETE | `Authenticated` | the order's owner **or** `orders.write` | Storefront (and admin) |
+| `/api/v1/users/{userId}/orders` | GET | `Authenticated` | the same user **or** `orders.read` | Storefront |
+| `/api/v1/orders`, `/orders/stats`, `/{id}/notes`, `/{id}/history` | GET | `AdminArea` | `orders.read` | Admin panel |
+| `/api/v1/orders/{id}/notes`, `/{id}/ship`, `/{id}/deliver` | POST | `AdminArea` | `orders.write` | Admin panel |
 
 The gateway has two storefront routes for Ordering, `/api/v1/orders/**` (every method) and
 `/api/v1/users/{userId}/orders/**` (GET, HEAD and OPTIONS only; POST, PUT and DELETE answer **405** at the gateway,
@@ -25,18 +29,21 @@ and HEAD answers 405 from Ordering), which only check that a token is present. I
 its own gateway route with the **`AdminArea`** policy ([conventions.md §5](conventions.md#5-permissions-and-admin-access)):
 `GET /api/v1/orders` (the admin list; `POST` to the same path stays a storefront call), `/orders/stats`, and an
 order's `/notes`, `/history`, `/ship` and `/deliver`. So a customer's call to an admin endpoint is an empty 403 **from
-the gateway**, and Ordering checks the `Admin` role again behind it.
+the gateway**, and Ordering checks the exact permission behind it.
 
 Not routed through the gateway: Ordering's own `GET /api/v1/admin/settings` and `GET /api/v1/admin/audit` (see
 [Not callable by clients](#not-callable-by-clients)).
 
-**Ordering differs from the other services in five ways.** Read these once before using any endpoint below:
+**Ordering differs from the other services in six ways.** Read these once before using any endpoint below:
 
 - **Validation errors use the one shape**: 400 `ValidationError`, with an `errors` map keyed by the camelCase field
   name and every message in `detail` ([conventions.md §3.3](conventions.md#33-validation-errors)).
-- **Someone else's order is a 403, not a 404.** For a non-admin, an order that belongs to another user **and an order
-  that does not exist** both answer an empty 403: the ownership check runs before the order is looked up. Only an
-  admin ever sees `404 Order.NotFound`.
+- **Someone else's order is a 403, not a 404.** Without the permission the endpoint names, an order that belongs to
+  another user **and an order that does not exist** both answer an empty 403: the ownership check runs before the order
+  is looked up. Only a holder of that permission ever sees `404 Order.NotFound`: `orders.read` for `GET /orders/{id}`,
+  `orders.write` for every change.
+- **`orders.read` never allows a change, and `orders.write` does not include reading.** A role with the write should
+  have both. Owners need neither for their own orders, except the staff endpoints under [Admin panel](#admin-panel).
 - **Prices always come from Catalog, never from the request.** Every line is priced from Catalog's public product at
   the moment it is added: the effective price, `discountPrice ?? price`. A `productName`, `unitPrice` or `totalPrice`
   sent by the client is silently ignored. Once stored, a line's `unitPrice` never changes.
@@ -84,8 +91,8 @@ the gateway and again in the service ([conventions.md §7](conventions.md#7-rate
 |---|---|---|---|---|
 | `Pending` | Creation (checkout or `POST /orders`) | add, change, remove | yes | yes |
 | `Paid` | **Payment only**, asynchronously (see below) | no (409) | yes | no (409) |
-| `Shipped` | Admin `POST /{id}/ship` | no | no (409) | no |
-| `Delivered` | Admin `POST /{id}/deliver` | no | no | no |
+| `Shipped` | Staff `POST /{id}/ship` | no | no (409) | no |
+| `Delivered` | Staff `POST /{id}/deliver` | no | no | no |
 | `Cancelled` | `POST /{id}/cancel`, or Payment reporting a failed payment | no | no | no |
 | `Refunded` | **Payment only**, after a full refund | no | no | no |
 
@@ -95,9 +102,9 @@ stateDiagram-v2
     Pending --> Paid: payment succeeded (event from Payment)
     Pending --> Cancelled: POST /cancel, or payment failed (event)
     Pending --> Refunded: refund arrived before the success (event)
-    Paid --> Shipped: POST /ship (admin)
+    Paid --> Shipped: POST /ship (orders.write)
     Paid --> Refunded: refund (event)
-    Shipped --> Delivered: POST /deliver (admin)
+    Shipped --> Delivered: POST /deliver (orders.write)
     Shipped --> Refunded: refund (event)
     Delivered --> Refunded: refund (event)
     Cancelled --> [*]
@@ -138,19 +145,20 @@ Create an order directly from product ids. Source: `CreateOrderCommand`.
 | `state` | string | yes | Same rule as `city` |
 | `zipCode` | string | yes | 3–12 characters; when `country` is `US`, `12345` or `12345-6789` |
 | `country` | string | yes | 2 letters (ISO 3166-1 alpha-2), any case; stored upper-case |
-| `userId` | string | admins only | See below |
+| `userId` | string | holders of `orders.write` only | See below |
 
 Every address field is trimmed before it is checked and stored (`" us "` is stored as `US`).
 
 **Who the order is for:**
-- **A non-admin** may omit `userId`; the order is created for the caller. Sending the caller's own id (in any case) is
-  accepted. Sending anyone else's id is **403 `Forbidden`** (with a problem body, unlike most 403s).
-- **An admin** must send `userId` and creates the order on that user's behalf. Nothing checks that the user exists:
+- **A caller without `orders.write`** may omit `userId`; the order is created for the caller. Sending the caller's own
+  id (in any case) is accepted. Sending anyone else's id is **403 `Forbidden`** (with a problem body, unlike most
+  403s). Staff who hold only `orders.read` are in this group.
+- **A holder of `orders.write`** must send `userId` and creates the order on that user's behalf. Nothing checks that the user exists:
   an order for `"fe-contracts-no-such-user"` was accepted.
 
-**A non-admin needs a confirmed email.** Unless the access token says `email_verified=true`, the answer is **403
-`Auth.EmailNotConfirmed`** and nothing is created ([identity.md](identity.md#email-verification-and-ordering)). An admin
-creating an order for a user is not checked. The storefront's usual path,
+**A caller without `orders.write` needs a confirmed email.** Unless the access token says `email_verified=true`, the answer is **403
+`Auth.EmailNotConfirmed`** and nothing is created ([identity.md](identity.md#email-verification-and-ordering)). A holder
+of `orders.write` creating an order for a user is not checked. The storefront's usual path,
 [Basket checkout](basket.md#post-apiv1basketuseridcheckout), applies the same rule.
 
 **201** [`CreateOrderResponse`](#createorderresponse): `{"id":"67435990-209a-41b6-8623-13cb86d3d5ad"}`, with
@@ -159,24 +167,24 @@ creating an order for a user is not checked. The storefront's usual path,
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | No items or `items: null` (key `items`: "Order must have at least one item"); a product twice; an all-zero `productId` (key `items[0].productId`: "Product ID is required"); `quantity` ≤ 0; any address field invalid. Each failing field has its own key, and `detail` joins every message with `"; "` |
-| 400 | `Validation.UserIdRequired` | The caller is an admin and sent no `userId` |
+| 400 | `Validation.UserIdRequired` | The caller holds `orders.write` and sent no `userId` |
 | 400 | `Order.ProductUnavailable` | A product does not exist or is not Active (draft, discontinued, deleted): `"Product '…' does not exist or is not available to order."`. Only the first such product is named |
 | 400 | `DomainError` | The total would exceed 9 999 999 999 999 999.99 (from source, not observed) |
 | 400 | `MalformedRequest` | The body is not valid JSON (F-25 wording) |
 | 401 | — | No token (the gateway answers) |
-| 403 | `Forbidden` | A non-admin sent another user's `userId`: `"You are not allowed to create orders on behalf of other users."` |
-| 403 | `Auth.EmailNotConfirmed` | A non-admin whose access token does not say `email_verified=true`. Refresh the token once and retry; if it is still 403, the address is unconfirmed |
+| 403 | `Forbidden` | A caller without `orders.write` sent another user's `userId`: `"You are not allowed to create orders on behalf of other users."` |
+| 403 | `Auth.EmailNotConfirmed` | A caller without `orders.write` whose access token does not say `email_verified=true`. Refresh the token once and retry; if it is still 403, the address is unconfirmed |
 | 503 | `Catalog.Unavailable` | Catalog could not be reached to price the order (observed with Catalog stopped). Nothing was created; retry |
 
 - **Side effects:** the order is Pending with one history row. Ordering publishes `OrderCreated`, from which Payment
   records a pending payment for this total about 8 s later, and Notification sends the order confirmation. A later
   item change updates that payment's amount too ([below](#post-apiv1ordersiditems)).
-- Catalog is called once per line, anonymously, over the internal network. So an admin cannot order a draft product
+- Catalog is called once per line, anonymously, over the internal network. So staff cannot order a draft product
   either.
 
 ### `GET /api/v1/orders/{id}`
 
-One order. Source: `GetOrderByIdQuery`. **Service:** the `OrderOwnerOrAdmin` policy.
+One order. Source: `GetOrderByIdQuery`. **Service:** the order's owner or `orders.read`.
 
 **200** [`Order`](#order). Captured live, a delivered order:
 
@@ -192,9 +200,9 @@ One order. Source: `GetOrderByIdQuery`. **Service:** the `OrderOwnerOrAdmin` pol
 
 | Status | `errorCode` | When |
 |---|---|---|
-| 400 | `ValidationError` | The all-zero id, for an admin (key `orderId`: "Order ID is required"). A non-admin gets 403 |
-| 403 | — | A non-admin asked for another user's order, **or for an order that does not exist** |
-| 404 | `Order.NotFound` | An admin asked for an unknown id |
+| 400 | `ValidationError` | The all-zero id, for a holder of `orders.read` (key `orderId`: "Order ID is required"). Anyone else gets 403 |
+| 403 | — | A caller without `orders.read` asked for another user's order, **or for an order that does not exist** |
+| 404 | `Order.NotFound` | A holder of `orders.read` asked for an unknown id |
 | 404 | — | The id is not a GUID (the route does not match; empty body) |
 
 - Cached for 5 minutes, but every write in this file and every payment event evicts it, so a read after a change is
@@ -206,8 +214,8 @@ One order. Source: `GetOrderByIdQuery`. **Service:** the `OrderOwnerOrAdmin` pol
 
 ### `GET /api/v1/users/{userId}/orders`
 
-One user's orders, newest first. Source: `GetOrdersByUserQuery`. **Service:** the `SameUserOrAdmin` policy: `userId`
-must be the caller's own id, or the caller must have the `Admin` role.
+One user's orders, newest first. Source: `GetOrdersByUserQuery`. **Service:** `userId` must be
+the caller's own id, or the caller must hold `orders.read`.
 
 **Query:**
 
@@ -233,11 +241,11 @@ must be the caller's own id, or the caller must have the `Admin` role.
 |---|---|---|
 | 400 | `ValidationError` | `pageNumber` < 1, `pageSize` outside 1–100, or any `cursor` value (key `cursor`: "Cursor paging is no longer supported on this endpoint; page with pageNumber and pageSize.") |
 | 400 | `MalformedRequest` | A non-integer `pageNumber`/`pageSize`, with a `detail` that wrongly blames the request body (F-25) |
-| 403 | — | A non-admin asked for another user's orders |
+| 403 | — | A caller without `orders.read` asked for another user's orders |
 | 405 | — | Any method other than GET. The gateway refuses POST, PUT and DELETE; it lets HEAD through, and Ordering then answers 405 |
 
 - There is no filter here: status, date and search filters exist only on the [admin list](#get-apiv1orders).
-- A page past the end is 200 with `items: []`. An admin asking for a user with no orders gets an empty page, not a 404.
+- A page past the end is 200 with `items: []`. A holder of `orders.read` asking for a user with no orders gets an empty page, not a 404.
 - Cached for 3 minutes per page, and evicted by every write to one of the user's orders.
 
 > ⚠ Send `userId` exactly as the login response gave it. The ownership check ignores case, but the query does not:
@@ -246,7 +254,7 @@ must be the caller's own id, or the caller must have the `Admin` role.
 
 ### `POST /api/v1/orders/{id}/items`
 
-Add a product to a Pending order. Source: `AddOrderItemCommand`. **Service:** `OrderOwnerOrAdmin`.
+Add a product to a Pending order. Source: `AddOrderItemCommand`. **Service:** the order's owner or `orders.write`.
 
 **Body** [`AddOrderItemRequest`](#addorderitemrequest): `productId` (GUID, required), `quantity` (integer > 0,
 required), and optionally `orderId`, which must then equal the route's `{id}`.
@@ -255,12 +263,12 @@ required), and optionally `orderId`, which must then equal the route's `{id}`.
 
 | Status | `errorCode` | When |
 |---|---|---|
-| 400 | `ValidationError` | `quantity` ≤ 0 (key `quantity`); an all-zero `productId` (key `productId`); the all-zero order id, for an admin (key `orderId`) |
+| 400 | `ValidationError` | `quantity` ≤ 0 (key `quantity`); an all-zero `productId` (key `productId`); the all-zero order id, for a holder of `orders.write` (key `orderId`) |
 | 400 | `Validation.IdMismatch` | The body's `orderId` is present and differs from the route |
 | 400 | `Order.ProductUnavailable` | The product does not exist or is not Active |
 | 400 | `DomainError` | The product is already on the order (`"Product 'Phantom X12' already exists in this order."`): change that line's quantity instead. Also a total over the maximum (from source) |
-| 403 | — | Not the owner, or (for a non-admin) no such order |
-| 404 | `Order.NotFound` | An admin named an unknown order |
+| 403 | — | Neither the owner nor a holder of `orders.write` (`orders.read` is not enough), or no such order for such a caller |
+| 404 | `Order.NotFound` | A holder of `orders.write` named an unknown order |
 | 409 | `Order.NotModifiable` | The order is not Pending: `"Items can only be changed while the order is pending; this order is paid."` |
 | 503 | `Catalog.Unavailable` | Catalog could not be reached (observed) |
 
@@ -274,7 +282,7 @@ Paid. Setting a quantity to the value it already has changes nothing and tells P
 
 ### `PUT /api/v1/orders/{id}/items/{itemId}`
 
-Set one line's quantity. Source: `UpdateOrderItemQuantityCommand`. **Service:** `OrderOwnerOrAdmin`.
+Set one line's quantity. Source: `UpdateOrderItemQuantityCommand`. **Service:** the order's owner or `orders.write`.
 
 **Body** [`UpdateOrderItemQuantityRequest`](#updateorderitemquantityrequest): `{ "quantity": number }`, an integer
 > 0. `itemId` is the line's `id` from [`Order.items`](#orderitem), not the product id.
@@ -287,14 +295,14 @@ re-priced), and Catalog's stock is not checked.
 | 400 | `ValidationError` | `quantity` ≤ 0 or omitted (key `quantity`: "Quantity must be greater than 0"); the all-zero `itemId` (key `itemId`). There is no "0 removes the line" rule, unlike Basket |
 | 400 | `MalformedRequest` | `quantity: null` or not a number (F-25 wording) |
 | 400 | `DomainError` | The total would exceed the maximum (from source) |
-| 403 | — | Not the owner |
-| 404 | `Order.NotFound` | An admin named an unknown order |
+| 403 | — | Neither the owner nor a holder of `orders.write` |
+| 404 | `Order.NotFound` | A holder of `orders.write` named an unknown order |
 | 404 | `OrderItem.NotFound` | The order has no line with that id |
 | 409 | `Order.NotModifiable` | The order is not Pending. This check runs before the item lookup |
 
 ### `DELETE /api/v1/orders/{id}/items/{itemId}`
 
-Remove one line. Source: `RemoveOrderItemCommand`. **Service:** `OrderOwnerOrAdmin`.
+Remove one line. Source: `RemoveOrderItemCommand`. **Service:** the order's owner or `orders.write`.
 
 **204** on success. Removing the same line again is **404** `OrderItem.NotFound`, not 204.
 
@@ -302,14 +310,14 @@ Remove one line. Source: `RemoveOrderItemCommand`. **Service:** `OrderOwnerOrAdm
 |---|---|---|
 | 400 | `ValidationError` | The all-zero `itemId` (key `itemId`) |
 | 400 | `DomainError` | It is the order's **last** line: `"Order must have at least one item."`. Cancel the order instead |
-| 403 | — | Not the owner |
-| 404 | `Order.NotFound` | An admin named an unknown order |
+| 403 | — | Neither the owner nor a holder of `orders.write` |
+| 404 | `Order.NotFound` | A holder of `orders.write` named an unknown order |
 | 404 | `OrderItem.NotFound` | No such line (or already removed) |
 | 409 | `Order.NotModifiable` | The order is not Pending |
 
 ### `PUT /api/v1/orders/{id}/shipping-address`
 
-Replace the whole shipping address. Source: `UpdateShippingAddressCommand`. **Service:** `OrderOwnerOrAdmin`.
+Replace the whole shipping address. Source: `UpdateShippingAddressCommand`. **Service:** the order's owner or `orders.write`.
 
 **Body** [`ShippingAddress`](#shippingaddress): all five fields, required, with the same rules as on
 [create](#post-apiv1orders). It is a full replacement, never a patch: an omitted field is invalid, not "unchanged".
@@ -320,8 +328,8 @@ Replace the whole shipping address. Source: `UpdateShippingAddressCommand`. **Se
 |---|---|---|
 | 400 | `ValidationError` | One key per failing field (`street`, `city`, `state`, `zipCode`, `country`). Validation runs first, so an invalid address on a shipped order is 400, not 409 |
 | 400 | `MalformedRequest` | The body is not valid JSON |
-| 403 | — | Not the owner |
-| 404 | `Order.NotFound` | An admin named an unknown order |
+| 403 | — | Neither the owner nor a holder of `orders.write` |
+| 404 | `Order.NotFound` | A holder of `orders.write` named an unknown order |
 | 409 | `Order.AddressNotModifiable` | The order is Shipped, Delivered, Cancelled or Refunded: `"The shipping address can only be changed before the order ships; this order is shipped."` |
 
 Captured, a two-field body `{"street":"99 New Avenue","city":"Portland"}`:
@@ -333,7 +341,7 @@ Captured, a two-field body `{"street":"99 New Avenue","city":"Portland"}`:
 
 ### `POST /api/v1/orders/{id}/cancel`
 
-Cancel a Pending order. Source: `CancelOrderCommand`. **Service:** `OrderOwnerOrAdmin`.
+Cancel a Pending order. Source: `CancelOrderCommand`. **Service:** the order's owner or `orders.write`.
 
 **Body** [`CancelOrderRequest`](#cancelorderrequest): `{ "reason": string }`, required, not blank, at most 500
 characters. A body is required even though the reason is only stored: a request with **no body at all** is 400
@@ -346,8 +354,8 @@ payment is cancelled in Payment shortly afterwards.
 |---|---|---|
 | 400 | `ValidationError` | `reason` missing, empty or whitespace ("Cancellation reason is required"), or over 500 characters (key `reason`) |
 | 400 | `MalformedRequest` | No body, or not valid JSON |
-| 403 | — | Not the owner |
-| 404 | `Order.NotFound` | An admin named an unknown order |
+| 403 | — | Neither the owner nor a holder of `orders.write` |
+| 404 | `Order.NotFound` | A holder of `orders.write` named an unknown order |
 | 409 | `Order.NotCancellable` | The order is not Pending (already cancelled, paid, or later): `"Only pending orders can be cancelled; this order is paid."` |
 
 There is no customer "cancel after payment": a Paid order is refunded in Payment, and the order then becomes Refunded
@@ -357,13 +365,19 @@ by event ([payment.md](payment.md)).
 
 ## Admin panel
 
-Every endpoint in this section needs the **`Admin` role** at the service (`RequireRole("Admin")`, not a permission, so
-a permission bundle without the role does not help). The gateway asks for `AdminArea` first. An anonymous call is 401
-and a signed-in customer an empty 403, both from the gateway; a caller holding some other permission but not the role
-passes the gateway and gets an empty 403 from Ordering. For a customer, this includes the notes and history of **their
-own** order.
+Every endpoint in this section needs one **permission** at the service:
 
-An admin can also call every storefront endpoint above for any order: the owner checks let the `Admin` role through.
+| Service permission | Endpoints |
+|---|---|
+| **`orders.read`** | `GET /orders`, `GET /orders/stats`, `GET /orders/{id}/notes`, `GET /orders/{id}/history` |
+| **`orders.write`** | `POST /orders/{id}/notes`, `POST /orders/{id}/ship`, `POST /orders/{id}/deliver` |
+
+The `Admin` role holds both. The gateway asks for `AdminArea` first. An anonymous call is 401 and a signed-in customer an
+empty 403, both from the gateway; a caller holding some other permission passes the gateway and gets an empty 403 from
+Ordering. For a customer, this includes the notes and history of **their own** order: owning it does not help here.
+
+Staff can also call the storefront endpoints above for any order: `orders.read` opens the two reads, and `orders.write`
+the changes, the cancellation, and creating an order for a user.
 
 **Audit:** item changes, address changes, cancel, ship, deliver and adding a note each write one row to the audit
 trail, whoever sends them (a customer's own item change included), with the outcome `Succeeded`, `Rejected` or
@@ -395,7 +409,7 @@ user's list.
 |---|---|---|
 | 400 | `ValidationError` | `pageNumber` < 1; `pageSize` outside 1–100; `status` not a name (key `status`: "Status must be one of: Pending, Paid, Shipped, Delivered, Cancelled, Refunded", also for `status=0`); any bad `statuses` entry (key `statuses[1]`); an unknown `sortBy`; `search` over 200; `to` before `from`; `minTotal` < 0; `maxTotal` < `minTotal` |
 | 400 | `MalformedRequest` | A value of the wrong type (`isDescending=maybe`, `from=yesterday`, `pageSize=abc`), with the misleading "request body" `detail` (F-25) |
-| 401 / 403 | — | Anonymous (gateway) / not an admin (service) |
+| 401 / 403 | — | Anonymous (gateway) / no `orders.read` (service) |
 
 > ⚠ `sortBy=Status` sorts by the status **name**, alphabetically: ascending gives Cancelled, Delivered, Paid,
 > Pending, Refunded, Shipped. That is not the lifecycle order (F-50).
@@ -433,7 +447,7 @@ does not exist, and a number is refused).
 |---|---|---|
 | 400 | `ValidationError` | `groupBy` not `Day`/`Month`/`Year` (key `groupBy`: "GroupBy must be one of: Day, Month, Year"); `to` before `from` |
 | 400 | `MalformedRequest` | A date that does not parse (`from=yesterday`, F-25 wording) |
-| 401 / 403 | — | Anonymous (gateway) / not an admin (service) |
+| 401 / 403 | — | Anonymous (gateway) / no `orders.read` (service) |
 
 ### `POST /api/v1/orders/{id}/notes`
 
@@ -452,7 +466,7 @@ is always the caller: `authorId`/`authorName` sent in the body are ignored.
 | 400 | `ValidationError` | `body` missing, empty or whitespace (key `body`: "Note body is required"), over 2000 characters, or the all-zero order id |
 | 400 | `Order.NoteLimitReached` | The order already has 500 notes (from source, not observed) |
 | 400 | `MalformedRequest` | The body is not valid JSON |
-| 401 / 403 | — | Anonymous / not an admin (the order's owner too) |
+| 401 / 403 | — | Anonymous / no `orders.write` (the order's owner too) |
 | 404 | `Order.NotFound` | Unknown order |
 
 ### `GET /api/v1/orders/{id}/notes`
@@ -473,7 +487,7 @@ email address. It is not updated if the account changes later.
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | The all-zero id |
-| 401 / 403 | — | Anonymous / not an admin |
+| 401 / 403 | — | Anonymous / no `orders.read` |
 | 404 | `Order.NotFound` | Unknown order |
 
 ### `GET /api/v1/orders/{id}/history`
@@ -504,7 +518,7 @@ customer, paid by event, shipped and delivered by the admin):
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | The all-zero id |
-| 401 / 403 | — | Anonymous / not an admin (the order's owner too) |
+| 401 / 403 | — | Anonymous / no `orders.read` (the order's owner too) |
 | 404 | `Order.NotFound` | Unknown order |
 
 ### `POST /api/v1/orders/{id}/ship`
@@ -517,7 +531,7 @@ Mark a Paid order as Shipped. Source: `ShipOrderCommand`. No body (one sent is i
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | The all-zero id (key `orderId`) |
-| 401 / 403 | — | Anonymous / not an admin |
+| 401 / 403 | — | Anonymous / no `orders.write` |
 | 404 | `Order.NotFound` | Unknown order |
 | 409 | `Order.NotPaidYet` | The order is not Paid: `"Order must be paid before shipping."`, **also** for an order that is already Shipped or Delivered (F-51) |
 
@@ -530,7 +544,7 @@ Mark a Shipped order as Delivered. Source: `DeliverOrderCommand`. No body.
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | The all-zero id (key `orderId`) |
-| 401 / 403 | — | Anonymous / not an admin |
+| 401 / 403 | — | Anonymous / no `orders.write` |
 | 404 | `Order.NotFound` | Unknown order |
 | 409 | `Order.NotShippedYet` | The order is not Shipped: `"Only a shipped order can be delivered."`, **also** for one already Delivered (F-51) |
 
@@ -585,7 +599,7 @@ Source: `CreateOrderCommand`. Every [`ShippingAddress`](#shippingaddress) field 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [`CreateOrderItem`](#createorderitem)[] | yes | At least one; each `productId` at most once |
-| `userId` | string | admins only | A non-admin may omit it or send their own id; an admin must send it |
+| `userId` | string | holders of `orders.write` only | Anyone else may omit it or send their own id; a holder of `orders.write` must send it |
 
 #### CreateOrderItem
 
@@ -772,7 +786,7 @@ export interface CreateOrderItem {
 /** The address is flat, at the top level. */
 export interface CreateOrderRequest extends ShippingAddress {
   items: CreateOrderItem[];
-  /** Admins must send it; a non-admin may omit it or send their own id. */
+  /** Holders of orders.write must send it; anyone else may omit it or send their own id. */
   userId?: string;
 }
 
@@ -949,7 +963,7 @@ export interface OrderStatusHistoryEntry {
 > accepted. Basket checkout does check stock ([basket.md](basket.md)), so the checkout path is the safe one. Validate
 > quantities against the product's `stockQuantity` on the client if you use these endpoints. (F-49)
 
-> ⚠ **A 403 does not mean "exists but not yours".** For a non-admin, an unknown order id is also 403. Treat 403 on an
+> ⚠ **A 403 does not mean "exists but not yours".** Without the permission, an unknown order id is also 403. Treat 403 on an
 > order as "not available to you" and never as proof that the order exists.
 
 > ⚠ **Send `userId` exactly as the login response gave it.** `/users/{userId}/orders` with the caller's own id in a

@@ -123,21 +123,21 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 
 | Method | Path | Gateway auth | Service auth | Aud | Docs |
 |---|---|---|---|---|---|
-| POST | `/api/v1/orders` | Authenticated | auth (userId forced for non-admin) | Storefront | [link](ordering.md#post-apiv1orders) |
-| GET | `/api/v1/orders/{id}` | Authenticated | OrderOwnerOrAdmin | Storefront | [link](ordering.md#get-apiv1ordersid) |
-| GET | `/api/v1/users/{userId}/orders` | Authenticated (GET only) | SameUserOrAdmin | Storefront | [link](ordering.md#get-apiv1usersuseridorders) |
-| POST | `/api/v1/orders/{id}/items` | Authenticated | OrderOwnerOrAdmin | Storefront | [link](ordering.md#post-apiv1ordersiditems) |
-| PUT | `/api/v1/orders/{id}/items/{itemId}` | Authenticated | OrderOwnerOrAdmin | Storefront | [link](ordering.md#put-apiv1ordersiditemsitemid) |
-| DELETE | `/api/v1/orders/{id}/items/{itemId}` | Authenticated | OrderOwnerOrAdmin | Storefront | [link](ordering.md#delete-apiv1ordersiditemsitemid) |
-| PUT | `/api/v1/orders/{id}/shipping-address` | Authenticated | OrderOwnerOrAdmin | Storefront | [link](ordering.md#put-apiv1ordersidshipping-address) |
-| POST | `/api/v1/orders/{id}/cancel` | Authenticated | OrderOwnerOrAdmin | Storefront | [link](ordering.md#post-apiv1ordersidcancel) |
-| GET | `/api/v1/orders` | AdminArea | R:Admin | Admin | [link](ordering.md#get-apiv1orders) |
-| GET | `/api/v1/orders/stats` | AdminArea | R:Admin | Admin | [link](ordering.md#get-apiv1ordersstats) |
-| POST | `/api/v1/orders/{id}/notes` | AdminArea | R:Admin | Admin | [link](ordering.md#post-apiv1ordersidnotes) |
-| GET | `/api/v1/orders/{id}/notes` | AdminArea | R:Admin | Admin | [link](ordering.md#get-apiv1ordersidnotes) |
-| GET | `/api/v1/orders/{id}/history` | AdminArea | R:Admin | Admin | [link](ordering.md#get-apiv1ordersidhistory) |
-| POST | `/api/v1/orders/{id}/ship` | AdminArea | R:Admin | Admin | [link](ordering.md#post-apiv1ordersidship) |
-| POST | `/api/v1/orders/{id}/deliver` | AdminArea | R:Admin | Admin | [link](ordering.md#post-apiv1ordersiddeliver) |
+| POST | `/api/v1/orders` | Authenticated | auth (own order); p:orders.write for another user | Storefront | [link](ordering.md#post-apiv1orders) |
+| GET | `/api/v1/orders/{id}` | Authenticated | owner or p:orders.read | Storefront | [link](ordering.md#get-apiv1ordersid) |
+| GET | `/api/v1/users/{userId}/orders` | Authenticated (GET only) | same user or p:orders.read | Storefront | [link](ordering.md#get-apiv1usersuseridorders) |
+| POST | `/api/v1/orders/{id}/items` | Authenticated | owner or p:orders.write | Storefront | [link](ordering.md#post-apiv1ordersiditems) |
+| PUT | `/api/v1/orders/{id}/items/{itemId}` | Authenticated | owner or p:orders.write | Storefront | [link](ordering.md#put-apiv1ordersiditemsitemid) |
+| DELETE | `/api/v1/orders/{id}/items/{itemId}` | Authenticated | owner or p:orders.write | Storefront | [link](ordering.md#delete-apiv1ordersiditemsitemid) |
+| PUT | `/api/v1/orders/{id}/shipping-address` | Authenticated | owner or p:orders.write | Storefront | [link](ordering.md#put-apiv1ordersidshipping-address) |
+| POST | `/api/v1/orders/{id}/cancel` | Authenticated | owner or p:orders.write | Storefront | [link](ordering.md#post-apiv1ordersidcancel) |
+| GET | `/api/v1/orders` | AdminArea | p:orders.read | Admin | [link](ordering.md#get-apiv1orders) |
+| GET | `/api/v1/orders/stats` | AdminArea | p:orders.read | Admin | [link](ordering.md#get-apiv1ordersstats) |
+| POST | `/api/v1/orders/{id}/notes` | AdminArea | p:orders.write | Admin | [link](ordering.md#post-apiv1ordersidnotes) |
+| GET | `/api/v1/orders/{id}/notes` | AdminArea | p:orders.read | Admin | [link](ordering.md#get-apiv1ordersidnotes) |
+| GET | `/api/v1/orders/{id}/history` | AdminArea | p:orders.read | Admin | [link](ordering.md#get-apiv1ordersidhistory) |
+| POST | `/api/v1/orders/{id}/ship` | AdminArea | p:orders.write | Admin | [link](ordering.md#post-apiv1ordersidship) |
+| POST | `/api/v1/orders/{id}/deliver` | AdminArea | p:orders.write | Admin | [link](ordering.md#post-apiv1ordersiddeliver) |
 | GET | `/api/v1/admin/settings` | — (gateway serves its own) | p:system.manage | Internal | [link](ordering.md#not-callable-by-clients) |
 | GET | `/api/v1/admin/audit` | — | p:audit.read | Internal | [link](ordering.md#not-callable-by-clients) |
 

@@ -530,8 +530,8 @@ access token itself carries no `permission` claim.
 |---|---|
 | `catalog.read` | Catalog data the public cannot see: drafts, soft-deleted products, stock reports |
 | `catalog.write` | Create, change, publish, delete and restore products and categories |
-| `orders.read` | List and read any order |
-| `orders.write` | Ship, deliver, edit lines and shipping address, add notes |
+| `orders.read` | List and read any order, its notes and its history |
+| `orders.write` | Ship, deliver, cancel, edit lines and shipping address, add notes, create an order for a user |
 | `payments.read` | List and read any payment and its event history |
 | `payments.write` | Record a payment, including an offline one |
 | `payments.refund` | Refund a payment |
@@ -555,7 +555,6 @@ export type Permission =
 ```
 
 Not every admin endpoint uses a permission yet. Some still require the `Admin` **role** directly, including:
-- Ordering's admin endpoints;
 - Identity's `/roles`;
 - Payment's refund and settle endpoints. The service files
 say which one each endpoint uses.
@@ -568,7 +567,7 @@ say which one each endpoint uses.
 | Roles | `AdminArea` | `Admin` role |
 | Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `catalog.read` (drafts, `/deleted`, `/export`, `/stats`, low stock); every write, bulk action and import is `catalog.write` |
 | Cache invalidation | `AdminArea` | `system.manage` |
-| Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `Admin` role |
+| Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `orders.read`; adding a note, ship and deliver are `orders.write` |
 | Payments (list, stats, export, events) | `AdminArea` | `payments.read` |
 | Payments (offline settle, webhook replay) | `AdminArea` | `payments.write` |
 | Payments (settle, refund, simulation) | `AdminArea` | `Admin` role |

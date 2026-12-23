@@ -30,24 +30,6 @@ internal static class RoleCheckBaseline
           1 x options.AddPolicy(OwnerOrAdminReadRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrAdminReadRequirement()));
         src/Services/Identity/EShop.Identity.API/Controllers/RolesController.cs
           1 x [Authorize(Roles = "Admin")]
-        src/Services/Ordering/EShop.Ordering.API/Endpoints/OrderEndpoints.cs
-          6 x .RequireAuthorization("OrderOwnerOrAdmin")
-          7 x .RequireAuthorization("Admin")
-          1 x .RequireAuthorization("SameUserOrAdmin")
-        src/Services/Ordering/EShop.Ordering.API/Infrastructure/Security/ClaimsPrincipalExtensions.cs
-          1 x public static bool IsAdmin(this ClaimsPrincipal user)
-          1 x return user.IsInRole("Admin");
-        src/Services/Ordering/EShop.Ordering.API/Infrastructure/Security/CreateOrderCommandResolver.cs
-          1 x var isAdmin = user.IsAdmin();
-          1 x if (!isAdmin)
-        src/Services/Ordering/EShop.Ordering.API/Infrastructure/Security/OrderOwnerOrAdminAuthorization.cs
-          1 x if (context.User.IsAdmin())
-        src/Services/Ordering/EShop.Ordering.API/Infrastructure/Security/SameUserOrAdminAuthorization.cs
-          1 x if (context.User.IsAdmin())
-        src/Services/Ordering/EShop.Ordering.API/Program.cs
-          1 x options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-          1 x options.AddPolicy("OrderOwnerOrAdmin", policy =>
-          1 x options.AddPolicy("SameUserOrAdmin", policy =>
         src/Services/Payment/EShop.Payment.API/Endpoints/PaymentEndpoints.cs
           1 x user.IsAdmin(),
           3 x .RequireAuthorization("Admin")

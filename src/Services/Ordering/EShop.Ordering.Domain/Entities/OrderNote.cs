@@ -13,9 +13,9 @@ namespace EShop.Ordering.Domain.Entities;
 /// evidence. If a note is wrong, the next note says so.
 /// </para>
 /// <para>
-/// <b>Not customer-visible.</b> Both note endpoints are Admin-only, and that is a decision, not an
-/// oversight: an operator writing "suspected chargeback fraud" has to be able to assume the subject
-/// cannot read it.
+/// <b>Not customer-visible.</b> Both note endpoints ask for an <c>orders.*</c> permission and have no way in for the
+/// order's owner, and that is a decision, not an oversight: an operator writing "suspected chargeback fraud" has to
+/// be able to assume the subject cannot read it.
 /// </para>
 /// </summary>
 public class OrderNote : Entity<Guid>

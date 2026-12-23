@@ -56,7 +56,7 @@ Common routed areas include:
   and `/api/v1/orders/{id}/notes`, `/history`, `/ship`, `/deliver`
 - `/api/v1/orders/*` -> ordering (`Authenticated`; the storefront)
 - `/api/v1/users/{userId}/orders` (GET/HEAD/OPTIONS only) -> ordering (`Authenticated`; the
-  service checks same-user-or-admin)
+  service lets the user themselves or a holder of `orders.read` through)
 - Payment's admin paths -> payment (`AdminArea`, one route each at `Order: 39`): the bare `/api/v1/payments` (GET
   lists, POST settles), `/offline`, `/stats`, `/export`, `/simulation`, `/webhooks/**`, and `/{id}/events`, `/{id}/refund`
 - `/api/v1/payments/*` -> payment (`Authenticated`; the storefront: `/create-intent` and `/{id}`). No proxy guard
