@@ -227,7 +227,7 @@ The platform requires stateless authentication and route-level authorization con
 
 Use JWT authentication with issuer/audience validation and role/policy authorization. Gateway enforces access policies on routed endpoints.
 
-The gateway and every service validate tokens with one shared method, `AddEShopJwtAuthentication`, which also pins the signing algorithm (added 2026-12-23; before that each component had its own copy of the setup). See [JWT-Based Authentication](security-architecture.md#jwt-based-authentication).
+The gateway and every service validate tokens with one shared method, `AddEShopJwtAuthentication`, which also pins the signing algorithms (added 2026-12-23; before that each component had its own copy of the setup). See [JWT-Based Authentication](security-architecture.md#jwt-based-authentication). How tokens are signed is [ADR-009](#adr-009-sign-access-tokens-with-a-key-pair).
 
 ### Consequences
 
@@ -417,6 +417,65 @@ already carries the answer and lives 15 minutes.
 
 ---
 
+## ADR-009: Sign Access Tokens with a Key Pair
+
+**Status**: Accepted; Identity still signs with the shared secret until the setting is changed  
+**Date**: 2026-12-23  
+**Deciders**: Core maintainers
+
+### Context
+
+Access tokens are signed with HS256, whose one key both creates and checks them. The gateway and all six
+services check tokens themselves (ADR-005), so all seven hold that key, and whoever reads it from any one of
+them can make a valid `Admin` token.
+
+### Decision
+
+- Sign with ES256 (ECDSA on P-256). Identity alone holds the private key; every component holds the public one.
+- Give the public key to the components as a setting, a list, so that two keys can be valid while one replaces
+  the other. A token names its key in the `kid` header, by the key's RFC 7638 thumbprint.
+- Move without an interruption: every component accepts both kinds of token, and Identity's
+  `JwtSettings:SigningAlgorithm`, which starts at `HS256`, says which kind it issues. The shared secret and its
+  check are removed after the switch.
+
+The settings and the format of the keys are in
+[Security Architecture](security-architecture.md#signing-the-shared-secret-and-the-key-pair).
+
+### Consequences
+
+**Positive:**
+- A leak from the gateway or from any service but Identity no longer gives away the right to issue tokens, once
+  the shared secret is gone.
+- Going back is the same one setting, and refresh tokens are not affected either way, so nobody has to sign in again.
+- A token cannot choose how it is checked: each algorithm is tied to its own kind of key.
+
+**Negative:**
+- Until the shared secret is removed the protection is not there, only the preparation for it.
+- Replacing a key takes a deploy of all seven components.
+
+**Risks:**
+- Identity cannot tell whether the other components have its public key. Changing the algorithm before they do
+  means 401 for every signed-in user on the component that lacks it.
+
+### Alternatives Considered
+
+#### A JWKS endpoint on Identity
+Pros: the services pick up a new key by themselves.  
+Cons: a service that starts while Identity is down refuses signed-in requests until it has the key, and there is a
+public endpoint, a cache and a stub in every test suite to maintain. Fits many services or outside clients; it can be
+added later without changing the tokens.
+
+#### RS256
+Pros: the most widely supported asymmetric algorithm.  
+Cons: a signature four times as long (256 bytes against 64) in every request, and larger keys. Every consumer of these
+tokens is in this repository and supports ES256.
+
+#### Keep HS256
+Pros: nothing to do.  
+Cons: seven places from which the right to issue tokens can leak.
+
+---
+
 ## References
 
 - [Microservices.io patterns](https://microservices.io/)
@@ -426,5 +485,5 @@ already carries the answer and lives 15 minutes.
 
 ---
 
-**Version**: 2.1  
+**Version**: 2.2  
 **Last Updated**: 2026-12-23

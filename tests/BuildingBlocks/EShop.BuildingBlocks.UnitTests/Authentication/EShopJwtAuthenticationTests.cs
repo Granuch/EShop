@@ -1,10 +1,12 @@
 using EShop.BuildingBlocks.Infrastructure.Authentication;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 
@@ -19,18 +21,85 @@ public class EShopJwtAuthenticationTests
 {
     private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
 
+    /// <summary>The state a component is in until the owner gives it a public key.</summary>
     [Test]
-    public void OnlyTheAlgorithmOfTheKey_IsAccepted()
+    public void WithoutAPublicKey_OnlyHs256IsAccepted()
     {
-        var parameters = Configure().GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-            .Get(JwtBearerDefaults.AuthenticationScheme).TokenValidationParameters;
+        var parameters = Parameters();
 
         Assert.Multiple(() =>
         {
             Assert.That(parameters.ValidAlgorithms, Is.EqualTo(new[] { SecurityAlgorithms.HmacSha256 }));
-            Assert.That(parameters.IssuerSigningKey, Is.InstanceOf<SymmetricSecurityKey>());
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.HmacSha256), Has.Length.EqualTo(1).And.All.InstanceOf<SymmetricSecurityKey>());
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.EcdsaSha256), Is.Empty);
             Assert.That(parameters.RequireSignedTokens, Is.True);
         });
+    }
+
+    [Test]
+    public void EachAlgorithm_IsCheckedOnlyWithItsOwnKindOfKey()
+    {
+        using var first = new TestJwtKeyPair();
+        using var second = new TestJwtKeyPair();
+
+        var parameters = Parameters(first.PublicKey, second.PublicKey);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(parameters.ValidAlgorithms, Is.EqualTo(new[] { SecurityAlgorithms.HmacSha256, SecurityAlgorithms.EcdsaSha256 }));
+
+            // Whatever key an HS256 token names, the only candidate is the secret.
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.HmacSha256, first.KeyId), Has.Length.EqualTo(1).And.All.InstanceOf<SymmetricSecurityKey>());
+
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.EcdsaSha256, first.KeyId).Select(key => key.KeyId), Is.EqualTo(new[] { first.KeyId }));
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.EcdsaSha256, second.KeyId).Select(key => key.KeyId), Is.EqualTo(new[] { second.KeyId }));
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.EcdsaSha256), Is.Empty, "a token that names no key");
+            Assert.That(KeysFor(parameters, SecurityAlgorithms.HmacSha512), Is.Empty, "an algorithm nobody signs with");
+
+            // Set directly, a key would be tried for every algorithm.
+            Assert.That(parameters.IssuerSigningKey, Is.Null);
+            Assert.That(parameters.IssuerSigningKeys, Is.Null.Or.Empty);
+        });
+    }
+
+    /// <summary>An environment file passes an unset variable on as an empty entry.</summary>
+    [TestCase("")]
+    [TestCase("  ")]
+    public void AnEmptyPublicKey_CountsAsNone(string entry)
+        => Assert.That(Parameters(entry).ValidAlgorithms, Is.EqualTo(new[] { SecurityAlgorithms.HmacSha256 }));
+
+    [Test]
+    public void APublicKeyThatCannotBeRead_StopsTheCall_NamingItsEntry()
+    {
+        using var keys = new TestJwtKeyPair();
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => Configure(publicKeys: [keys.PublicKey, "not a key"]));
+
+        Assert.That(thrown!.Message, Does.Contain("JwtSettings:PublicKeys:1"));
+    }
+
+    /// <summary>Without the index the configuration has no list, and the key would be ignored without a word.</summary>
+    [Test]
+    public void APublicKeyGivenWithoutAnIndex_StopsTheCall()
+    {
+        using var keys = new TestJwtKeyPair();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["JwtSettings:PublicKeys"] = keys.PublicKey })
+            .Build();
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => EShopJwtAuthentication.ReadPublicKeys(configuration));
+
+        Assert.That(thrown!.Message, Does.Contain("JwtSettings__PublicKeys__0"));
+    }
+
+    [Test]
+    public void AnEmptyJsonList_IsNoKeys()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddJsonStream(new MemoryStream("""{ "JwtSettings": { "PublicKeys": [] } }"""u8.ToArray()))
+            .Build();
+
+        Assert.That(EShopJwtAuthentication.ReadPublicKeys(configuration), Is.Empty);
     }
 
     /// <summary>
@@ -63,7 +132,19 @@ public class EShopJwtAuthenticationTests
         Assert.That(thrown!.Message, Does.Contain(expected));
     }
 
-    private static ServiceProvider Configure(string? key = RealKey, Action<IServiceCollection>? before = null)
+    private static TokenValidationParameters Parameters(params string[] publicKeys)
+        => Configure(publicKeys: publicKeys).GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme).TokenValidationParameters;
+
+    /// <summary>The keys that would be tried on a token with this header.</summary>
+    private static SecurityKey[] KeysFor(TokenValidationParameters parameters, string algorithm, string? keyId = null)
+    {
+        var token = new JsonWebToken($$"""{"alg":"{{algorithm}}","typ":"JWT"}""", "{}");
+        return parameters.IssuerSigningKeyResolver(string.Empty, token, keyId, parameters).ToArray();
+    }
+
+    private static ServiceProvider Configure(
+        string? key = RealKey, Action<IServiceCollection>? before = null, string[]? publicKeys = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -72,6 +153,8 @@ public class EShopJwtAuthenticationTests
                 ["JwtSettings:Issuer"] = "EShop.Identity",
                 ["JwtSettings:Audience"] = "EShop.Services"
             })
+            .AddInMemoryCollection((publicKeys ?? [])
+                .Select((publicKey, index) => KeyValuePair.Create($"JwtSettings:PublicKeys:{index}", (string?)publicKey)))
             .Build();
         var environment = new Mock<IHostEnvironment>();
         environment.SetupGet(x => x.EnvironmentName).Returns("Production");

@@ -57,6 +57,7 @@ public class RefreshTokenHashingTests
 
         _service = new TokenService(
             settings,
+            AccessTokenSigning.Create(settings.Value, []),
             MockUserManager().Object,
             _repositoryMock.Object,
             _unitOfWorkMock.Object,

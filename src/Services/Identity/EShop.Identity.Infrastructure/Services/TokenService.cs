@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using EShop.BuildingBlocks.Domain;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Identity.Domain.Entities;
@@ -11,7 +10,6 @@ using EShop.Identity.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Identity.Infrastructure.Services;
 
@@ -24,6 +22,7 @@ namespace EShop.Identity.Infrastructure.Services;
 public class TokenService : ITokenService
 {
     private readonly JwtSettings _jwtSettings;
+    private readonly AccessTokenSigning _signing;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IUnitOfWork _unitOfWork;
@@ -42,6 +41,7 @@ public class TokenService : ITokenService
     /// </summary>
     public TokenService(
         IOptions<JwtSettings> jwtSettings,
+        AccessTokenSigning signing,
         UserManager<ApplicationUser> userManager,
         IRefreshTokenRepository refreshTokenRepository,
         IUnitOfWork unitOfWork,
@@ -51,6 +51,7 @@ public class TokenService : ITokenService
         ILogger<TokenService>? logger = null)
     {
         _jwtSettings = jwtSettings.Value;
+        _signing = signing ?? throw new ArgumentNullException(nameof(signing));
         _userManager = userManager;
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
@@ -90,15 +91,12 @@ public class TokenService : ITokenService
         var permissions = await _permissionResolver.GetTokenPermissionsAsync(roles, cancellationToken);
         claims.AddRange(permissions.Select(permission => new Claim(EShopPermissions.ClaimType, permission)));
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SecretKey));
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,
             audience: _jwtSettings.Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpirationMinutes),
-            signingCredentials: credentials);
+            signingCredentials: _signing.Credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

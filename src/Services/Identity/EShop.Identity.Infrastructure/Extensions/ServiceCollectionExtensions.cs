@@ -1,6 +1,7 @@
 using EShop.BuildingBlocks.Application.Abstractions;
 using EShop.BuildingBlocks.Application.Caching;
 using EShop.BuildingBlocks.Domain;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.BackgroundServices;
 using EShop.BuildingBlocks.Infrastructure.Behaviors;
 using EShop.BuildingBlocks.Infrastructure.Caching;
@@ -171,6 +172,19 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailConfirmationResendThrottle, EmailConfirmationResendThrottle>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Adds the key new access tokens are signed with, read here and now: call it while composing the host, so that a
+    /// missing or malformed key stops the start.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The signing settings cannot be used; the message names which.</exception>
+    public static IServiceCollection AddAccessTokenSigning(this IServiceCollection services, IConfiguration configuration)
+    {
+        var settings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
+
+        return services.AddSingleton(
+            AccessTokenSigning.Create(settings, EShopJwtAuthentication.ReadPublicKeys(configuration)));
     }
 
     /// <summary>

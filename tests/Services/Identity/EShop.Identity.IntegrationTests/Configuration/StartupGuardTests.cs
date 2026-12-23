@@ -1,4 +1,5 @@
 using EShop.Identity.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -52,9 +53,42 @@ public class StartupGuardTests
         });
     }
 
-    private static void AssertRefused(string key, string expectedMessage)
+    /// <summary>
+    /// The settings Identity signs with are read while the host is composed as well. A host that found out at the first
+    /// sign-in would have replaced a working one by then.
+    /// </summary>
+    [Test]
+    public void InProduction_TheHostRefusesToStart_WhenItCannotSignAsItIsTold()
     {
-        var (messages, reachedBuild) = StartInProduction(key);
+        using var keys = new TestJwtKeyPair();
+
+        Assert.Multiple(() =>
+        {
+            AssertRefused(RealKey, "JwtSettings:PrivateKey is not configured",
+                ("SigningAlgorithm", "ES256"), ("PublicKeys:0", keys.PublicKey));
+            AssertRefused(RealKey, "JwtSettings:PrivateKey is not a PRIVATE KEY",
+                ("PrivateKey", "#{JWT_PRIVATE_KEY}#"));
+            AssertRefused(RealKey, "is not in JwtSettings:PublicKeys",
+                ("SigningAlgorithm", "ES256"), ("PrivateKey", keys.PrivateKey));
+            AssertRefused(RealKey, "JwtSettings:SigningAlgorithm must be HS256 or ES256",
+                ("SigningAlgorithm", "RS256"));
+        });
+    }
+
+    [Test]
+    public void InProduction_AKeyPair_GetsPastTheCheck()
+    {
+        using var keys = new TestJwtKeyPair();
+
+        var (messages, reachedBuild) = StartInProduction(RealKey,
+            ("SigningAlgorithm", "ES256"), ("PrivateKey", keys.PrivateKeyPem), ("PublicKeys:0", keys.PublicKeyPem));
+
+        Assert.That(reachedBuild, Is.True, string.Join(" | ", messages));
+    }
+
+    private static void AssertRefused(string key, string expectedMessage, params (string Name, string Value)[] jwtSettings)
+    {
+        var (messages, reachedBuild) = StartInProduction(key, jwtSettings);
 
         Assert.Multiple(() =>
         {
@@ -63,9 +97,10 @@ public class StartupGuardTests
         });
     }
 
-    private static (IReadOnlyList<string> Messages, bool ReachedBuild) StartInProduction(string jwtKey)
+    private static (IReadOnlyList<string> Messages, bool ReachedBuild) StartInProduction(
+        string jwtKey, params (string Name, string Value)[] jwtSettings)
     {
-        using var factory = new ProductionHostFactory(jwtKey);
+        using var factory = new ProductionHostFactory(jwtKey, jwtSettings);
 
         try
         {
@@ -95,7 +130,7 @@ public class StartupGuardTests
         }
     }
 
-    private sealed class ProductionHostFactory(string jwtKey) : IdentityApiFactory
+    private sealed class ProductionHostFactory(string jwtKey, (string Name, string Value)[] jwtSettings) : IdentityApiFactory
     {
         public bool ReachedBuild { get; private set; }
 
@@ -107,6 +142,11 @@ public class StartupGuardTests
             builder.UseSetting("JwtSettings:SecretKey", jwtKey);
             builder.UseSetting("JwtSettings:Issuer", "EShop.Identity");
             builder.UseSetting("JwtSettings:Audience", "EShop.Services");
+            foreach (var (name, value) in jwtSettings)
+            {
+                builder.UseSetting($"JwtSettings:{name}", value);
+            }
+
             builder.UseSetting("Cors:AllowedOrigins:0", "https://shop.eshop-real.test");
 
             // Required outside Development before Program.cs reaches the check; never contacted.

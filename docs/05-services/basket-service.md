@@ -178,6 +178,7 @@ is applied: an older event that arrives late changes nothing.
 | `ConnectionStrings:Redis` | Required in every environment |
 | `CatalogService:BaseUrl` | Required, absolute URI (no tracked default) |
 | `JwtSettings:SecretKey` | At least 32 characters; no placeholder outside Development and Testing (`JwtSecretGuard`) |
+| `JwtSettings:PublicKeys` | May be empty; every entry is a public P-256 key ([format](../03-architecture/security-architecture.md#signing-the-shared-secret-and-the-key-pair)) |
 | Redis and `RabbitMQ:Host`/`Username`/`Password` | No placeholder (`#{…}#`, `CHANGE_ME`, …) outside Development and Testing |
 | `Cors:AllowedOrigins` | No placeholder origin outside Development and Testing (`CorsOriginGuard`) |
 

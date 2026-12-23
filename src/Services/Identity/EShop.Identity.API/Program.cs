@@ -257,6 +257,9 @@ try
     // JwtSecretGuard runs inside, so an unusable signing key stops the host here.
     builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
+    // What new tokens are signed with. After the check above, which has already refused an unusable secret.
+    builder.Services.AddAccessTokenSigning(builder.Configuration);
+
     // MapInboundClaims (default true) is load-bearing here and was previously implicit:
     // TokenService writes JwtRegisteredClaimNames.Sub, GetCurrentUserId() reads
     // ClaimTypes.NameIdentifier, and the pair only agree because the default inbound

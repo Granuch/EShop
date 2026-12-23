@@ -37,6 +37,7 @@
     <Compile Include="..\..\..\Shared\TestAccessToken.cs" Link="Shared\TestAccessToken.cs" />
     <!-- What every component answers to a token that is expired, unsigned, signed otherwise or meant for someone else. -->
     <Compile Include="..\..\..\Shared\AccessTokenValidationContract.cs" Link="Shared\AccessTokenValidationContract.cs" />
+    <Compile Include="..\..\..\Shared\TestJwtKeyPair.cs" Link="Shared\TestJwtKeyPair.cs" />
   </ItemGroup>
 
 </Project>

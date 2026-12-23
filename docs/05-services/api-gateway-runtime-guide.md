@@ -134,6 +134,9 @@ Minimum required security configuration:
 - `JwtSettings:Issuer`
 - `JwtSettings:Audience`
 
+`JwtSettings:PublicKeys`, the list of public keys for ES256 tokens, may be empty. An entry that is not a public key stops
+the start. See [Security Architecture](../03-architecture/security-architecture.md#signing-the-shared-secret-and-the-key-pair).
+
 Use local override files for local-only secrets/config and keep non-local values secure.
 
 ---

@@ -1,13 +1,16 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using EShop.BuildingBlocks.Domain;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using EShop.Identity.Infrastructure.Configuration;
 using EShop.Identity.Infrastructure.Services;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Moq;
 
 namespace EShop.Identity.UnitTests.Services;
@@ -26,10 +29,18 @@ namespace EShop.Identity.UnitTests.Services;
 /// Permissions: the services know what <c>Admin</c> may do and nothing about other roles, so a token names the permissions
 /// of the others and only those.
 /// </para>
+///
+/// <para>All of it holds for both ways of signing, so everything here runs once for each.</para>
 /// </summary>
-[TestFixture]
-public class TokenServiceClaimsTests
+[TestFixture(SecurityAlgorithms.HmacSha256)]
+[TestFixture(SecurityAlgorithms.EcdsaSha256)]
+public class TokenServiceClaimsTests(string algorithm)
 {
+    private readonly TestJwtKeyPair _keys = new();
+
+    [OneTimeTearDown]
+    public void DisposeKeys() => _keys.Dispose();
+
     [TestCase(true, "true")]
     [TestCase(false, "false")]
     public async Task TheAccessToken_CarriesEmailVerified_FromTheUser(bool emailConfirmed, string expected)
@@ -95,21 +106,25 @@ public class TokenServiceClaimsTests
             Is.EqualTo(new[] { "catalog.read", "catalog.write", "orders.read" }));
     }
 
-    private static async Task<List<Claim>> ClaimsAsync(TokenService service)
+    private async Task<List<Claim>> ClaimsAsync(TokenService service)
     {
         var user = new ApplicationUser { Id = "user-1", Email = "user@test.com", FirstName = "Ada", LastName = "Lovelace" };
-        return new JwtSecurityTokenHandler()
-            .ReadJwtToken(await service.GenerateAccessTokenAsync(user, CancellationToken.None))
-            .Claims.ToList();
+        var token = new JwtSecurityTokenHandler()
+            .ReadJwtToken(await service.GenerateAccessTokenAsync(user, CancellationToken.None));
+
+        Assert.That(token.Header.Alg, Is.EqualTo(algorithm), "otherwise the fixture tests one way of signing twice");
+        return token.Claims.ToList();
     }
 
-    private static TokenService CreateService() => CreateService(StoredRoles.None(), "Customer");
+    private TokenService CreateService() => CreateService(StoredRoles.None(), "Customer");
 
-    private static TokenService CreateService(IRolePermissionResolver resolver, params string[] roleNames)
+    private TokenService CreateService(IRolePermissionResolver resolver, params string[] roleNames)
     {
         var settings = Options.Create(new JwtSettings
         {
             SecretKey = "THIS_IS_A_TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM",
+            SigningAlgorithm = algorithm,
+            PrivateKey = _keys.PrivateKey,
             Issuer = "issuer",
             Audience = "audience",
             AccessTokenExpirationMinutes = 60
@@ -125,6 +140,7 @@ public class TokenServiceClaimsTests
 
         return new TokenService(
             settings,
+            AccessTokenSigning.Create(settings.Value, [JwtEcdsaKeys.ReadPublic(_keys.PublicKey, "test")]),
             userManager.Object,
             Mock.Of<IRefreshTokenRepository>(),
             Mock.Of<IUnitOfWork>(),
