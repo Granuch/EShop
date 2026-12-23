@@ -139,7 +139,7 @@ from the domain, which is out of scope. Validation responsibility sits with the 
 Images and attributes can be supplied inline on `POST /api/v1/products` (one transaction —
 a bad image rolls the whole product back), and images are separately editable through
 sub-resource endpoints (`POST`/`DELETE .../images`, `PUT .../images/{imageId}/main`) with
-`POST .../attributes` for attributes. All are `Admin`-only and covered by the gateway's
+`POST .../attributes` for attributes. All need `catalog.write` and are covered by the gateway's
 existing products write route (`AdminArea`). See
 [frontend/catalog.md](../01-overview/frontend/catalog.md#product-images) for exact shapes.
 
@@ -165,7 +165,7 @@ still bump that family (and any other) on demand through
 
 ## Bulk Actions, Import and Export (admin panel S16)
 
-All `Admin`-only, and all under a dedicated `bulk` rate-limit policy — 10 requests a minute per client by default
+All need `catalog.write`, except the export, which is a read (`catalog.read`), and all are under a dedicated `bulk` rate-limit policy — 10 requests a minute per client by default
 (`RateLimiting:Bulk:PermitLimit` / `WindowSeconds`), partitioned per client like `search`.
 
 | Method | Path | Body / query | Answer |
@@ -204,7 +204,7 @@ How they behave:
   [Admin Audit Trail](../03-architecture/audit-log.md).
 
 At the gateway the POSTs are covered by `catalog-products-write-route`; the export has its own
-`catalog-products-export-route` (`Admin`, `Order: 19`), because `GET /api/v1/products/**` is otherwise anonymous there. The
+`catalog-products-export-route` (`AdminArea`, `Order: 19`), because `GET /api/v1/products/**` is otherwise anonymous there. The
 import alone gets a larger request-body cap (`CatalogProxy:ImportMaxRequestBodySizeBytes`, 8 MiB).
 
 A zone-less date in `createdFrom`/`createdTo` (`?createdFrom=2026-09-01`) is read as UTC by both the list and the export
@@ -217,8 +217,8 @@ since S16; before, the list answered 500 for it.
 Admin-reachable commands are recorded in this service's `audit_log` and served on `GET /api/v1/admin/audit`
 (`audit.read`); see [Admin Audit Trail](../03-architecture/audit-log.md).
 
-- JWT authentication support
-- Role-based authorization for administrative writes
+- JWT authentication, checked as in every other component (`AddEShopJwtAuthentication`)
+- Permission-based authorization: `catalog.read`, `catalog.write` and, for the cache lever, `system.manage`; no role checks
 - CORS and rate-limiting alignment through service/gateway policies
 
 ---
@@ -250,5 +250,5 @@ Catalog service exposes health endpoints and emits:
 
 ---
 
-**Version**: 2.3  
+**Version**: 2.4  
 **Last Updated**: 2026-12-23

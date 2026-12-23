@@ -54,7 +54,8 @@ Service applies migrations at startup with retry behavior for delayed database r
 
 ### Authorization
 
-Includes role and user-scoped policy support for protected operations.
+Asks for permissions, never for a role: `payments.read`, `payments.write` and, for refunds alone, `payments.refund`. A
+customer needs none of them for their own payments.
 
 ---
 
@@ -136,5 +137,5 @@ And emits structured logs, traces, and metrics for payment diagnostics.
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

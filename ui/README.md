@@ -1,20 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EShop storefront and admin panel
+
+A [Next.js](https://nextjs.org) application with two parts: the shop (`app/(shop)`) and the admin panel
+(`app/adminPanel`). It is a client of the API gateway and has no data of its own. The API it builds on is described in
+[docs/01-overview/frontend](../docs/01-overview/frontend/README.md).
 
 ## Getting Started
 
-First, run the development server:
+Start the backend first ([Docker Setup](../docs/02-getting-started/docker-setup.md)), then, with Node 24:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). The admin panel is at `/adminPanel`, for an account that holds at
+least one permission, such as the seeded administrator.
+
+There are no automated tests. CI runs `npm run lint`, `npx next typegen` with `npx tsc --noEmit`, and `npm run build`.
 
 `API_BASE_URL` (server-only, default `http://localhost:7000`) is the API gateway that `lib/api.ts` calls.
 
@@ -22,6 +24,9 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 rate limits and sign-in throttling apply per visitor rather than to the whole app. Set it only when a reverse proxy in
 front of Next sets `X-Forwarded-For` and Next cannot be reached around it: without such a proxy, a browser could send
 its own header and choose its bucket. Unset, every visitor shares the Next server's address.
+
+`STRIPE_PUBLISHABLE_KEY` is handed to the payment page for Stripe.js. It must be from the same Stripe account as the
+secret key of the Payment service.
 
 ### Sessions
 
@@ -68,21 +73,11 @@ The permissions, the read rules and the texts beside the boxes are a copy in `li
 endpoint returns them. `AdminPanelPermissionsTests` (in the solution's BuildingBlocks unit tests) fails when the copy and
 `EShopPermissions` differ.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it runs in production
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`Dockerfile` builds the standalone Next.js server. CI publishes the image, and it runs in Kubernetes behind the ingress,
+next to the services ([deploy/README.md](../deploy/README.md)). Only this server is public; the gateway is reachable
+inside the cluster only.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js 16 differs from earlier versions in ways that matter here. Its documentation for the installed version is in
+`node_modules/next/dist/docs/`.

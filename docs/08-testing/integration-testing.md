@@ -48,8 +48,8 @@ Keep assertions focused on externally observable outcomes.
 
 Include integration checks for:
 - unauthorized access rejection
-- forbidden role/policy behavior
-- allowed role/user-path behavior
+- refusal of a caller who holds other permissions, but not the one the endpoint asks for
+- access for the owner and for a caller who holds only the permission the endpoint asks for
 
 Issue tokens with `tests/Shared/TestAccessToken.cs`, which is linked into the integration projects of the gateway and
 all six services. It signs a token with any roles and any `permission` claims,
@@ -106,5 +106,5 @@ Run integration tests locally for affected services and in CI for protected bran
 
 ---
 
-**Version**: 2.0  
+**Version**: 2.1  
 **Last Updated**: 2026-12-23

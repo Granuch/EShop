@@ -970,7 +970,7 @@ profile shows it straight away. The [audit trail](#audit-trail) records the set 
 
 #### `DELETE /api/v1/roles/{id}`
 
-**204.** The role is deleted even if users hold it; their membership goes with it. Their next login and next profile read
+**204.** The role is deleted even if users hold it; their membership goes with it. Their next token and next profile read
 no longer list it (F-33 fixed that for tokens: a member's cached role list used to keep the role for up to 5 minutes).
 
 | Status | `errorCode` | When |
@@ -1015,7 +1015,7 @@ Removes one role from a user. **204.**
 | 409 | `User.LastAdministrator` | The role is `Admin` and nobody else in it can sign in |
 
 Both membership calls clear the user's role cache and cached profile, as `PUT /admin/users/{id}/roles` does: the
-user's next login and next profile read show the new `roles` and `permissions`. For the admin user screen, prefer
+user's next token and next profile read show the new `roles` and `permissions`. For the admin user screen, prefer
 that endpoint: it sets the whole list in one call.
 
 ### Audit trail
@@ -1667,5 +1667,5 @@ export interface UserInRole {
 
 ---
 
-**Version**: 1.0  
-**Last Updated**: 2026-09-27
+**Version**: 1.1  
+**Last Updated**: 2026-12-23

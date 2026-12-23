@@ -40,7 +40,7 @@ Typical targets:
 Primary purpose:
 - Verify critical cross-service workflow continuity
 
-In this backend-first repository, E2E focus is API workflow level unless external UI projects are integrated separately.
+In this backend-first repository, E2E focus is API workflow level. The web client in `ui/` has no automated tests.
 
 ### 4) Performance and Reliability Validation
 
@@ -109,5 +109,5 @@ When behavior changes:
 
 ---
 
-**Version**: 2.0  
-**Last Updated**: 2026-04-14
+**Version**: 2.1  
+**Last Updated**: 2026-12-23

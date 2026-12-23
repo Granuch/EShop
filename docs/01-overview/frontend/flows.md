@@ -88,7 +88,7 @@ sequenceDiagram
   the same token gets `Auth.InvalidToken` or, rarely, `Auth.TokenAlreadyUsed`) and store the new pair before any other
   request that might itself trigger a refresh. How the shop's UI does this:
   [ui/README.md, "Sessions"](../../../ui/README.md#sessions).
-- **A `password` field can also lock the account for 15 minutes** ([Failed logins and
+- **Wrong passwords throttle and then lock the account** ([Failed logins and
   lockout](identity.md#failed-logins-and-lockout)): three wrong attempts throttle the account with an
   exponentially-growing delay (the reported wait itself is meaningful since the `bb8c148` fix), and a fifth locks it
   for 10 minutes. Any 401 `Auth.TooManyAttempts` should show the server's `detail`, not a generic "wrong password".
@@ -160,7 +160,7 @@ sequenceDiagram
         loop poll with back-off
             U->>GW: GET /api/v1/orders/{id}
             GW->>ORD: (proxied)
-            ORD-->>U: 200 — status becomes Paid (1)
+            ORD-->>U: 200 — status becomes "Paid"
         end
     else card declined
         STR-->>U: declined, reported by Stripe.js in the browser
@@ -211,7 +211,7 @@ sequenceDiagram
     U->>GW: POST /api/v1/orders/{id}/cancel { reason }
     GW->>ORD: (proxied)
     alt order is Pending
-        ORD-->>U: 204 — status becomes Cancelled (4)
+        ORD-->>U: 204 — status becomes "Cancelled"
         ORD--)PAY: order-cancelled message (async)
         PAY-->>PAY: payment turns Cancelled (no money was ever taken)
     else order is Paid or later
@@ -229,7 +229,7 @@ sequenceDiagram
         PAY-->>A: 200 Payment { status: "Refunded" }
         PAY--)ORD: refund message (async)
         Note over PAY,ORD: ~9 s later (observed)
-        ORD-->>ORD: order becomes Refunded (5)
+        ORD-->>ORD: order becomes "Refunded"
     else payment already refunded / not captured
         PAY-->>A: 409 PAYMENT_ALREADY_REFUNDED / PAYMENT_NOT_CAPTURED
     end
@@ -313,7 +313,7 @@ sequenceDiagram
     CAT-->>A: 200 BulkProductReport { requested, succeeded, failed, items[] }
     Note over A: Each id's outcome is independent —<br/>read items[] rather than trusting the overall 200
 
-    A->>GW: POST /api/v1/products/import (CSV or rows)
+    A->>GW: POST /api/v1/products/import { products:[...] }
     GW->>CAT: (proxied, catalog.write, 8 MiB body cap)
     CAT-->>A: 200 ProductImportReport { one result per row }
     Note over CAT: Create-only. A row for an existing SKU<br/>is a per-row failure, not an update
@@ -366,7 +366,7 @@ sequenceDiagram
     A->>GW: PUT /api/v1/admin/users/{id}/roles { roles:[...] }
     GW->>ID: (proxied, roles.manage)
     ID-->>A: 204
-    Note over ID: Takes effect on the user's NEXT login.<br/>Their current access token keeps its old roles for up to 15 min
+    Note over ID: Takes effect with the user's NEXT token<br/>(a refresh or a login). Their current access token keeps its old roles for up to 15 min
 
     A->>GW: POST /api/v1/admin/users/{id}/lock { until, reason }
     GW->>ID: (proxied)
@@ -388,9 +388,9 @@ sequenceDiagram
   [`forgot-password`](identity.md#post-apiv1authforgot-password), landing on the same
   `/reset-password` page ([`POST /admin/users`](identity.md#post-apiv1adminusers)). Build one reset-password page,
   not two.
-- **A role change is not retroactive on an issued token.** `PUT /{id}/roles` changes what the *next* login's token
-  contains; a session already open keeps its old roles and permissions for up to 15 minutes. Don't promise "permissions
-  applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
+- **A role change is not retroactive on an issued token.** `PUT /{id}/roles` changes what the *next* token
+  contains, whether from a refresh or a login; a session already open keeps its old roles and permissions for up to 15
+  minutes. Don't promise "permissions applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
   once, so a client that refreshes its menu from the profile can show a screen the old token cannot yet open (403)
   until the token is refreshed or the user logs in again. The shop's admin panel says so on that 403.
 - **Deleting a role, or changing what it may do, works the same way for its members**: the next token and the next
@@ -423,5 +423,5 @@ sequenceDiagram
 
 ---
 
-**Version**: 1.0  
-**Last Updated**: 2026-09-27
+**Version**: 1.1  
+**Last Updated**: 2026-12-23

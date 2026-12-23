@@ -24,7 +24,7 @@ Ordering Service provides:
 | Cache/auxiliary | Redis (configured scenarios) | Distributed cache support |
 | Messaging | RabbitMQ + MassTransit | Async workflow coordination |
 | Validation | FluentValidation + MediatR pipeline | Command/query validation |
-| Security | JWT + policy handlers | User/admin authorization |
+| Security | JWT + policy handlers | Owner-or-permission authorization |
 | Observability | Serilog + OpenTelemetry + Prometheus | Logs, traces, metrics |
 
 ---
@@ -52,7 +52,8 @@ Consumes and publishes workflow events through MassTransit/RabbitMQ.
 
 ### Authorization
 
-Uses role/policy-based authorization, including user-scoped access policies.
+Asks for permissions, never for a role: `orders.read` and `orders.write` for staff, and owner-or-permission policies
+(`OrderingPolicies`) on the endpoints a customer uses for their own orders.
 
 ---
 
@@ -129,5 +130,5 @@ Ordering service exposes health endpoints and emits:
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

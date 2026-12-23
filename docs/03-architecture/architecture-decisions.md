@@ -225,7 +225,7 @@ The platform requires stateless authentication and route-level authorization con
 
 ### Decision
 
-Use JWT authentication with issuer/audience validation and role/policy authorization. Gateway enforces access policies on routed endpoints.
+Use JWT authentication with issuer/audience validation and policy authorization. Gateway enforces access policies on routed endpoints. The policies first asked for the `Admin` role; since [ADR-008](#adr-008-layer-a-fine-grained-permission-model-under-role-based-authorization) they ask for permissions.
 
 The gateway and every service validate tokens with one shared method, `AddEShopJwtAuthentication`, which also pins the signing algorithms (added 2026-12-23; before that each component had its own copy of the setup). See [JWT-Based Authentication](security-architecture.md#jwt-based-authentication). How tokens are signed is [ADR-009](#adr-009-sign-access-tokens-with-a-key-pair).
 
@@ -326,7 +326,8 @@ Cons: slower onboarding and higher barrier for contributors.
 ## ADR-008: Layer a Fine-Grained Permission Model Under Role-Based Authorization
 
 **Status**: Accepted  
-**Date**: 2026-09-26  
+**Date**: 2026-09-26; amended 2026-12-23 (every role but `Admin` keeps its permissions in the database, and no access
+decision is made by role any more)  
 **Deciders**: Core maintainers
 
 ### Context
@@ -487,5 +488,5 @@ Cons: seven places from which the right to issue tokens can leak.
 
 ---
 
-**Version**: 2.2  
+**Version**: 2.3  
 **Last Updated**: 2026-12-23

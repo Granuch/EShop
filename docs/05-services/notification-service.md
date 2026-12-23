@@ -171,8 +171,8 @@ Gaining a web surface meant gaining the rest of the stack every other service al
   endpoint, as Basket's are. `AddEfConcurrency()` and `AddMalformedJsonBody()` arrived with the
   operator actions, which save a row under its row version and take JSON bodies.
 - **OpenAPI and Scalar** (`/openapi/v1.json`, `/scalar/v1`) in every environment except Production,
-  through the shared `EShopApiDocs` rule. With no first-party admin client, this document is the
-  contract surface for whoever builds one.
+  through the shared `EShopApiDocs` rule. The authoritative contract for a client, the admin panel
+  in `ui/` included, is [frontend/notification.md](../01-overview/frontend/notification.md).
 
 Health, metrics and `GET /` stay anonymous — a readiness probe behind a bearer token makes every
 Kubernetes probe fail in a way that looks like the service being unhealthy.
@@ -226,5 +226,5 @@ And emits structured logs, traces, and metrics for operational diagnostics.
 
 ---
 
-**Version**: 2.3  
+**Version**: 2.4  
 **Last Updated**: 2026-12-23

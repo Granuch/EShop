@@ -20,7 +20,8 @@ Security controls are applied across multiple layers:
    - Request pipeline guards and middleware checks
 
 3. **Service layer**
-   - Service-level JWT validation where required
+   - JWT validation in every service, by the same rules as at the gateway
+   - The exact permission, or ownership, checked on every protected endpoint
    - Input validation and business-rule enforcement
 
 4. **Data and secrets layer**
@@ -58,7 +59,8 @@ validation of its own.
 HS256 uses one shared key, so whatever can check a token can also create one. Every component holds that
 key, and a leak from any of them is a leak of the right to issue tokens. With ES256 only Identity can create
 tokens; the others hold a public key, which can only check them. **The risk is gone only when the secret is:**
-as long as a component accepts HS256, a token signed with a leaked secret still works. See
+as long as a component accepts HS256, a token signed with a leaked secret still works. Removing it is a code change that
+is **still to be written** ([what it covers](../02-getting-started/jwt-key-pair.md#release-3-remove-the-shared-secret)). See
 [ADR-009](architecture-decisions.md#adr-009-sign-access-tokens-with-a-key-pair).
 
 | Setting | Where | Value |
@@ -98,7 +100,7 @@ Typical flow:
 
 ### Authorization Policies
 
-The gateway enforces route-level authorization policies (for example authenticated and admin-only paths), reducing unauthorized access surface before requests reach downstream services.
+The gateway enforces route-level authorization policies (`Authenticated` and `AdminArea`), reducing unauthorized access surface before requests reach downstream services.
 
 ### Permission Model
 
@@ -259,12 +261,12 @@ deployment that sets `ForwardedHeaders:KnownNetworks`/`KnownProxies` correctly (
 do); without that configuration a limiter degrades to one shared bucket for every caller behind
 the gateway.
 
-Representative limits (see each service's own `CLAUDE.md` and
+Representative limits (see
 [`frontend/conventions.md#7-rate-limits`](../01-overview/frontend/conventions.md#7-rate-limits)
 for the current, code-verified numbers):
 - Global default: 100 requests / 60 s per client IP, enforced at the gateway and independently in
   each service.
-- Identity: `auth` (register/refresh/revoke/confirm) 10/min; `login` (login/forgot/reset) 5/min —
+- Identity: `auth` (register/refresh/revoke/confirm) 10/min; `login` (login/forgot/reset/resend-confirmation) 5/min —
   plus a separate per-account login-throttle mechanism (`LoginAttemptTracker`) that is not a rate
   limiter and is not reset by it.
 - Catalog: `search` (product list/newest) 30/min; `bulk` (bulk actions, import, export) 10/min.
@@ -385,5 +387,5 @@ Mitigation is distributed across gateway policy, service validation, configurati
 
 ---
 
-**Version**: 2.1  
+**Version**: 2.2  
 **Last Updated**: 2026-12-23

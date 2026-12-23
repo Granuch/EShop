@@ -2,13 +2,13 @@
 
 Every endpoint of the platform on one page: method, path, auth at the gateway and in the service, audience, and a link to its contract. Cross-checked against every service's live `/openapi/v1.json`: every operation each document lists has a route here, and every route here is documented.
 
-**Verified at:** `85b69f5` on `feature/admin-panel` (2026-09-25); the gateway auth column at `3217d43`, which fixed F-08, F-44 and F-45. 143 application endpoints across six services plus 4 the gateway serves itself.
+**Verified at:** `85b69f5` on `feature/admin-panel` (2026-09-25); the gateway auth column at `3217d43`, which fixed F-08, F-44 and F-45. The list and the service auth column were compared again on 2026-12-23 with the endpoints each service registers at startup, after every role check became a permission. 143 application endpoints: 139 across the six services and 4 the gateway serves itself.
 
 Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by a client). "anon" = no token needed. `p:x.y` = permission policy. No endpoint asks for a role. `AdminArea` = the gateway's admin gate: the caller holds at least one permission ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
 
 ---
 
-## Identity (43)
+## Identity (44)
 
 | Method | Path | Gateway auth | Service auth | Aud | Docs |
 |---|---|---|---|---|---|
@@ -61,9 +61,9 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 
 | Method | Path | Gateway auth | Service auth | Aud | Docs |
 |---|---|---|---|---|---|
-| GET | `/api/v1/products` | anon | anon (admin sees drafts), rl `search` | Storefront | [link](catalog.md#get-apiv1products) |
-| GET | `/api/v1/products/newest` | anon | anon (admin sees drafts), rl `search` | Storefront | [link](catalog.md#get-apiv1productsnewest) |
-| GET | `/api/v1/products/{id}` | anon | anon (admin sees drafts) | Storefront | [link](catalog.md#get-apiv1productsid) |
+| GET | `/api/v1/products` | anon | anon (p:catalog.read sees drafts), rl `search` | Storefront | [link](catalog.md#get-apiv1products) |
+| GET | `/api/v1/products/newest` | anon | anon (p:catalog.read sees drafts), rl `search` | Storefront | [link](catalog.md#get-apiv1productsnewest) |
+| GET | `/api/v1/products/{id}` | anon | anon (p:catalog.read sees drafts) | Storefront | [link](catalog.md#get-apiv1productsid) |
 | GET | `/api/v1/products/deleted` | AdminArea | p:catalog.read | Admin | [link](catalog.md#get-apiv1productsdeleted) |
 | POST | `/api/v1/products` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1products) |
 | PUT | `/api/v1/products/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsid) |
@@ -83,9 +83,9 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 | PUT | `/api/v1/products/{id}/attributes` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidattributes) |
 | PUT | `/api/v1/products/{id}/attributes/{attributeId}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidattributesattributeid) |
 | DELETE | `/api/v1/products/{id}/attributes/{attributeId}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1productsidattributesattributeid) |
-| GET | `/api/v1/categories` | anon | anon (admin sees inactive) | Storefront | [link](catalog.md#get-apiv1categories) |
+| GET | `/api/v1/categories` | anon | anon (p:catalog.read sees inactive) | Storefront | [link](catalog.md#get-apiv1categories) |
 | GET | `/api/v1/categories/{id}` | anon | anon | Storefront | [link](catalog.md#get-apiv1categoriesid) |
-| GET | `/api/v1/categories/{id}/products` | anon | anon (admin sees drafts) | Storefront | [link](catalog.md#get-apiv1categoriesidproducts) |
+| GET | `/api/v1/categories/{id}/products` | anon | anon (p:catalog.read sees drafts) | Storefront | [link](catalog.md#get-apiv1categoriesidproducts) |
 | POST | `/api/v1/categories` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1categories) |
 | PUT | `/api/v1/categories/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1categoriesid) |
 | DELETE | `/api/v1/categories/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1categoriesid) |
@@ -196,5 +196,5 @@ Every service and the gateway also serve `GET /` (anonymous info object), `GET /
 
 ---
 
-**Version**: 1.0  
-**Last Updated**: 2026-09-25
+**Version**: 1.1  
+**Last Updated**: 2026-12-23

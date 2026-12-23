@@ -93,7 +93,8 @@ Approach of rejecting invalid configuration/state early during startup or execut
 ## G
 
 ### Gateway Policy
-Route-level rule enforced by the API Gateway (for example authenticated or admin access).
+Route-level rule enforced by the API Gateway: `Authenticated` (any signed-in caller) or `AdminArea` (a caller who
+holds at least one permission).
 
 ---
 
@@ -238,5 +239,5 @@ Domain object defined by value equality rather than identity.
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

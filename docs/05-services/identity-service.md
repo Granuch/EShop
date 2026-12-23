@@ -85,9 +85,10 @@ tables, TypeScript types) live in
 [frontend/identity.md](../01-overview/frontend/identity.md), the authoritative source. This
 section is a summary, not a duplicate.**
 
-43 endpoints in four groups:
+44 endpoints in five groups:
 - **Auth** (`/api/v1/auth/*`, anonymous, rate limits `auth`/`login`): register, login (with a
-  `requires2FA` branch), refresh/revoke-token, confirm-email, forgot/reset-password.
+  `requires2FA` branch), refresh/revoke-token, confirm-email, resend-confirmation,
+  forgot/reset-password.
 - **Account** (`/api/v1/account/*`, any signed-in user): profile GET/PUT, change-password,
   enable/verify/disable 2FA.
 - **Admin users** (`/api/v1/admin/users/*`, gateway `AdminArea`, service `users.read`/
@@ -97,8 +98,8 @@ section is a summary, not a duplicate.**
 - **Roles** (`/api/v1/roles/*`, gateway `AdminArea`, service `users.read`, with `roles.manage` on top
   for every write): CRUD, `PUT /{id}/permissions` for what a role may do, and membership add/remove. Its two list endpoints return a `PagedResult`
   (`pageNumber`/`pageSize`, default 50, at most 100).
-- **Internal**: `GET /api/v1/users/{userId}/contact` is not routed through the gateway; it is
-  called service-to-service with the `InternalService` API key.
+- **Internal**, not routed through the gateway: `GET /api/v1/users/{userId}/contact`, called service-to-service
+  with the `InternalService` API key, and Identity's own slice of the audit trail (below).
 
 Gateway policy controls determine external accessibility for protected paths.
 
@@ -148,7 +149,7 @@ Identity service exposes health endpoints and emits:
 ## Operational Notes
 
 - Keep JWT and internal auth settings environment-specific and non-placeholder.
-- Keep role/policy definitions aligned with gateway route authorization.
+- Every new admin endpoint asks for a permission, and its path needs an `AdminArea` route at the gateway.
 - Treat token and account operations as security-sensitive change areas requiring tests.
 
 ---
@@ -162,5 +163,5 @@ Identity service exposes health endpoints and emits:
 
 ---
 
-**Version**: 2.2  
+**Version**: 2.3  
 **Last Updated**: 2026-12-23

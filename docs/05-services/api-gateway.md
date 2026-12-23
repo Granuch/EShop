@@ -119,7 +119,7 @@ Gateway defines route policies such as:
 - `Authenticated`
 - `AdminArea` — holds at least one EShop permission (`AdminAreaRequirement`, registered by
   `AddEShopPermissions()`)
-- The gateway's own three endpoints (`/api/v1/admin/audit`, `/api/v1/admin/health`,
+- The gateway's own four endpoints (`/api/v1/admin/audit`, `/api/v1/admin/health`,
   `/api/v1/admin/settings`, `/api/v1/admin/feature-flags`) use the permission policies
   `audit.read` and `system.manage` directly — see
   [Route and Cluster Model](#route-and-cluster-model) above and
@@ -202,7 +202,7 @@ Gateway exposes:
 ## Operational Notes
 
 - Keep gateway route config synchronized with downstream service contracts.
-- Keep non-local JWT and internal API key values non-placeholder.
+- Keep non-local JWT values non-placeholder. The gateway holds no private key and no internal API key.
 - Use gateway logs/traces/metrics as first entrypoint for cross-service diagnostics.
 
 ---
@@ -211,7 +211,7 @@ Gateway exposes:
 
 - [Frontend contracts: conventions](../01-overview/frontend/conventions.md) and
   [endpoint index](../01-overview/frontend/endpoint-index.md) — the authoritative cross-service
-  reference (all 141 endpoints, both auth layers)
+  reference (all 143 endpoints, both auth layers)
 - [Gateway Runtime Guide](api-gateway-runtime-guide.md)
 - [Identity Service](identity-service.md)
 - [Catalog Service](catalog-service.md)
@@ -219,5 +219,5 @@ Gateway exposes:
 
 ---
 
-**Version**: 2.2  
+**Version**: 2.3  
 **Last Updated**: 2026-12-23

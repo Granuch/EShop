@@ -48,7 +48,8 @@
 ## Component Summary
 
 ### Client Access Layer
-- API consumers communicate only through the **API Gateway**.
+- API consumers communicate only through the **API Gateway**. That includes the storefront and admin panel in `ui/`,
+  whose Next.js server makes the calls for the browser.
 - The gateway centralizes authentication, authorization, routing, rate limiting, and cross-cutting middleware.
 
 ### Gateway Layer
@@ -149,5 +150,5 @@
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

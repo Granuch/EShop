@@ -1,35 +1,39 @@
-# Phase 8: Client Integration Track (External UI)
+# Phase 8: Client Integration Track
 
 **Suggested Duration**: 5-8 working days  
 **Primary Owners**: API consumers / client team  
-**Current Status**: `ui/` exists as an unintegrated scaffold; the contracts it would integrate
-against are complete and code-verified (see below). The integration work itself has not started.
+**Current Status**: Done for the web client: `ui/` is a working storefront and admin panel on the
+code-verified contracts, and is deployed with the services. It has no automated tests yet.
 
 ---
 
 ## Goal
 
-Integrate `ui/` (or any other client — web/mobile/tools) with the backend APIs through the
+Integrate clients (`ui/`, and later any other: mobile, tools) with the backend APIs through the
 gateway.
 
 ---
 
 ## Current State
 
-`ui/` is a tracked Next.js 16 / React 19 / Tailwind 4 scaffold (shadcn, zustand; 35 files). It is
-**not integrated**: there is no `fetch` call anywhere in it, no `NEXT_PUBLIC_*` configuration, no
-token storage and no API client — its login form submits to `console.log("It works")`. There is
-no test setup beyond `dev`/`build`/`start`/`lint`. `src/ClientApp/eshop-web` is a dead, untracked
-directory left over from an earlier attempt and should not be used.
+`ui/` is a Next.js 16 / React 19 / Tailwind 4 application with two parts:
 
-This repository remains backend-focused; the frontend's *application* code is not maintained
-under `src`, and this phase's scope is the integration work, not building `ui/` out feature by
-feature.
+- **Storefront** (`ui/app/(shop)`): products and search, basket, checkout, card payment with Stripe, orders, the
+  account page, registration, sign-in (with a second factor), email confirmation and password reset.
+- **Admin panel** (`ui/app/adminPanel`): dashboard, products, categories, orders, payments, baskets, notifications, users,
+  roles with their permissions, the audit trail and the system page. What it shows follows the user's permissions.
+
+Only its server calls the gateway (`API_BASE_URL`), so there is no `NEXT_PUBLIC_*` configuration. The tokens are in
+`httpOnly` cookies, and an expired session is refreshed before a page renders. See
+[ui/README.md](../../ui/README.md).
+
+CI lints, type-checks and builds it and publishes its image, and it runs in the Kubernetes deployment beside the
+services. It has **no automated tests**.
 
 ## Scope
 
 **The contract side of this phase is done.** [`docs/01-overview/frontend/`](../01-overview/frontend/README.md)
-is a frontend-ready, code-verified contract set covering all 141 application endpoints —
+is a frontend-ready, code-verified contract set covering all 143 application endpoints —
 storefront and admin, both auth layers, error tables, paging, rate limits, TypeScript types, and
 end-to-end flow diagrams with sequence diagrams for auth, checkout-to-payment, cancel/refund and
 the admin workflows. It is treated as authoritative and expected to stay in sync with the code
@@ -38,7 +42,7 @@ the admin workflows. It is treated as authoritative and expected to stay in sync
 Known code quirks a client must accommodate are called out inline with a ⚠ and tracked with an
 F-id for triage.
 
-What remains is wiring `ui/` (or another client) against that contract set:
+A client builds against that contract set as follows:
 1. Authentication and token usage — see
    [`frontend/conventions.md#4-authentication`](../01-overview/frontend/conventions.md#4-authentication).
 2. API consumption patterns via gateway routes — see
@@ -54,6 +58,8 @@ What remains is wiring `ui/` (or another client) against that contract set:
 
 ## Integration Work Items
 
+For `ui/` these are done; they are the checklist for another client, and for a new feature of this one.
+
 ### 1) Contract alignment
 - Build the API client against [`docs/01-overview/frontend/`](../01-overview/frontend/README.md),
   not the old, non-authoritative `Data Contracts.md` (now a redirect stub).
@@ -64,7 +70,7 @@ What remains is wiring `ui/` (or another client) against that contract set:
 - Implement sign-in/refresh/logout token handling per `frontend/conventions.md`'s auth section,
   including the `requires2FA` branch and silent-refresh rotation.
 - Enforce secure token storage approach for target platform (Next.js: see the storage
-  recommendation in `conventions.md`).
+  recommendation in `conventions.md`, and how `ui/` does it in its README).
 
 ### 3) Feature flows
 - Product listing and detail reads.
@@ -82,7 +88,7 @@ What remains is wiring `ui/` (or another client) against that contract set:
 
 ## Deliverables
 
-- External client can complete core flow: auth -> catalog -> basket -> checkout -> order view.
+- The client can complete the core flow: auth -> catalog -> basket -> checkout -> payment -> order view.
 - Integration issues are documented and tracked back to API owners when needed — the frontend
   contracts' `⚠` notes and their linked findings are the starting list.
 
@@ -92,6 +98,7 @@ What remains is wiring `ui/` (or another client) against that contract set:
 
 - Core end-to-end client scenario validated against current backend.
 - Blocking integration issues resolved or explicitly documented.
+- Open: automated tests for `ui/`.
 
 ---
 
@@ -101,5 +108,5 @@ What remains is wiring `ui/` (or another client) against that contract set:
 
 ---
 
-**Version**: 3.0  
-**Last Updated**: 2026-09-26
+**Version**: 4.0  
+**Last Updated**: 2026-12-23
