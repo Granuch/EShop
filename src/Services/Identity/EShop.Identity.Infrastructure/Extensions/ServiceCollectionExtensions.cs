@@ -7,6 +7,7 @@ using EShop.BuildingBlocks.Infrastructure.Caching;
 using EShop.BuildingBlocks.Infrastructure.Extensions;
 using EShop.BuildingBlocks.Infrastructure.HealthChecks;
 using EShop.BuildingBlocks.Infrastructure.Services;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using EShop.Identity.Domain.Security;
@@ -160,9 +161,10 @@ public static class ServiceCollectionExtensions
         // Add cached services for performance optimization
         services.AddScoped<ICachedUserRolesService, CachedUserRolesService>();
         services.AddSingleton<IRevokedTokenCache, RevokedTokenCache>();
-        services.AddSingleton<IRolePermissionResolver, RolePermissionResolver>();
+        services.AddScoped<IRolePermissionResolver, RolePermissionResolver>();
 
         // Add security services
+        services.AddScoped<IAccountChangeGuard, AccountChangeGuard>();
         services.AddScoped<ILoginAttemptTracker, LoginAttemptTracker>();
         services.AddScoped<IEmailConfirmationResendThrottle, EmailConfirmationResendThrottle>();
 

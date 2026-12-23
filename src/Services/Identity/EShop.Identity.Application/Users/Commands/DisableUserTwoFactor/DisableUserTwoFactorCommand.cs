@@ -2,6 +2,7 @@ using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -42,18 +43,26 @@ public record DisableUserTwoFactorCommand : IRequest<Result<Unit>>, ICacheInvali
 public class DisableUserTwoFactorCommandHandler : IRequestHandler<DisableUserTwoFactorCommand, Result<Unit>>
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<DisableUserTwoFactorCommandHandler> _logger;
 
     public DisableUserTwoFactorCommandHandler(
         UserManager<ApplicationUser> userManager,
+        IAccountChangeGuard guard,
         ILogger<DisableUserTwoFactorCommandHandler> logger)
     {
         _userManager = userManager;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(DisableUserTwoFactorCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {

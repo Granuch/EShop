@@ -1,7 +1,7 @@
 using MediatR;
 using EShop.BuildingBlocks.Application;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
-using EShop.Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 
@@ -11,23 +11,28 @@ public class AddUserToRoleCommandHandler : IRequestHandler<AddUserToRoleCommand,
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
-    private readonly ICachedUserRolesService _cachedUserRoles;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<AddUserToRoleCommandHandler> _logger;
 
     public AddUserToRoleCommandHandler(
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
-        ICachedUserRolesService cachedUserRoles,
+        IAccountChangeGuard guard,
         ILogger<AddUserToRoleCommandHandler> logger)
     {
         _userManager = userManager;
         _roleManager = roleManager;
-        _cachedUserRoles = cachedUserRoles;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(AddUserToRoleCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
 
         if (user is null)
@@ -40,6 +45,11 @@ public class AddUserToRoleCommandHandler : IRequestHandler<AddUserToRoleCommand,
             return Result<Unit>.Failure(RoleErrors.NotFound);
         }
 
+        if (await _guard.CheckGrantAsync([request.RoleName], cancellationToken) is { } notGranted)
+        {
+            return Result<Unit>.Failure(notGranted);
+        }
+
         var result = await _userManager.AddToRoleAsync(user, request.RoleName);
 
         if (!result.Succeeded)
@@ -50,10 +60,6 @@ public class AddUserToRoleCommandHandler : IRequestHandler<AddUserToRoleCommand,
                 request.UserId, request.RoleName, errors);
             return Result<Unit>.Failure(RoleErrors.AddUserFailed(errors));
         }
-
-        // The roles cache is read when minting a token, so without this the change is
-        // invisible for up to five minutes. Not ICacheInvalidatingCommand — see the command.
-        await _cachedUserRoles.InvalidateRolesCacheAsync(request.UserId, cancellationToken);
 
         _logger.LogInformation("User {UserId} added to role {RoleName}", request.UserId, request.RoleName);
 

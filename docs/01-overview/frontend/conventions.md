@@ -233,7 +233,7 @@ These responses carry **no body at all**. Handle them from the status code alone
 | Status | When |
 |---|---|
 | 401 | No token, or an invalid or expired one, on a protected route. The header is `WWW-Authenticate: Bearer`, plus `error="invalid_token"` when a token was sent. The gateway and the services answer the same way |
-| 403 | Signed in, but a role or permission is missing, at either layer |
+| 403 | Signed in, but a permission is missing, at either layer. A 403 that has a body is a rule about this one request, such as `Auth.EmailNotConfirmed` or `User.HigherAccess` |
 | 404 | No gateway route matches, or a `{id:guid}` segment is not a GUID |
 | 502 | Payment is unreachable; the gateway does not rewrite Payment's 502 (F-13) |
 | 504 | The service did not answer within the gateway's 10 s (every service except Payment, whose route keeps YARP's default of 100 s). Notification's resend and retry-failed used to hit this while deliveries were failing; since `5b8dcac` (F-56) they answer at once |
@@ -363,7 +363,8 @@ from `POST /api/v1/categories`:
    - on a request made with an access token, refresh once ([§4](#4-authentication)) and retry once;
    - if the refresh fails, sign the user out;
    - on `/auth/*`, the 401 is the answer itself (for example wrong credentials).
-3. **403**: show "not allowed". Never retry.
+3. **403**: show "not allowed", or `detail` when there is a body. Do not retry, except once after a token refresh on
+   `Auth.EmailNotConfirmed` ([§4](#4-authentication)).
 4. **Empty body**: branch on the status alone ([§3.2](#32-responses-with-no-body)).
 5. **problem+json**: branch on `errorCode`:
    - `ValidationError`: show `errors` on the matching fields, and `detail` at form level;
@@ -536,8 +537,8 @@ access token itself carries no `permission` claim.
 | `payments.write` | Record a payment, including an offline one; settle through the simulator, replay failed webhooks, start the payment of another user's order. No refunds |
 | `payments.refund` | Refund a payment, and nothing else |
 | `users.read` | List and read user accounts, their roles and sessions |
-| `users.manage` | Create, edit, lock, deactivate, delete and restore accounts |
-| `roles.manage` | Create, edit and delete roles, change membership. Every endpoint that asks for it asks for `users.read` too |
+| `users.manage` | Create, edit, lock, deactivate, delete and restore accounts that hold no more than the caller |
+| `roles.manage` | Create, edit and delete roles, change membership, up to what the caller holds. Every endpoint that asks for it asks for `users.read` too |
 | `notifications.read` | Read the notification journal |
 | `notifications.manage` | Resend, retry, close notifications, send template tests |
 | `baskets.read` | Read another user's basket |
@@ -556,6 +557,10 @@ export type Permission =
 
 Every admin endpoint asks for a permission, and none asks for the `Admin` role. The service files say which one each
 endpoint uses.
+
+`users.manage` and `roles.manage` do not reach above their holder: Identity also refuses a change to an account or a role
+that holds more than the caller, and the removal of the last administrator
+([identity.md, "Who may change whom"](identity.md#who-may-change-whom)).
 
 ### What an admin screen needs
 

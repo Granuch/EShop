@@ -1,33 +1,37 @@
+using EShop.BuildingBlocks.Application.Caching;
 using EShop.BuildingBlocks.Infrastructure.Caching;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EShop.Identity.Infrastructure.Services;
 
 /// <summary>
 /// Implementation of cached user roles service using Redis distributed cache.
 /// The interface lives in <c>EShop.Identity.Domain.Interfaces</c> so the Application layer's
-/// role handlers can invalidate this cache without Application referencing Infrastructure.
+/// role commands can name its keys without Application referencing Infrastructure.
 /// </summary>
 public class CachedUserRolesService : ICachedUserRolesService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IDistributedCache _cache;
+    private readonly CachingBehaviorOptions _cacheOptions;
     private readonly ILogger<CachedUserRolesService> _logger;
 
-    private const string CacheKeyPrefix = "user_roles:";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     public CachedUserRolesService(
         UserManager<ApplicationUser> userManager,
         IDistributedCache cache,
+        IOptions<CachingBehaviorOptions> cacheOptions,
         ILogger<CachedUserRolesService> logger)
     {
         _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _cacheOptions = cacheOptions?.Value ?? throw new ArgumentNullException(nameof(cacheOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -41,7 +45,9 @@ public class CachedUserRolesService : ICachedUserRolesService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
-        var cacheKey = GetCacheKey(userId);
+        // StorageKeyFor, because CacheInvalidationBehavior applies it to the keys a command names. An entry stored under
+        // the bare key would never be found by it.
+        var cacheKey = _cacheOptions.StorageKeyFor(ICachedUserRolesService.CacheKeyFor(userId));
 
         try
         {
@@ -80,24 +86,4 @@ public class CachedUserRolesService : ICachedUserRolesService
             return await _userManager.GetRolesAsync(user);
         }
     }
-
-    public async Task InvalidateRolesCacheAsync(string userId, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-
-        var cacheKey = GetCacheKey(userId);
-
-        try
-        {
-            await _cache.RemoveAsync(cacheKey, cancellationToken);
-            _logger.LogDebug("Invalidated roles cache. UserId={UserId}", userId);
-        }
-        catch (Exception ex)
-        {
-            // Cache failure should not break the application
-            _logger.LogWarning(ex, "Failed to invalidate roles cache. UserId={UserId}", userId);
-        }
-    }
-
-    private static string GetCacheKey(string userId) => $"{CacheKeyPrefix}{userId}";
 }

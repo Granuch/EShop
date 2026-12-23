@@ -829,9 +829,8 @@ public class AdminUserWritesTests : AuthenticatedIntegrationTestBase
     [Test]
     public async Task SetRoles_EvictsTheRolesCache_SoTheNextTokenCarriesTheNewRoles()
     {
-        // SEC-02's shape. Minting a token warms user_roles:{id} for five minutes, and that cache is
-        // NOT reachable through ICacheInvalidatingCommand — the handler has to call
-        // CachedUserRolesService itself. Asserted on the decoded token, because the login response's
+        // SEC-02's shape. Minting a token warms user_roles:{id} for five minutes, so the
+        // command has to name that key among the ones it invalidates. Asserted on the decoded token, because the login response's
         // user.roles comes from UserManager directly and cannot see this bug.
         var email = UniqueEmail("rolecache");
         var userId = await UserManagementHelper.CreateTestUserAsync(Factory.Services, email);

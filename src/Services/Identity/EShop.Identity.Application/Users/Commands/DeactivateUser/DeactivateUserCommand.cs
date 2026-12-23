@@ -2,6 +2,7 @@ using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using MediatR;
@@ -45,24 +46,37 @@ public class DeactivateUserCommandHandler : IRequestHandler<DeactivateUserComman
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<DeactivateUserCommandHandler> _logger;
 
     public DeactivateUserCommandHandler(
         UserManager<ApplicationUser> userManager,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountChangeGuard guard,
         ILogger<DeactivateUserCommandHandler> logger)
     {
         _userManager = userManager;
         _refreshTokenRepository = refreshTokenRepository;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {
             return Result<Unit>.Failure(AdminUserErrors.NotFound);
+        }
+
+        if (await _guard.CheckAccountLossAsync(user.Id, cancellationToken) is { } last)
+        {
+            return Result<Unit>.Failure(last);
         }
 
         user.Deactivate();

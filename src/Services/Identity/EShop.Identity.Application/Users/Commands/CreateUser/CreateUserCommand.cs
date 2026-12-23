@@ -4,6 +4,8 @@ using EShop.BuildingBlocks.Application.Abstractions;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Domain;
 using EShop.BuildingBlocks.Messaging.Events;
+using EShop.Identity.Application.Roles;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Application.Validation;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
@@ -63,7 +65,8 @@ public record CreateUserCommand : IRequest<Result<CreateUserResponse>>, ITransac
     /// <summary>
     /// Three-state, following the BUG-09 rule: omitted (<c>null</c>) grants the default
     /// <c>User</c> role, matching self-registration; an explicit empty array grants none; a list
-    /// grants exactly those.
+    /// grants exactly those. Anything beyond the default role also needs <c>roles.manage</c>, and every permission the
+    /// roles carry.
     /// </summary>
     public IReadOnlyList<string>? Roles { get; init; }
 
@@ -134,6 +137,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Resul
     private readonly IUserRepository _userRepository;
     private readonly IIntegrationEventOutbox _outbox;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<CreateUserCommandHandler> _logger;
 
     public CreateUserCommandHandler(
@@ -142,6 +146,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Resul
         IUserRepository userRepository,
         IIntegrationEventOutbox outbox,
         ICurrentUserContext currentUserContext,
+        IAccountChangeGuard guard,
         ILogger<CreateUserCommandHandler> logger)
     {
         _userManager = userManager;
@@ -149,6 +154,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Resul
         _userRepository = userRepository;
         _outbox = outbox;
         _currentUserContext = currentUserContext;
+        _guard = guard;
         _logger = logger;
     }
 
@@ -156,7 +162,7 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Resul
     {
         var email = request.Email.Trim();
 
-        // Both pre-checks run before anything is created, because TransactionBehavior commits on a
+        // Every check runs before anything is created, because TransactionBehavior commits on a
         // Result failure: an unknown role discovered after CreateAsync would leave a half-built
         // account behind while the caller is told the request failed.
         //
@@ -175,6 +181,19 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Resul
             {
                 return Result<CreateUserResponse>.Failure(AdminUserErrors.RoleNotFound);
             }
+        }
+
+        // This endpoint asks for users.manage, and putting someone in a role is what roles.manage is for. The role every
+        // registration gives is not a choice, so an operator without it can still create an ordinary account.
+        var choosesRoles = roles.Any(role => !string.Equals(role, DefaultRole, StringComparison.OrdinalIgnoreCase));
+        if (choosesRoles && !await _guard.CallerManagesRolesAsync(cancellationToken))
+        {
+            return Result<CreateUserResponse>.Failure(RoleErrors.GrantNotAllowed);
+        }
+
+        if (await _guard.CheckGrantAsync(roles, cancellationToken) is { } refused)
+        {
+            return Result<CreateUserResponse>.Failure(refused);
         }
 
         var user = new ApplicationUser

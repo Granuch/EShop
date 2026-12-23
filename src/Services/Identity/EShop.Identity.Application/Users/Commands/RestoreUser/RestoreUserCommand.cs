@@ -2,6 +2,7 @@ using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using MediatR;
@@ -44,20 +45,28 @@ public class RestoreUserCommandHandler : IRequestHandler<RestoreUserCommand, Res
 {
     private readonly IUserRepository _userRepository;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<RestoreUserCommandHandler> _logger;
 
     public RestoreUserCommandHandler(
         IUserRepository userRepository,
         UserManager<ApplicationUser> userManager,
+        IAccountChangeGuard guard,
         ILogger<RestoreUserCommandHandler> logger)
     {
         _userRepository = userRepository;
         _userManager = userManager;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(RestoreUserCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         // The only command that lifts the soft-delete filter: GetByIdAsync would answer null
         // whatever the database holds, because the filter hides precisely the accounts this exists
         // to act on.

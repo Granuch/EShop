@@ -3,6 +3,7 @@ using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
 using EShop.BuildingBlocks.Domain;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using FluentValidation;
@@ -72,22 +73,30 @@ public class ChangeUserEmailCommandHandler : IRequestHandler<ChangeUserEmailComm
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<ChangeUserEmailCommandHandler> _logger;
 
     public ChangeUserEmailCommandHandler(
         UserManager<ApplicationUser> userManager,
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountChangeGuard guard,
         ILogger<ChangeUserEmailCommandHandler> logger)
     {
         _userManager = userManager;
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(ChangeUserEmailCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {

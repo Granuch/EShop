@@ -116,10 +116,23 @@ when one appears. `RoleCheckBaseline` beside it has two lists: `Remaining`, the 
 and `Permitted`, the few places that name a role without deciding access by it, such as the bundle
 table and the seed data.
 
+**No self-promotion.** A policy sees that the caller has `users.manage` or
+`roles.manage`, not whom the request is about, and either permission would otherwise be a way to become an
+administrator: create one, join the role, or take over an account by changing its email, resetting its
+password or turning off its second factor. Identity's commands therefore ask `IAccountChangeGuard`:
+- **Nobody gives out more than they hold**, in `/admin/users`, `/admin/users/{id}/roles` or `/roles`.
+- **Nobody changes an account that holds more than they do**, or deletes such a role. This covers every
+  write that names a user, not only the ones that lead to a takeover.
+- **An administrator who can sign in always remains.**
+
+The guard compares permissions, found through `IRolePermissionResolver`, and never role names, so it
+covers any role that carries permissions. It reads the caller's rights from the database, because their
+token can be up to 15 minutes old. These commands take one PostgreSQL advisory lock for the length of
+their transaction, so two administrators removed at the same moment cannot both pass the check.
+Refusals are ordinary results with an `errorCode`, and the audit trail records them. The contract is in
+[frontend/identity.md](../01-overview/frontend/identity.md#who-may-change-whom).
+
 **Known gaps, not yet fixed (docs-only findings, tracked for a decision):**
-- **`roles.manage` is as strong as `Admin`.** Its holder can add any user, themselves included, to any
-  role, through `/roles/{roleName}/users/{userId}` or `/admin/users/{id}/roles`. Only `Admin` holds it
-  today, so nobody gains anything yet; do not hand it out separately.
 - **A new admin endpoint under a storefront prefix needs its own gateway route.** The storefront
   catch-alls (`/api/v1/orders/**`, `/api/v1/payments/**`, the anonymous Catalog reads) still admit
   any signed-in (or any) caller. Each service's integration suite reads the gateway's shipped route
@@ -130,9 +143,9 @@ table and the seed data.
   caller's roles grant, computed from the same `RolePermissionBundles` table the services
   authorize against, so the UI and the services cannot disagree about the bundle. They report the
   roles held *now*, which after a role change can differ from the roles in a token already issued.
-- **A role change and a role deletion are not retroactive on an already-issued token**, and a
-  deleted role's claim can persist in a member's cached role list for up to 5 minutes after
-  deletion.
+- **A role change and a role deletion are not retroactive on an already-issued token.** It keeps the
+  old roles until it expires, 15 minutes at most. Identity's own rules about accounts and roles do not
+  rely on it (see "No self-promotion" above).
 
 See [`docs/01-overview/frontend/conventions.md`](../01-overview/frontend/conventions.md#5-permissions-and-admin-access)
 for the full table of admin screens and the permission each needs.

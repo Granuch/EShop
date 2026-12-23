@@ -1,6 +1,7 @@
 using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -39,20 +40,28 @@ public class RevokeUserTokensCommandHandler : IRequestHandler<RevokeUserTokensCo
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<RevokeUserTokensCommandHandler> _logger;
 
     public RevokeUserTokensCommandHandler(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountChangeGuard guard,
         ILogger<RevokeUserTokensCommandHandler> logger)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(RevokeUserTokensCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         // Existence is checked first so an unknown id is a 404 rather than a cheerful 204 over an
         // UPDATE that matched no rows.
         var user = await _userRepository.GetByIdAsync(request.UserId, cancellationToken);

@@ -1,6 +1,9 @@
 using MediatR;
 using EShop.BuildingBlocks.Application;
+using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
+using EShop.Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 
@@ -15,13 +18,22 @@ public class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, Resul
     private static readonly string[] SystemRoles = ["Admin", "User"];
 
     private readonly RoleManager<ApplicationRole> _roleManager;
+    private readonly IUserRepository _userRepository;
+    private readonly ICacheInvalidationContext _cacheInvalidation;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<DeleteRoleCommandHandler> _logger;
 
     public DeleteRoleCommandHandler(
         RoleManager<ApplicationRole> roleManager,
+        IUserRepository userRepository,
+        ICacheInvalidationContext cacheInvalidation,
+        IAccountChangeGuard guard,
         ILogger<DeleteRoleCommandHandler> logger)
     {
         _roleManager = roleManager;
+        _userRepository = userRepository;
+        _cacheInvalidation = cacheInvalidation;
+        _guard = guard;
         _logger = logger;
     }
 
@@ -37,6 +49,17 @@ public class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, Resul
         if (SystemRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase))
         {
             return Result<Unit>.Failure(RoleErrors.CannotDeleteSystemRole);
+        }
+
+        if (await _guard.CheckRoleAsync(role.Name!, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
+        // Read before the delete, which removes the memberships with the role.
+        foreach (var userId in await _userRepository.GetMemberIdsAsync(role.Id, cancellationToken))
+        {
+            _cacheInvalidation.AddKeys([$"profile:{userId}", ICachedUserRolesService.CacheKeyFor(userId)]);
         }
 
         var result = await _roleManager.DeleteAsync(role);

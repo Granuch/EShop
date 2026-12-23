@@ -1,6 +1,7 @@
 using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using FluentValidation;
 using MediatR;
@@ -60,22 +61,35 @@ public class LockUserCommandValidator : AbstractValidator<LockUserCommand>
 public class LockUserCommandHandler : IRequestHandler<LockUserCommand, Result<Unit>>
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<LockUserCommandHandler> _logger;
 
     public LockUserCommandHandler(
         UserManager<ApplicationUser> userManager,
+        IAccountChangeGuard guard,
         ILogger<LockUserCommandHandler> logger)
     {
         _userManager = userManager;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(LockUserCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {
             return Result<Unit>.Failure(AdminUserErrors.NotFound);
+        }
+
+        if (await _guard.CheckAccountLossAsync(user.Id, cancellationToken) is { } last)
+        {
+            return Result<Unit>.Failure(last);
         }
 
         // Both properties then ONE UpdateAsync, rather than SetLockoutEnabledAsync followed by

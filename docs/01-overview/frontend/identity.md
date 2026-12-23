@@ -6,7 +6,8 @@ management screens.
 **Verified at:** `1fcb630` (`feature/admin-panel`, 2026-09-23); [Failed logins and lockout](#failed-logins-and-lockout) was re-verified after the F-28 fix, at `bb8c148`; the admin list's `sortBy` at `30e1221`, which fixed F-01; `permissions` on login and profile, the role lists and the
 admin date filters at `e2ec172`, which fixed F-07, F-12 and F-15; the gateway policies at `3217d43`, which fixed
 F-08. The permissions on `/roles` (`users.read`, `roles.manage`) replaced the `Admin` role on 2026-12-23 and are checked
-by `RoleEndpointsAuthorizationTests`. Every endpoint was checked against the C# source and
+by `RoleEndpointsAuthorizationTests`; [Who may change whom](#who-may-change-whom) was added the same day and is checked by
+`AccountProtectionTests`, `OperatorRoleTests` and `LastAdministratorTests`. Every endpoint was checked against the C# source and
 the service's OpenAPI document, and called through the gateway on the compose `sandbox` stack. Shared rules (errors,
 paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated here.
 
@@ -42,6 +43,7 @@ Not routed through the gateway: `GET /api/v1/users/{userId}/contact` and Identit
   - [Own account](#own-account): profile, change password, two-factor authentication
   - [Failed logins and lockout](#failed-logins-and-lockout)
 - [Admin panel](#admin-panel)
+  - [Who may change whom](#who-may-change-whom)
   - [Users](#users-apiv1adminusers)
   - [Roles](#roles-apiv1roles)
   - [Audit trail](#audit-trail)
@@ -557,6 +559,30 @@ live for **15 minutes after the last failure**.
 
 ## Admin panel
 
+### Who may change whom
+
+The permission lets a caller use an endpoint. These rules then look at the account or role the request is about:
+
+1. **Nobody gives out more than they hold.** A role can be given to an account, new or existing, only by a caller who
+   holds every permission the role carries: 403 `Role.GrantNotAllowed`.
+2. **Nobody changes an account that holds more than they do.** One permission the caller lacks is enough, on every
+   write below that names a user: 403 `User.HigherAccess`. Reading such an account is not affected. Deleting a role that
+   carries more than the caller holds is 403 `Role.HigherAccess`.
+3. **An administrator who can sign in always remains.** Taking the `Admin` role from the last one, or deactivating,
+   deleting or locking them, is 409 `User.LastAdministrator`. An administrator who is deactivated, deleted or locked, or
+   who was invited and has not set a password yet, does not count as remaining.
+
+An administrator holds everything, so only the third rule can stop them. `Admin` is the only role that carries permissions
+today, so an ordinary operator can work with customers' accounts and with nothing of an administrator's.
+
+- **The caller's rights are read from the database**, not from their token. Someone who has just lost a role cannot use
+  a token that still names it to take it back, and a deactivated or locked caller holds nothing here.
+- **These 403s have a body**, the usual problem with an `errorCode`, unlike the 403 for a missing permission, which is
+  empty. Show its `detail`: the caller may use the screen, only not for this account.
+- **A refused request changes nothing** and is recorded in the [audit trail](#audit-trail) with its `errorCode`.
+- **The writes run one at a time.** Two administrators who remove each other, or themselves, at the same moment do not
+  leave the shop without one: the second request gets the 403 or the 409.
+
 ### Users (`/api/v1/admin/users`)
 
 **Auth, both layers:**
@@ -578,6 +604,8 @@ on port 7001).
 - An unknown or malformed id answers **404 `User.NotFound`**. So does a **deleted** user on every endpoint except the
   three reads (`GET /{id}`, `/{id}/roles`, `/{id}/sessions`), `DELETE` (which answers 404 again) and `restore`.
 - Writes answer **204 with no body**, apart from `POST /admin/users` (201). Re-read the user to show the result.
+- Every write answers **403 `User.HigherAccess`** for an account that holds a permission the caller does not
+  ([Who may change whom](#who-may-change-whom)). The tables below leave it out. It comes before the 404 of a deleted user.
 - Every write, successful or rejected, is recorded in the [audit trail](#audit-trail).
 - Many writes clear the user's cached profile; the user sees the change on their next profile read.
 - If ASP.NET Identity refuses a save after the change was applied, the whole write is rolled back and answers **500
@@ -671,7 +699,7 @@ Creates an account on a user's behalf. Source: `CreateUserCommand`.
 | `firstName`, `lastName` | string | Required; the registration name rules |
 | `phoneNumber` | string \| null | Optional, at most 32 characters. Not otherwise checked |
 | `password` | string \| null | Optional, at most 128 characters. When given, it must pass the password policy (checked by ASP.NET Identity, so a weak one gets `User.CreateFailed`, not `ValidationError`) |
-| `roles` | string[] \| null | Optional, at most 10 names, none blank. **Omitted means `["User"]`; `[]` means no role at all** |
+| `roles` | string[] \| null | Optional, at most 10 names, none blank. **Omitted means `["User"]`; `[]` means no role at all.** Any role other than `User` also needs `roles.manage`, and every permission the role carries |
 | `emailConfirmed` | boolean | Optional, default `false` |
 
 **201** [`CreateUserResponse`](#createuserresponse): `{"userId":"10c5…","email":"fe-contracts-s2v1@example.com","inviteSent":false}`.
@@ -684,6 +712,7 @@ Creates an account on a user's behalf. Source: `CreateUserCommand`.
 |---|---|---|
 | 400 | `ValidationError` | A rule above fails |
 | 400 | `User.CreateFailed` | The password fails the policy; `detail` lists ASP.NET Identity's messages |
+| 403 | `Role.GrantNotAllowed` | `roles` names a role the caller may not give. Nothing is created |
 | 404 | `Role.NotFound` | A role in `roles` does not exist. Nothing is created |
 | 409 | `User.EmailConflict` | The email is taken, in any case, **including by a deleted account** |
 
@@ -728,7 +757,7 @@ The user cannot log in (`Auth.InvalidCredentials`) or refresh (`Auth.InvalidToke
 working until they expire, for endpoints that do not check the account state
 ([table above](#when-the-account-is-no-longer-usable)).
 
-Errors: 404 `User.NotFound`.
+Errors: 404 `User.NotFound`; 409 `User.LastAdministrator`.
 
 #### `POST /api/v1/admin/users/{id}/activate`
 
@@ -745,7 +774,7 @@ Soft-deletes the account. No body. **204.**
 - **Address stays taken.** The email stays taken ([`POST`](#post-apiv1adminusers) and
   [email change](#put-apiv1adminusersidemail) answer 409).
 
-Errors: 404 `User.NotFound`, including a second delete.
+Errors: 404 `User.NotFound`, including a second delete; 409 `User.LastAdministrator`.
 
 #### `POST /api/v1/admin/users/{id}/restore`
 
@@ -773,6 +802,7 @@ open-ended suspension, use [`deactivate`](#post-apiv1adminusersiddeactivate).
 |---|---|---|
 | 400 | `ValidationError` | `until` is missing or not in the future (`detail`: `'until' must be in the future — a past date is an unlock, not a lock`), or `reason` is too long |
 | 404 | `User.NotFound` | |
+| 409 | `User.LastAdministrator` | |
 
 #### `POST /api/v1/admin/users/{id}/unlock`
 
@@ -811,10 +841,11 @@ Turns off the user's 2FA and discards the secret, without a code. This is the re
 - **Empty set.** **An omitted `roles`, `null` and `[]` all remove every role.**
 - **Unknown names.** If any name is unknown, nothing changes.
 
-**204.** Errors: 400 `ValidationError` (more than 10, or a blank name); 404 `Role.NotFound` (an unknown role); 404
-`User.NotFound`.
+**204.** Errors: 400 `ValidationError` (more than 10, or a blank name); 403 `Role.GrantNotAllowed` (a role being added
+carries a permission the caller does not hold; roles the user already has are not checked again); 404 `Role.NotFound` (an
+unknown role); 404 `User.NotFound`; 409 `User.LastAdministrator`.
 
-The user's next token carries the new roles at once (the role cache is cleared). Tokens already issued keep the old
+The user's next token carries the new roles at once (the role cache is cleared after the change is saved). Tokens already issued keep the old
 roles until they expire.
 
 #### `POST /api/v1/admin/users/{id}/revoke-tokens`
@@ -835,8 +866,8 @@ So whoever may look at accounts can also see the roles and their members, and ch
 `users.read` opens nothing here. The `Admin` role holds both. 401 and 403 have empty bodies; for a customer, the gateway
 answers 403 itself, and a caller who holds some other permission passes the gateway and gets the 403 from Identity.
 
-> ⚠ **`roles.manage` is as strong as `Admin` for now**: its holder can add any user, themselves included, to any role.
-> Do not hand it out separately from `Admin`.
+`roles.manage` alone does not lead to more: its holder can give out only roles they fully hold, and cannot change the
+roles of someone who holds more ([Who may change whom](#who-may-change-whom)).
 
 Two different identifiers are used:
 
@@ -895,17 +926,15 @@ Errors: 400 `ValidationError`; 404 `Role.NotFound`; 400 `Role.UpdateFailed` (fro
 
 #### `DELETE /api/v1/roles/{id}`
 
-**204.** The role is deleted even if users hold it; their membership goes with it.
+**204.** The role is deleted even if users hold it; their membership goes with it. Their next login and next profile read
+no longer list it (F-33 fixed that for tokens: a member's cached role list used to keep the role for up to 5 minutes).
 
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `Role.CannotDelete` | `Admin` or `User` |
+| 403 | `Role.HigherAccess` | The role carries a permission the caller does not hold |
 | 404 | `Role.NotFound` | |
 | 400 | `Role.DeleteFailed` | ASP.NET Identity refused it. From source, not observed |
-
-> ⚠ For up to 5 minutes after the delete, a member who logs in still gets the deleted role **in the JWT**, although
-> `user.roles` in the login response no longer lists it (observed). Today that has no effect, because such a role holds
-> no permission. (F-33)
 
 #### `GET /api/v1/roles/{roleName}/users`
 
@@ -925,6 +954,8 @@ Adds one role to a user. No body. **204.**
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `Role.AddUserFailed` | The user already has the role (`detail` `"User already in role '…'."`) |
+| 403 | `User.HigherAccess` | The user holds a permission the caller does not |
+| 403 | `Role.GrantNotAllowed` | The role carries a permission the caller does not hold |
 | 404 | `User.NotFound` | Unknown or deleted user |
 | 404 | `Role.NotFound` | Unknown role |
 
@@ -935,7 +966,9 @@ Removes one role from a user. **204.**
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `Role.RemoveUserFailed` | The user does not have the role |
+| 403 | `User.HigherAccess` | As above |
 | 404 | `User.NotFound`, `Role.NotFound` | As above |
+| 409 | `User.LastAdministrator` | The role is `Admin` and nobody else in it can sign in |
 
 Both membership calls clear the user's role cache and cached profile, as `PUT /admin/users/{id}/roles` does: the
 user's next login and next profile read show the new `roles` and `permissions`. For the admin user screen, prefer

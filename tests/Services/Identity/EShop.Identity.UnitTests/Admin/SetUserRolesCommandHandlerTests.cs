@@ -1,6 +1,7 @@
+using EShop.BuildingBlocks.Application;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Application.Users.Commands.SetUserRoles;
 using EShop.Identity.Domain.Entities;
-using EShop.Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -19,10 +20,8 @@ namespace EShop.Identity.UnitTests.Admin;
 /// <c>TransactionBehavior</c> commits on a <c>Result</c> failure, so a handler that discovered an
 /// unknown role halfway through its loop and returned a failure would leave a half-applied role set
 /// behind while telling the caller nothing happened.</item>
-/// <item><b>The roles cache is invalidated through its owning service, not through
-/// <c>ICacheInvalidatingCommand</c>.</b> That marker can only evict what <c>CachingBehavior</c>
-/// wrote, and <c>CachedUserRolesService</c> owns an unprefixed namespace — declaring the key would
-/// remove nothing and log success (SEC-02).</item>
+/// <item><b>The rules about who may change whom are asked before anything is written</b>, for the same reason: a
+/// refusal is a <c>Result</c> failure too.</item>
 /// </list>
 /// </remarks>
 [TestFixture]
@@ -32,7 +31,7 @@ public class SetUserRolesCommandHandlerTests
 
     private Mock<UserManager<ApplicationUser>> _userManager = null!;
     private Mock<RoleManager<ApplicationRole>> _roleManager = null!;
-    private Mock<ICachedUserRolesService> _cachedUserRoles = null!;
+    private Mock<IAccountChangeGuard> _guard = null!;
     private SetUserRolesCommandHandler _handler = null!;
     private ApplicationUser _user = null!;
 
@@ -49,12 +48,12 @@ public class SetUserRolesCommandHandlerTests
             .ReturnsAsync(IdentityResult.Success);
 
         _roleManager = MockRoleManager();
-        _cachedUserRoles = new Mock<ICachedUserRolesService>();
+        _guard = new Mock<IAccountChangeGuard>();
 
         _handler = new SetUserRolesCommandHandler(
             _userManager.Object,
             _roleManager.Object,
-            _cachedUserRoles.Object,
+            _guard.Object,
             new Mock<ILogger<SetUserRolesCommandHandler>>().Object);
     }
 
@@ -70,7 +69,7 @@ public class SetUserRolesCommandHandlerTests
         }
     }
 
-    private Task<EShop.BuildingBlocks.Application.Result<MediatR.Unit>> HandleAsync(params string[] roles)
+    private Task<Result<MediatR.Unit>> HandleAsync(params string[] roles)
         => _handler.Handle(new SetUserRolesCommand { UserId = UserId, Roles = roles }, CancellationToken.None);
 
     [Test]
@@ -87,7 +86,7 @@ public class SetUserRolesCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_WithAnUnchangedSet_WritesNothing_AndDoesNotEvictTheRolesCache()
+    public async Task Handle_WithAnUnchangedSet_WritesNothing()
     {
         ArrangeExistingRoles("Admin", "User");
         ArrangeCurrentRoles("User", "Admin");
@@ -97,7 +96,6 @@ public class SetUserRolesCommandHandlerTests
         Assert.That(result.IsSuccess, Is.True);
         _userManager.Verify(x => x.AddToRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>()), Times.Never);
         _userManager.Verify(x => x.RemoveFromRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>()), Times.Never);
-        _cachedUserRoles.Verify(x => x.InvalidateRolesCacheAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
@@ -129,20 +127,47 @@ public class SetUserRolesCommandHandlerTests
         Assert.That(result.Error!.Code, Is.EqualTo("Role.NotFound"));
         _userManager.Verify(x => x.AddToRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>()), Times.Never);
         _userManager.Verify(x => x.RemoveFromRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>()), Times.Never);
-        _cachedUserRoles.Verify(x => x.InvalidateRolesCacheAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>
+    /// What the guard is asked matters as much as that it is asked: the grant is about the roles being added, so an
+    /// operator can edit someone who already has a role they could not give themselves.
+    /// </summary>
     [Test]
-    public async Task Handle_WhenRolesChange_InvalidatesTheRolesCacheItself()
+    public async Task Handle_AsksAboutTheRolesThatChange()
     {
-        // Not via ICacheInvalidatingCommand: that marker cannot reach CachedUserRolesService's
-        // unprefixed key, so the tokens minted for the next five minutes would keep the old roles.
+        ArrangeExistingRoles("Admin", "User", "Support");
+        ArrangeCurrentRoles("User", "Support");
+
+        await HandleAsync("User", "Admin");
+
+        _guard.Verify(x => x.CheckAccountAsync(UserId, It.IsAny<CancellationToken>()), Times.Once);
+        _guard.Verify(x => x.CheckGrantAsync(
+            It.Is<IReadOnlyCollection<string>>(r => r.SequenceEqual(new[] { "Admin" })), It.IsAny<CancellationToken>()), Times.Once);
+        _guard.Verify(x => x.CheckRoleLossAsync(UserId,
+            It.Is<IReadOnlyCollection<string>>(r => r.SequenceEqual(new[] { "Support" })), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestCase("account")]
+    [TestCase("grant")]
+    [TestCase("loss")]
+    public async Task Handle_WhenAnyRuleRefuses_ChangesNothing(string rule)
+    {
         ArrangeExistingRoles("Admin", "User");
         ArrangeCurrentRoles("User");
+        var refusal = new Error("Test.Refused", rule);
+        if (rule == "account")
+            _guard.Setup(x => x.CheckAccountAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(refusal);
+        if (rule == "grant")
+            _guard.Setup(x => x.CheckGrantAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(refusal);
+        if (rule == "loss")
+            _guard.Setup(x => x.CheckRoleLossAsync(UserId, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(refusal);
 
-        await HandleAsync("Admin");
+        var result = await HandleAsync("Admin");
 
-        _cachedUserRoles.Verify(x => x.InvalidateRolesCacheAsync(UserId, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.That(result.Error, Is.SameAs(refusal));
+        _userManager.Verify(x => x.AddToRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>()), Times.Never);
+        _userManager.Verify(x => x.RemoveFromRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>()), Times.Never);
     }
 
     [Test]

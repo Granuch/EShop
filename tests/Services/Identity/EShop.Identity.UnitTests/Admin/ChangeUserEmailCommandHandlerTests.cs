@@ -1,3 +1,4 @@
+using EShop.Identity.Application.Security;
 using EShop.Identity.Application.Users.Commands.ChangeUserEmail;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
@@ -58,6 +59,7 @@ public class ChangeUserEmailCommandHandlerTests
             _userManager.Object,
             _userRepository.Object,
             _refreshTokens.Object,
+            new Mock<IAccountChangeGuard>().Object,
             new Mock<ILogger<ChangeUserEmailCommandHandler>>().Object);
     }
 

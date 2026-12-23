@@ -142,6 +142,7 @@ public class RolesController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> DeleteRole(string id, CancellationToken cancellationToken)
     {
@@ -152,11 +153,7 @@ public class RolesController : ApiControllerBase
             return NoContent();
         }
 
-        var status = result.Error!.Code == "Role.NotFound"
-            ? StatusCodes.Status404NotFound
-            : StatusCodes.Status400BadRequest;
-
-        return ProblemForError(result.Error, status);
+        return ProblemForError(result.Error!, StatusFor(result.Error!.Code));
     }
 
     /// <summary>
@@ -196,6 +193,7 @@ public class RolesController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> AddUserToRole(
         string roleName,
@@ -211,7 +209,7 @@ public class RolesController : ApiControllerBase
             return NoContent();
         }
 
-        return ProblemForError(result.Error!, NotFoundOrBadRequest(result.Error!.Code));
+        return ProblemForError(result.Error!, StatusFor(result.Error!.Code));
     }
 
     /// <summary>
@@ -221,7 +219,9 @@ public class RolesController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult> RemoveUserFromRole(
         string roleName,
         string userId,
@@ -236,17 +236,20 @@ public class RolesController : ApiControllerBase
             return NoContent();
         }
 
-        return ProblemForError(result.Error!, NotFoundOrBadRequest(result.Error!.Code));
+        return ProblemForError(result.Error!, StatusFor(result.Error!.Code));
     }
 
     /// <summary>
-    /// The membership endpoints have two "missing thing" failures (unknown user, unknown role)
-    /// that are both 404, and everything else is a 400.
+    /// For the endpoints that change who has what. A missing user and a missing role are both 404; the refusals of
+    /// <c>IAccountChangeGuard</c> are 403 when they are about the caller and 409 when they are about the last administrator.
     /// </summary>
-    private static int NotFoundOrBadRequest(string errorCode) =>
-        errorCode is "Role.NotFound" or "User.NotFound"
-            ? StatusCodes.Status404NotFound
-            : StatusCodes.Status400BadRequest;
+    private static int StatusFor(string errorCode) => errorCode switch
+    {
+        "Role.NotFound" or "User.NotFound" => StatusCodes.Status404NotFound,
+        "User.HigherAccess" or "Role.HigherAccess" or "Role.GrantNotAllowed" => StatusCodes.Status403Forbidden,
+        "User.LastAdministrator" => StatusCodes.Status409Conflict,
+        _ => StatusCodes.Status400BadRequest
+    };
 }
 
 public record UpdateRoleRequest

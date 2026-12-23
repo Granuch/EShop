@@ -2,6 +2,7 @@ using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using FluentValidation;
@@ -16,19 +17,8 @@ namespace EShop.Identity.Application.Users.Commands.SetUserRoles;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Not <c>ICacheInvalidatingCommand</c> for the roles cache, and the reason is the highest-value
-/// trap in this area.</b> <c>CacheInvalidationBehavior</c> rewrites every declared key as
-/// <c>{KeyPrefix}{Version}:{key}</c>, so it can only remove what <c>CachingBehavior</c> wrote.
-/// <c>CachedUserRolesService</c> owns an unprefixed <c>user_roles:{userId}</c> namespace, so
-/// declaring that key would delete something nothing ever wrote, log success, and leave a demoted
-/// user's Admin role in every token minted for the next five minutes — reopening SEC-02. The
-/// handler calls <c>ICachedUserRolesService.InvalidateRolesCacheAsync</c> directly, exactly as
-/// <c>AddUserToRoleCommandHandler</c> does.
-/// </para>
-/// <para>
-/// It <i>is</i> marked for <c>profile:{userId}</c>, which is a different cache that
-/// <c>CachingBehavior</c> genuinely wrote and whose response carries <c>Roles</c>. Two caches, two
-/// mechanisms, and only one of them is reachable by the marker.
+/// Two cached entries carry the user's roles, and both are named in <see cref="CacheKeysToInvalidate"/> so that they are
+/// removed after the commit: the profile, and the role list new tokens are minted from (SEC-02).
 /// </para>
 /// <para>
 /// <b>Atomicity comes from checking every role before changing any of them.</b>
@@ -52,7 +42,8 @@ public record SetUserRolesCommand : IRequest<Result<Unit>>, ICacheInvalidatingCo
     /// </summary>
     public IReadOnlyList<string> Roles { get; init; } = [];
 
-    public IEnumerable<string> CacheKeysToInvalidate => [$"profile:{UserId}"];
+    public IEnumerable<string> CacheKeysToInvalidate
+        => [$"profile:{UserId}", ICachedUserRolesService.CacheKeyFor(UserId)];
 }
 
 public class SetUserRolesCommandValidator : AbstractValidator<SetUserRolesCommand>
@@ -75,23 +66,28 @@ public class SetUserRolesCommandHandler : IRequestHandler<SetUserRolesCommand, R
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
-    private readonly ICachedUserRolesService _cachedUserRoles;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<SetUserRolesCommandHandler> _logger;
 
     public SetUserRolesCommandHandler(
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
-        ICachedUserRolesService cachedUserRoles,
+        IAccountChangeGuard guard,
         ILogger<SetUserRolesCommandHandler> logger)
     {
         _userManager = userManager;
         _roleManager = roleManager;
-        _cachedUserRoles = cachedUserRoles;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(SetUserRolesCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {
@@ -124,6 +120,16 @@ public class SetUserRolesCommandHandler : IRequestHandler<SetUserRolesCommand, R
         var toAdd = desired.Except(current, StringComparer.OrdinalIgnoreCase).ToList();
         var toRemove = current.Except(desired, StringComparer.OrdinalIgnoreCase).ToList();
 
+        if (await _guard.CheckGrantAsync(toAdd, cancellationToken) is { } notGranted)
+        {
+            return Result<Unit>.Failure(notGranted);
+        }
+
+        if (await _guard.CheckRoleLossAsync(user.Id, toRemove, cancellationToken) is { } last)
+        {
+            return Result<Unit>.Failure(last);
+        }
+
         if (toRemove.Count > 0)
         {
             AdminUserErrors.EnsureSucceededAfterMutation(
@@ -134,14 +140,6 @@ public class SetUserRolesCommandHandler : IRequestHandler<SetUserRolesCommand, R
         {
             AdminUserErrors.EnsureSucceededAfterMutation(
                 await _userManager.AddToRolesAsync(user, toAdd), "Adding roles");
-        }
-
-        if (toAdd.Count > 0 || toRemove.Count > 0)
-        {
-            // Tokens are minted from this cache, so without the eviction a demotion is invisible
-            // for up to five minutes. Best-effort by design — InvalidateRolesCacheAsync catches and
-            // logs rather than throwing — so a Redis outage still leaves the stale window open.
-            await _cachedUserRoles.InvalidateRolesCacheAsync(request.UserId, cancellationToken);
         }
 
         _logger.LogInformation(

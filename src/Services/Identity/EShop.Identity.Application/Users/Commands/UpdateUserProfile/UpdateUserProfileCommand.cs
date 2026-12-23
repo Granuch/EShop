@@ -3,6 +3,7 @@ using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
 using EShop.BuildingBlocks.Domain;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Application.Validation;
 using EShop.Identity.Domain.Entities;
 using FluentValidation;
@@ -52,8 +53,6 @@ public record UpdateUserProfileCommand : IRequest<Result<Unit>>, ICacheInvalidat
     /// <summary>
     /// The key <c>GetProfileQuery</c> writes through <c>CachingBehavior</c>, so
     /// <c>CacheInvalidationBehavior</c> rewrites it identically and the eviction actually lands.
-    /// Contrast <c>user_roles:{id}</c>, which <c>CachedUserRolesService</c> owns and this marker
-    /// cannot touch — see <c>SetUserRolesCommand</c>.
     /// </summary>
     public IEnumerable<string> CacheKeysToInvalidate => [$"profile:{UserId}"];
 }
@@ -102,18 +101,26 @@ public class UpdateUserProfileCommandValidator : AbstractValidator<UpdateUserPro
 public class UpdateUserProfileCommandHandler : IRequestHandler<UpdateUserProfileCommand, Result<Unit>>
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<UpdateUserProfileCommandHandler> _logger;
 
     public UpdateUserProfileCommandHandler(
         UserManager<ApplicationUser> userManager,
+        IAccountChangeGuard guard,
         ILogger<UpdateUserProfileCommandHandler> logger)
     {
         _userManager = userManager;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(UpdateUserProfileCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         // FindByIdAsync runs under the !IsDeleted filter, which is the behaviour every write path
         // wants: a deleted account is edited by restoring it first.
         var user = await _userManager.FindByIdAsync(request.UserId);

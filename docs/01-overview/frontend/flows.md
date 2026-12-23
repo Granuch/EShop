@@ -392,9 +392,12 @@ sequenceDiagram
   applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
   once, so a client that refreshes its menu from the profile can show a screen the old token cannot yet open (403)
   until the user logs in again.
-- **Deleting a role does not evict members' cached role claim either** (F-33): for up to 5 minutes after
-  `DELETE /roles/{id}`, a member's freshly issued token can still carry the deleted role name, even though the same
-  response's `user.roles` (from `/auth/login`) already omits it.
+- **Deleting a role works the same way for its members**: the next token and the next profile read no longer have it,
+  and tokens already issued keep it until they expire.
+- **An operator can be refused for one account and not another.** Someone who holds more than they do answers 403
+  `User.HigherAccess`, a role that carries more answers 403 `Role.GrantNotAllowed`, and removing the last administrator
+  answers 409 `User.LastAdministrator` ([Who may change whom](identity.md#who-may-change-whom)). These have a body: show
+  its `detail`.
 - **Locked, deactivated and deleted accounts are indistinguishable to the end user** — all three answer 401
   `Auth.InvalidCredentials` at login, deliberately, to avoid leaking account state. The admin screen is the only
   place that can tell them apart (`GET /admin/users/{id}`'s own status field).

@@ -262,6 +262,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, Result<LoginRes
         await _loginAttemptTracker.RecordSuccessfulLoginAsync(request.Email, cancellationToken);
 
         var roles = await _userManager.GetRolesAsync(user);
+        var permissions = await _permissionResolver.GetPermissionsAsync(roles, cancellationToken);
 
         _logger.LogInformation("User logged in successfully. UserId={UserId}, IP={IpAddress}",
             user.Id, request.IpAddress);
@@ -283,7 +284,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, Result<LoginRes
                 LastName = user.LastName,
                 EmailConfirmed = user.EmailConfirmed,
                 Roles = roles.ToList(),
-                Permissions = _permissionResolver.PermissionsFor(roles).ToList()
+                Permissions = permissions.ToList()
             }
         });
     }

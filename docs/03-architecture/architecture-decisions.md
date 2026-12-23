@@ -383,9 +383,10 @@ even where the service admits them (frontend-contracts F-08).
   they lack the permission for. Ordering's and Payment's admin surfaces and Catalog's
   `GET /categories/{id}/stats` had no gateway gate at all until 2026-09-27 (frontend-contracts
   F-44, F-45). See [Security Architecture — Permission Model](security-architecture.md#permission-model).
-- A role deletion or role-membership change is not retroactive on an already-issued access token,
-  and a deleted role's claim can persist in a cached role list for up to 5 minutes after deletion —
-  a caller can act on a permission bundle they were just stripped of, for a bounded window.
+- A role deletion or role-membership change is not retroactive on an already-issued access token: a
+  caller can act on a permission bundle they were just stripped of until the token expires. The window
+  was an hour, and has been 15 minutes since 2026-12-23. They cannot use it to get the role back,
+  because Identity reads the caller's rights from the database before it changes an account or a role.
 
 ### Alternatives Considered
 

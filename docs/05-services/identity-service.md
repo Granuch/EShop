@@ -110,6 +110,9 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
   them) gates the admin-users and roles-management surface — see
   [Admin Audit Trail](../03-architecture/audit-log.md) and
   [frontend/conventions.md](../01-overview/frontend/conventions.md#5-permissions-and-admin-access)
+- Beyond the permission, `IAccountChangeGuard` refuses to give out more than the caller holds, to change
+  an account that holds more, and to remove the last administrator — see
+  [Security Architecture](../03-architecture/security-architecture.md#permission-model)
 - An access token lives 15 minutes (`JwtSettings:AccessTokenExpirationMinutes`), which is also how long
   a role that was taken away keeps working in the other services
 - Additional internal API key checks for designated internal scenarios

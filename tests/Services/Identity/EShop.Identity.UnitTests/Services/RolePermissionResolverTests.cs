@@ -15,30 +15,37 @@ public class RolePermissionResolverTests
     private readonly RolePermissionResolver _resolver = new();
 
     [Test]
-    public void Admin_GrantsEveryPermission_InTheVocabularysOrder()
+    public async Task Admin_GrantsEveryPermission_InTheVocabularysOrder()
     {
-        Assert.That(_resolver.PermissionsFor(["Admin"]), Is.EqualTo(EShopPermissions.All));
+        Assert.That(await _resolver.GetPermissionsAsync(["Admin"]), Is.EqualTo(EShopPermissions.All));
     }
 
     [Test]
-    public void RoleNames_MatchInAnyCase_AsTheAuthorizationHandlerMatchesThem()
+    public async Task RoleNames_MatchInAnyCase_AsTheAuthorizationHandlerMatchesThem()
     {
-        Assert.That(_resolver.PermissionsFor(["admin"]), Is.EqualTo(EShopPermissions.All));
+        Assert.That(await _resolver.GetPermissionsAsync(["admin"]), Is.EqualTo(EShopPermissions.All));
     }
 
     [Test]
-    public void ARoleWithNoBundle_GrantsNothing()
+    public async Task ARoleWithNoBundle_GrantsNothing()
     {
-        Assert.That(_resolver.PermissionsFor(["User", "Customer"]), Is.Empty);
-        Assert.That(_resolver.PermissionsFor([]), Is.Empty);
+        Assert.That(await _resolver.GetPermissionsAsync(["User", "Customer"]), Is.Empty);
+        Assert.That(await _resolver.GetPermissionsAsync([]), Is.Empty);
     }
 
     [Test]
-    public void EachPermission_IsListedOnce_WhateverGrantsIt()
+    public async Task EachPermission_IsListedOnce_WhateverGrantsIt()
     {
-        var permissions = _resolver.PermissionsFor(["Admin", "User", "ADMIN"]);
+        var permissions = await _resolver.GetPermissionsAsync(["Admin", "User", "ADMIN"]);
 
         Assert.That(permissions, Is.EqualTo(EShopPermissions.All));
         Assert.That(permissions, Is.Unique);
+    }
+
+    /// <summary>Whoever holds one of these can give anyone anything, so someone always has to.</summary>
+    [Test]
+    public async Task TheAdministratorRoles_AreThoseThatHoldEverything()
+    {
+        Assert.That(await _resolver.GetAdministratorRolesAsync(), Is.EqualTo(new[] { "Admin" }));
     }
 }
