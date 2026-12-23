@@ -15,19 +15,6 @@ internal static class RoleCheckBaseline
     /// line here in the same commit. It is empty when every administrative decision asks for a permission.
     /// </summary>
     public const string Remaining = """
-        src/Services/Basket/EShop.Basket.API/Endpoints/BasketEndpoints.cs
-          1 x .RequireAuthorization(OwnerOrAdminReadRequirement.PolicyName);
-        src/Services/Basket/EShop.Basket.API/Endpoints/OutboxAdminEndpoints.cs
-          1 x .RequireAuthorization("Admin");
-        src/Services/Basket/EShop.Basket.API/Infrastructure/Security/ClaimsPrincipalExtensions.cs
-          1 x public static bool IsAdmin(this ClaimsPrincipal user)
-          1 x return user.IsInRole("Admin");
-        src/Services/Basket/EShop.Basket.API/Infrastructure/Security/OwnerOrAdminReadAuthorization.cs
-          1 x public const string PolicyName = "BasketOwnerOrAdminRead";
-          1 x if (context.User.IsAdmin() && (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)))
-        src/Services/Basket/EShop.Basket.API/Program.cs
-          1 x options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-          1 x options.AddPolicy(OwnerOrAdminReadRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrAdminReadRequirement()));
         src/Services/Identity/EShop.Identity.API/Controllers/RolesController.cs
           1 x [Authorize(Roles = "Admin")]
         """;

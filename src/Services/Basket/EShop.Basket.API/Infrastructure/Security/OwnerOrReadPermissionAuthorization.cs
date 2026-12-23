@@ -1,3 +1,4 @@
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 
 namespace EShop.Basket.API.Infrastructure.Security;
@@ -6,27 +7,28 @@ namespace EShop.Basket.API.Infrastructure.Security;
 /// Who may use <c>/api/v1/basket/{userId}</c> (Basket audit S10, D10 and L9):
 /// <list type="bullet">
 /// <item>the basket's owner, for everything: the token's subject must equal the route's <c>userId</c> exactly;</item>
-/// <item>an admin, only to read (GET or HEAD) another user's basket.</item>
+/// <item>a holder of <c>baskets.read</c>, only to read (GET or HEAD) another user's basket.</item>
 /// </list>
-/// The policy was <c>SameUserOrAdmin</c>, and an admin passed it for every route — checkout included, which placed an
-/// order for another user at an address the admin chose. Deciding by HTTP method keeps any new write endpoint in the group
-/// owner-only without anyone having to remember it.
+/// Nothing a caller can hold opens a change to someone else's basket: there is no basket write permission (decision Q7a),
+/// and an administrator, who holds every permission, is refused like anyone else. An earlier policy let staff through on
+/// every route — checkout included, which placed an order for another user at an address the staff member chose. Deciding
+/// by HTTP method keeps any new write endpoint in the group owner-only without anyone having to remember it.
 /// </summary>
-public sealed class OwnerOrAdminReadRequirement : IAuthorizationRequirement
+public sealed class OwnerOrReadPermissionRequirement : IAuthorizationRequirement
 {
-    public const string PolicyName = "BasketOwnerOrAdminRead";
+    public const string PolicyName = "BasketOwnerOrBasketsRead";
 }
 
-public sealed class OwnerOrAdminReadHandler : AuthorizationHandler<OwnerOrAdminReadRequirement>
+public sealed class OwnerOrReadPermissionHandler : AuthorizationHandler<OwnerOrReadPermissionRequirement>
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public OwnerOrAdminReadHandler(IHttpContextAccessor httpContextAccessor)
+    public OwnerOrReadPermissionHandler(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
     }
 
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, OwnerOrAdminReadRequirement requirement)
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, OwnerOrReadPermissionRequirement requirement)
     {
         if (context.User?.Identity?.IsAuthenticated != true)
         {
@@ -53,9 +55,11 @@ public sealed class OwnerOrAdminReadHandler : AuthorizationHandler<OwnerOrAdminR
             return Task.CompletedTask;
         }
 
-        // D10: an admin may look at any basket, for support, and change none but their own.
+        // D10: baskets.read opens any basket, for support, and changes none. The method is part of the condition, so the
+        // permission alone never reaches a write.
         var method = httpContext.Request.Method;
-        if (context.User.IsAdmin() && (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)))
+        if ((HttpMethods.IsGet(method) || HttpMethods.IsHead(method))
+            && context.User.HasPermission(EShopPermissions.BasketsRead))
         {
             context.Succeed(requirement);
         }

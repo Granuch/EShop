@@ -68,8 +68,24 @@ public class BasketApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>
+    /// A client whose token carries this role name, or none, next to exactly these permissions. A name with no entry in
+    /// <c>RolePermissionBundles</c> is how a role made in the admin panel reaches the service.
+    /// </summary>
+    public HttpClient CreateClientInRole(string userId, string? role, params string[] permissions)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateToken(userId, role is null ? [] : [role], permissions));
+        return client;
+    }
+
     public static string CreateToken(
         string userId, bool isAdmin = false, IEnumerable<string>? permissions = null, string? emailVerified = "true")
+        => CreateToken(userId, isAdmin ? [RolePermissionBundles.AdminRole] : [], permissions, emailVerified);
+
+    private static string CreateToken(
+        string userId, string[] roles, IEnumerable<string>? permissions, string? emailVerified = "true")
     {
         Claim[] extraClaims = emailVerified is null
             ? []
@@ -78,7 +94,7 @@ public class BasketApiFactory : WebApplicationFactory<Program>
         return TestAccessToken.Create(
             new TestTokenSettings(JwtSecret, JwtIssuer, JwtAudience),
             userId,
-            roles: isAdmin ? ["Admin"] : [],
+            roles,
             permissions,
             extraClaims);
     }
@@ -91,6 +107,9 @@ public class BasketApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("JwtSettings:Issuer", JwtIssuer);
         builder.UseSetting("JwtSettings:Audience", JwtAudience);
         builder.UseSetting("ConnectionStrings:Redis", RedisConnectionString);
+        // Every test client has the same address, so the default 100 requests a minute would be shared by a whole fixture,
+        // and a caller matrix would be answered 429 instead of what it is asking about.
+        builder.UseSetting("RateLimiting:Global:PermitLimit", int.MaxValue.ToString());
 
         builder.ConfigureServices(services =>
         {

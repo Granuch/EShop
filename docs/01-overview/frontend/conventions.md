@@ -554,9 +554,7 @@ export type Permission =
   | 'baskets.read' | 'audit.read' | 'system.manage';
 ```
 
-Not every admin endpoint uses a permission yet. Some still require the `Admin` **role** directly, including:
-- Identity's `/roles`;
-- two of Basket's outbox endpoints.
+Not every admin endpoint uses a permission yet. Identity's `/roles` still requires the `Admin` **role** directly.
 
 The service files say which one each endpoint uses.
 
@@ -573,7 +571,8 @@ The service files say which one each endpoint uses.
 | Payments (settle, offline settle, webhook replay) | `AdminArea` | `payments.write` |
 | Payments (refund) | `AdminArea` | `payments.refund` |
 | Baskets (carts, abandoned) | `AdminArea` | `baskets.read` |
-| Basket outbox | `AdminArea` | `system.manage` (details) or `Admin` role (count, replay) |
+| One user's basket (`GET /api/v1/basket/{userId}`) | `Authenticated` | `baskets.read` on another user's basket; no permission opens a write |
+| Basket outbox | `AdminArea` | `system.manage` |
 | Notifications | `AdminArea` | `notifications.read` / `notifications.manage` |
 | Audit log | the gateway itself | `audit.read` |
 | System (health, settings, flags) | the gateway itself | `system.manage` |

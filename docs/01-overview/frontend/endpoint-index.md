@@ -107,7 +107,7 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 
 | Method | Path | Gateway auth | Service auth | Aud | Docs |
 |---|---|---|---|---|---|
-| GET | `/api/v1/basket/{userId}` | Authenticated | owner or admin (read) | Storefront | [link](basket.md#get-apiv1basketuserid) |
+| GET | `/api/v1/basket/{userId}` | Authenticated | owner or p:baskets.read | Storefront | [link](basket.md#get-apiv1basketuserid) |
 | DELETE | `/api/v1/basket/{userId}` | Authenticated | owner | Storefront | [link](basket.md#delete-apiv1basketuserid) |
 | POST | `/api/v1/basket/{userId}/items` | Authenticated | owner | Storefront | [link](basket.md#post-apiv1basketuseriditems) |
 | PUT | `/api/v1/basket/{userId}/items/{productId}` | Authenticated | owner | Storefront | [link](basket.md#put-apiv1basketuseriditemsproductid) |
@@ -116,8 +116,8 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 | GET | `/api/v1/basket/admin/carts` | AdminArea | p:baskets.read | Admin | [link](basket.md#get-apiv1basketadmincarts) |
 | GET | `/api/v1/basket/admin/abandoned` | AdminArea | p:baskets.read | Admin | [link](basket.md#get-apiv1basketadminabandoned) |
 | GET | `/api/v1/basket/admin/outbox/dead-letters/details` | AdminArea | p:system.manage | Admin | [link](basket.md#get-apiv1basketadminoutboxdead-lettersdetails) |
-| GET | `/api/v1/basket/admin/outbox/dead-letters` | AdminArea | R:Admin | Admin | [link](basket.md#get-apiv1basketadminoutboxdead-letters) |
-| POST | `/api/v1/basket/admin/outbox/dead-letters/replay` | AdminArea | R:Admin | Admin | [link](basket.md#post-apiv1basketadminoutboxdead-lettersreplay) |
+| GET | `/api/v1/basket/admin/outbox/dead-letters` | AdminArea | p:system.manage | Admin | [link](basket.md#get-apiv1basketadminoutboxdead-letters) |
+| POST | `/api/v1/basket/admin/outbox/dead-letters/replay` | AdminArea | p:system.manage | Admin | [link](basket.md#post-apiv1basketadminoutboxdead-lettersreplay) |
 
 ## Ordering (17)
 

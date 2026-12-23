@@ -100,12 +100,14 @@ Two layers apply independently and both must pass:
   Catalog's product and category administration: `catalog.read`/`catalog.write`;
   Ordering's list, stats, notes, history, ship and deliver: `orders.read`/`orders.write`;
   Catalog's/Ordering's system endpoints: `system.manage`; every service's own audit endpoint:
-  `audit.read`) or, on endpoints that predate the permission model and have not been migrated, the
-  `Admin` role directly (Identity's `/roles`; two of Basket's outbox endpoints). The owner-or-admin
-  rule on reading a customer's basket also still asks for the role. On a customer's orders and
-  payments the rule is owner-or-permission: the owner always passes, anyone else needs `orders.read`
-  or `payments.read` to read, `orders.write` to change an order and `payments.write` to start its
-  payment. Someone else's payment is answered 404, like one that does not exist.
+  `audit.read`; Basket's carts: `baskets.read`, its outbox dead letters: `system.manage`) or, on
+  endpoints that predate the permission model and have not been migrated, the `Admin` role directly
+  (Identity's `/roles`). On a customer's basket, orders and payments the rule is
+  owner-or-permission: the owner always passes, anyone else needs `baskets.read`, `orders.read` or
+  `payments.read` to read, `orders.write` to change an order and `payments.write` to start its
+  payment. Someone else's payment is answered 404, like one that does not exist. **A basket is
+  changed and checked out by its owner alone**: there is no basket write permission, and an
+  administrator is refused as well.
   Catalog's visibility of drafts and deactivated categories asks for `catalog.read`.
 
 **No new role checks.** The remaining ones are listed line by line in `RoleCheckBaseline`

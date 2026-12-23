@@ -6,19 +6,21 @@ baskets and the checkout outbox's dead letters.
 **Verified at:** `ec600da` (`feature/admin-panel`, 2026-09-25). Basket's code, `BuildingBlocks` and the gateway have
 not changed since `105d647`. Every endpoint in this file was checked against the C# source and the service's
 OpenAPI document, and called through the gateway on the compose `sandbox` stack. The malformed-body answer was
-re-verified at `5980146`, which fixed F-20, and the admin gateway policy at `3217d43`, which fixed F-08. Shared rules (errors, paging, rate limits, CORS) are in
-[conventions.md](conventions.md) and are not repeated here.
+re-verified at `5980146`, which fixed F-20, and the admin gateway policy at `3217d43`, which fixed F-08. The service
+permissions (`baskets.read` on another user's basket, `system.manage` on the dead-letter count and replay) replaced the
+`Admin` role on 2026-12-23 and are checked by `BasketAuthorizationTests` and `BasketAdminAuthorizationTests`. Shared
+rules (errors, paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated here.
 
 ## Base paths through the gateway
 
 | Path | Methods | Gateway policy | Service policy | Audience |
 |---|---|---|---|---|
-| `/api/v1/basket/{userId}`, `/{userId}/items/**` | GET, HEAD | `Authenticated` | owner **or** admin | Storefront |
-| `/api/v1/basket/{userId}`, `/{userId}/items/**`, `/{userId}/checkout` | POST, PUT, DELETE | `Authenticated` | owner only | Storefront |
+| `/api/v1/basket/{userId}`, `/{userId}/items/**` | GET, HEAD | `Authenticated` | owner **or** `baskets.read` | Storefront (and admin) |
+| `/api/v1/basket/{userId}`, `/{userId}/items/**`, `/{userId}/checkout` | POST, PUT, DELETE | `Authenticated` | owner only, whatever the caller's permissions | Storefront |
 | `/api/v1/basket/admin/carts`, `/abandoned` | GET | `AdminArea` | `baskets.read` | Admin panel |
 | `/api/v1/basket/admin/outbox/dead-letters/details` | GET | `AdminArea` | `system.manage` | Admin panel |
-| `/api/v1/basket/admin/outbox/dead-letters` | GET | `AdminArea` | `Admin` role | Admin panel |
-| `/api/v1/basket/admin/outbox/dead-letters/replay` | POST | `AdminArea` | `Admin` role | Admin panel |
+| `/api/v1/basket/admin/outbox/dead-letters` | GET | `AdminArea` | `system.manage` | Admin panel |
+| `/api/v1/basket/admin/outbox/dead-letters/replay` | POST | `AdminArea` | `system.manage` | Admin panel |
 
 Not routed through the gateway: Basket's own `GET /api/v1/admin/audit` does not exist — Basket has no database and
 is not part of the merged audit trail ([admin-platform.md](admin-platform.md)).
@@ -31,8 +33,9 @@ is not part of the merged audit trail ([admin-platform.md](admin-platform.md)).
 - **The owner check is case-sensitive (ordinal).** The route's `{userId}` must match the token's subject exactly,
   byte for byte. A client that mixes the case of an id it already has (rather than using the `id` a login response
   gave verbatim) is treated as someone else's basket: 403, not 200.
-- **An admin may only read another user's basket** (`GET`/`HEAD`), never write it — not even to clear it. Every
-  write path checks the caller against the route `{userId}`, regardless of role.
+- **Staff may only read another user's basket** (`GET`/`HEAD`, with `baskets.read`), never write it — not even to
+  clear it. Every write path checks the caller against the route `{userId}`, regardless of role or permission: there is
+  no basket write permission, and an administrator is refused too.
 - **Every validation failure is 400 `ValidationError`**, with an `errors` map keyed by camelCase field name
   ([conventions.md §3.3](conventions.md#33-validation-errors)), as in every other service.
 - **No caching.** There is no `Cache-Control` guidance to give: every read is live against Redis, and every write is
@@ -63,9 +66,9 @@ is not part of the merged audit trail ([admin-platform.md](admin-platform.md)).
 ## Storefront / customer
 
 Every endpoint below is under `/api/v1/basket/{userId}`. **Gateway:** `Authenticated` — any signed-in caller reaches
-the service; the service then decides who may act on `{userId}`. **Service:** the `BasketOwnerOrAdminRead` policy —
+the service; the service then decides who may act on `{userId}`. **Service:** the `BasketOwnerOrBasketsRead` policy —
 the caller's token subject must equal `{userId}` exactly (ordinal comparison) for **any** method, or the caller must
-hold the `Admin` role **and** the request must be `GET` or `HEAD`. There is no permission-based path here and no
+hold `baskets.read` **and** the request must be `GET` or `HEAD`. No permission opens a write. There is no
 "my basket" shortcut: the client must know its own user id (from the login response) and always send it.
 
 **Rate limit:** none of Basket's own. Only the global limiter applies — 100 requests per 60 seconds per client IP,
@@ -113,8 +116,9 @@ its `discountPrice`:
 - **`totalItems` is a JSON number that can exceed 2^53 only in theory** — it is serialized from a .NET `long`, kept
   wide because a basket document stored before the per-line cap existed could hold a line near `int.MaxValue`.
   Ordinary baskets never approach this.
-- Admins may call this for **any** `userId` (still `GET`/`HEAD` only): confirmed live (200), with **no query
-  parameter or extra field** distinguishing "my basket" from "a basket I'm allowed to read as an admin".
+- A holder of `baskets.read` may call this for **any** `userId` (still `GET`/`HEAD` only), with **no query
+  parameter or extra field** distinguishing "my basket" from "a basket I'm allowed to read as staff". Anyone else gets
+  an empty 403, whether or not that user has a basket.
 
 ### `POST /api/v1/basket/{userId}/items`
 
@@ -267,8 +271,20 @@ Once Ordering has an order for this checkout, there is no further status here to
 
 ## Admin panel
 
-Read-only: an admin sees carts and the outbox, and changes only the outbox (by replaying dead letters). No basket
+Read-only: an operator sees carts and the outbox, and changes only the outbox (by replaying dead letters). No basket
 content is ever written by these endpoints.
+
+Every endpoint in this section names one permission. None of them asks for a role (F-09, fixed for Basket):
+
+| Endpoints | Service requirement |
+|---|---|
+| stored baskets, abandoned baskets | `baskets.read` |
+| dead-letter details, count, replay | `system.manage` |
+
+Neither permission includes the other: whoever may look at carts cannot see or replay dead letters. The `Admin` role
+holds both ([conventions.md §5](conventions.md#5-permissions-and-admin-access)). The gateway asks for `AdminArea` first.
+An anonymous call is 401 and a signed-in customer an empty 403, both from the gateway; a caller holding some permission
+but not the one an endpoint names passes the gateway and gets an empty 403 from Basket.
 
 ### Stored baskets
 
@@ -303,7 +319,7 @@ stored basket:
   Redis keys, not a bounded number of baskets. Keep requesting with the returned `nextCursor` until it is `null`.
 - `isReadable: false` marks a stored document the domain rejects on read (corrupted, or predating a since-added
   limit); every other field on that entry is then `null`. The lines themselves are one call away:
-  [`GET /api/v1/basket/{userId}`](#get-apiv1basketuserid), which an admin may always read.
+  [`GET /api/v1/basket/{userId}`](#get-apiv1basketuserid), which the same `baskets.read` opens.
 
 ### Abandoned baskets
 
@@ -374,8 +390,7 @@ dead-lettered:
 
 #### `GET /api/v1/basket/admin/outbox/dead-letters`
 
-A **count only** — the legacy form this admin surface started with. **Service:** `Admin` role (not yet converted to
-a permission, unlike the endpoint above; see F-09).
+A **count only** — the legacy form this admin surface started with. **Service:** permission `system.manage`.
 
 **200**: `{ "count": number }` — an anonymous object with no declared schema (F-10), confirmed live:
 
@@ -387,7 +402,8 @@ No error responses are declared or were observed.
 
 #### `POST /api/v1/basket/admin/outbox/dead-letters/replay`
 
-Replay dead letters back onto the outbox for another publish attempt. **Service:** `Admin` role (F-09).
+Replay dead letters back onto the outbox for another publish attempt. **Service:** permission
+`system.manage`.
 
 **200**: `{ "replayed": number }` — again an anonymous object (F-10), confirmed live with nothing to replay:
 
@@ -717,8 +733,7 @@ export interface OutboxReplayResult {
 > is unsure about is safe.
 
 > ⚠ **The two legacy outbox endpoints return undeclared, anonymous response shapes** — `{ count }` and
-> `{ replayed }` are not in the OpenAPI document, and both still require the `Admin` role rather than a permission,
-> unlike every other admin endpoint here. (F-09, F-10)
+> `{ replayed }` are not in the OpenAPI document, unlike every other admin endpoint here. (F-10)
 
 ---
 

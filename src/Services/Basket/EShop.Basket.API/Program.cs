@@ -83,16 +83,14 @@ try
 
     builder.Services.AddAuthorization(options =>
     {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-        // The owner for everything, an admin for reads only (Basket audit S10, D10).
-        options.AddPolicy(OwnerOrAdminReadRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrAdminReadRequirement()));
+        // The owner for everything, a holder of baskets.read for reads only (Basket audit S10, D10).
+        options.AddPolicy(OwnerOrReadPermissionRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrReadPermissionRequirement()));
     });
 
     // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // RolePermissionBundles or from a permission claim. The staff-only endpoints ask for one directly.
     builder.Services.AddEShopPermissions();
-    builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrAdminReadHandler>();
+    builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrReadPermissionHandler>();
 
     // Validated here rather than inside AddPolicy: CORS builds its policies lazily on first use,
     // so a throw in the lambda is a request-time 500 on a host that already reported healthy.

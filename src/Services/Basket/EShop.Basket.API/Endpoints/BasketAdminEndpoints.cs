@@ -8,11 +8,10 @@ namespace EShop.Basket.API.Endpoints;
 /// The admin panel's basket reads (Admin panel S14): every stored basket (#78), the abandoned ones (#79) and the outbox's
 /// dead letters in detail (#81). Read-only by decision Q7a — an admin sees carts and changes none.
 ///
-/// <para><b>Permission policies, not the <c>Admin</c> role</b>, as every endpoint the admin panel adds declares (plan
-/// §12.1). The two S7 outbox endpoints beside these keep <c>RequireAuthorization("Admin")</c> until a stage changes them,
-/// as Payment's older admin endpoints do. <c>RolePermissionBundles</c> gives the <c>Admin</c> role every permission, so an
-/// administrator's token opens both. The gateway asks the role question as well (<c>basket-admin-route</c>); both must
-/// pass.</para>
+/// <para><b>Permission policies, not the <c>Admin</c> role</b>, as on every admin endpoint of this service:
+/// <c>baskets.read</c> for the carts, <c>system.manage</c> for the dead letters. <c>RolePermissionBundles</c> gives the
+/// <c>Admin</c> role every permission, so an administrator's token opens both. The gateway asks as well whether the caller
+/// holds any permission at all (<c>AdminArea</c> on <c>basket-admin-route</c>); both must pass.</para>
 /// </summary>
 public static class BasketAdminEndpoints
 {
@@ -48,8 +47,8 @@ public static class BasketAdminEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
-        // Its own group: the S7 outbox group requires the Admin role for all it maps, and layering that onto this would
-        // make a system.manage grant without the role useless here.
+        // Its own group: policies on a group and on its endpoint add up, so inside the carts group this would ask for
+        // baskets.read as well.
         var outbox = app.MapGroup("/api/v1/basket/admin/outbox")
             .WithTags("Basket outbox (admin)")
             // The permission that already names outbox dead-letter replay: whoever reads these is whoever replays them.

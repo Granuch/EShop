@@ -1,6 +1,8 @@
 using System.Net;
+using EShop.Basket.Infrastructure.Outbox;
 using EShop.Basket.IntegrationTests.Fixtures;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
+using EShop.BuildingBlocks.Messaging.Events;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -11,30 +13,35 @@ namespace EShop.Basket.IntegrationTests.Security;
 
 /// <summary>
 /// Admin panel S14. Who may use Basket's admin family, <c>/api/v1/basket/admin/**</c>. A suite that only signs in as an
-/// admin cannot tell a permission policy from <c>RequireAuthorization()</c>, so every endpoint is also asked by a
-/// customer, and each permission by a token that holds it and no role at all.
+/// admin cannot tell a permission policy from <c>RequireAuthorization()</c>, and a customer beside them cannot show which
+/// permission it is: one holds everything, the other nothing. So every endpoint is also asked by a caller who holds exactly
+/// the permission it names, and by one who holds every permission <b>except</b> it.
+///
+/// <para>
+/// <see cref="ProtectedRoutes"/> is the single list everything here uses: the behavioural tests send each route, and
+/// <see cref="EveryAdminEndpoint_IsListedHere_WithItsPermission"/> checks it against the endpoints the app registered.
+/// </para>
 /// </summary>
 [TestFixture]
 [Category("Integration")]
 public class BasketAdminAuthorizationTests
 {
-    private const string Carts = "/api/v1/basket/admin/carts";
-    private const string Abandoned = "/api/v1/basket/admin/abandoned";
-    private const string DeadLetterDetails = "/api/v1/basket/admin/outbox/dead-letters/details";
+    private const string Replay = "POST /api/v1/basket/admin/outbox/dead-letters/replay";
 
     /// <summary>
-    /// Every endpoint under the admin prefix, with the policies it carries. A route added there without a line here fails
-    /// <see cref="EveryAdminEndpoint_IsListedHere_WithItsPolicies"/>, so one cannot ship on the owner-or-admin-read policy,
-    /// or on none. The two S7 outbox endpoints still ask for the <c>Admin</c> role.
+    /// Every endpoint under the admin prefix, with the one permission it asks for. A route added there without a line here
+    /// fails the structural test, so one cannot ship on the owner-or-read policy, or on none.
     /// </summary>
-    private static readonly Dictionary<string, string[]> ExpectedPolicies = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> ProtectedRoutes = new(StringComparer.Ordinal)
     {
-        ["GET /api/v1/basket/admin/carts"] = [EShopPermissions.BasketsRead],
-        ["GET /api/v1/basket/admin/abandoned"] = [EShopPermissions.BasketsRead],
-        ["GET /api/v1/basket/admin/outbox/dead-letters/details"] = [EShopPermissions.SystemManage],
-        ["GET /api/v1/basket/admin/outbox/dead-letters"] = ["Admin"],
-        ["POST /api/v1/basket/admin/outbox/dead-letters/replay"] = ["Admin"]
+        ["GET /api/v1/basket/admin/carts"] = EShopPermissions.BasketsRead,
+        ["GET /api/v1/basket/admin/abandoned"] = EShopPermissions.BasketsRead,
+        ["GET /api/v1/basket/admin/outbox/dead-letters/details"] = EShopPermissions.SystemManage,
+        ["GET /api/v1/basket/admin/outbox/dead-letters"] = EShopPermissions.SystemManage,
+        [Replay] = EShopPermissions.SystemManage
     };
+
+    private static IEnumerable<string> Routes => ProtectedRoutes.Keys;
 
     private BasketApiFactory _factory = null!;
 
@@ -44,87 +51,114 @@ public class BasketAdminAuthorizationTests
     [OneTimeTearDown]
     public void StopHost() => _factory.Dispose();
 
-    [TestCase(Carts)]
-    [TestCase(Abandoned)]
-    [TestCase(DeadLetterDetails)]
-    public async Task Anonymous_IsUnauthorized(string path)
+    /// <summary>One dead letter, so that a replay which ran would show.</summary>
+    [SetUp]
+    public async Task OneDeadLetter()
+    {
+        var database = _factory.Redis.GetDatabase();
+        await database.KeyDeleteAsync([BasketOutboxKeys.DeadLetter, BasketOutboxKeys.Pending]);
+        await database.ListLeftPushAsync(BasketOutboxKeys.DeadLetter, RedisOutboxMessage.Serialize(
+            new BasketCheckedOutEvent
+            {
+                EventId = Guid.NewGuid(),
+                UserId = "user-1",
+                ShippingAddress = "1 Main St/Apt 2, Springfield, IL 62701, US",
+                TotalPrice = 10m
+            },
+            correlationId: null));
+    }
+
+    [TestCaseSource(nameof(Routes))]
+    public async Task Anonymous_IsUnauthorized(string route)
     {
         using var anonymous = _factory.CreateClient();
 
-        (await anonymous.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        await AssertRefusedAsync(anonymous, route, HttpStatusCode.Unauthorized);
     }
 
-    [TestCase(Carts)]
-    [TestCase(Abandoned)]
-    [TestCase(DeadLetterDetails)]
-    public async Task ACustomer_IsForbidden(string path)
+    [TestCaseSource(nameof(Routes))]
+    public async Task ACustomer_IsForbidden(string route)
     {
         using var customer = _factory.CreateClientFor("user-1");
 
-        (await customer.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await AssertRefusedAsync(customer, route, HttpStatusCode.Forbidden);
     }
 
-    [TestCase(Carts)]
-    [TestCase(Abandoned)]
-    [TestCase(DeadLetterDetails)]
-    public async Task AnAdmin_IsAdmitted(string path)
+    /// <summary>For the outbox this caller holds <c>baskets.read</c>, and for the carts <c>system.manage</c>.</summary>
+    [TestCaseSource(nameof(Routes))]
+    public async Task ACallerWithEveryOtherPermission_IsForbidden(string route)
+    {
+        using var client = _factory.CreateClientWithPermissions(
+            "ops-3", [.. EShopPermissions.All.Where(p => p != ProtectedRoutes[route])]);
+
+        await AssertRefusedAsync(client, route, HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>
+    /// The caller a role check refuses: no <c>Admin</c>, only the permission. The role name has no bundle in the code, which
+    /// is how a role made in the admin panel reaches a service.
+    /// </summary>
+    [TestCaseSource(nameof(Routes))]
+    public async Task ACallerWithOnlyTheNamedPermission_IsServed(string route)
+    {
+        using var client = _factory.CreateClientInRole("ops-2", "NightOperator", ProtectedRoutes[route]);
+
+        await AssertServedAsync(client, route);
+    }
+
+    [TestCaseSource(nameof(Routes))]
+    public async Task AnAdmin_IsServed(string route)
     {
         using var admin = _factory.CreateClientFor("ops-1", isAdmin: true);
 
-        (await admin.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AssertServedAsync(admin, route);
     }
 
-    /// <summary>The carts are opened by <c>baskets.read</c> itself, not by the role that happens to bundle it.</summary>
-    [Test]
-    public async Task TheBasketReadPermission_OpensTheCarts_AndNotTheOutbox()
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string route)
     {
-        using var reader = _factory.CreateClientWithPermissions("support-1", EShopPermissions.BasketsRead);
-
-        (await reader.GetAsync(Carts)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await reader.GetAsync(Abandoned)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await reader.GetAsync(DeadLetterDetails)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var parts = route.Split(' ', 2);
+        using var request = new HttpRequestMessage(new HttpMethod(parts[0]), parts[1]);
+        return await client.SendAsync(request);
     }
 
-    [Test]
-    public async Task TheSystemPermission_OpensTheDeadLetters_AndNotTheCarts()
+    private Task<long> DeadLettersAsync() => _factory.Redis.GetDatabase().ListLengthAsync(BasketOutboxKeys.DeadLetter);
+
+    /// <summary>The status code alone would pass if the replay ran and only the response reported a refusal.</summary>
+    private async Task AssertRefusedAsync(HttpClient client, string route, HttpStatusCode expected)
     {
-        using var operatorClient = _factory.CreateClientWithPermissions("ops-2", EShopPermissions.SystemManage);
+        using var response = await SendAsync(client, route);
 
-        (await operatorClient.GetAsync(DeadLetterDetails)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await operatorClient.GetAsync(Carts)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(expected, $"{route} needs {ProtectedRoutes[route]}");
+        (await DeadLettersAsync()).Should().Be(1, "a refused request must replay nothing");
     }
 
-    [Test]
-    public async Task ADifferentPermission_OpensNothingHere()
+    private async Task AssertServedAsync(HttpClient client, string route)
     {
-        using var other = _factory.CreateClientWithPermissions("ops-3", EShopPermissions.OrdersRead);
+        using var response = await SendAsync(client, route);
 
-        (await other.GetAsync(Carts)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await other.GetAsync(DeadLetterDetails)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await DeadLettersAsync()).Should().Be(route == Replay ? 0 : 1, "the replay, and nothing else, empties the list");
     }
 
     [Test]
-    public void EveryAdminEndpoint_IsListedHere_WithItsPolicies()
+    public void EveryAdminEndpoint_IsListedHere_WithItsPermission()
     {
         var actual = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText?.StartsWith("/api/v1/basket/admin", StringComparison.Ordinal) == true)
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"])
-                .Select(method => (
-                    Route: $"{method} {e.RoutePattern.RawText!.TrimEnd('/')}",
-                    Policies: e.Metadata.GetOrderedMetadata<IAuthorizeData>()
-                        .Select(a => a.Policy)
-                        .OfType<string>()
-                        .Order(StringComparer.Ordinal)
-                        .ToArray())))
-            .ToDictionary(x => x.Route, x => x.Policies, StringComparer.Ordinal);
+                .Select(method => (Route: $"{method} {e.RoutePattern.RawText!.TrimEnd('/')}", e.Metadata)))
+            .ToDictionary(x => x.Route, x => x.Metadata, StringComparer.Ordinal);
 
-        actual.Keys.Should().BeEquivalentTo(ExpectedPolicies.Keys,
-            "an endpoint under /api/v1/basket/admin was added or removed — list it above with the policy it must carry");
+        actual.Keys.Should().BeEquivalentTo(ProtectedRoutes.Keys,
+            "an endpoint under /api/v1/basket/admin was added or removed — list it above with the permission it must ask for");
 
-        foreach (var (route, expected) in ExpectedPolicies)
+        foreach (var (route, permission) in ProtectedRoutes)
         {
-            actual[route].Should().Equal(expected, $"{route} carries the wrong policies");
+            // The whole list, not "contains": policies add up, so a second one would refuse a caller the first admits.
+            actual[route].GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy)
+                .Should().Equal([permission], $"{route} must carry exactly this policy");
+            actual[route].GetMetadata<IAllowAnonymous>().Should().BeNull($"{route} must not be anonymous");
         }
     }
 
