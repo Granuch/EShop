@@ -590,7 +590,9 @@ without permissions.
 [`GET /roles`](identity.md#get-apiv1roles) shows what each role holds, and
 [`PUT /roles/{id}/permissions`](identity.md#put-apiv1rolesidpermissions) changes it. A role can also be
 [created with its set](identity.md#post-apiv1roles). A write permission needs the read one of the same area
-(`payments.refund` needs `payments.read`; `roles.manage` needs `users.read`), and `system.manage` needs none.
+(`payments.refund` needs `payments.read`; `roles.manage` needs `users.read`), and `system.manage` needs none. No endpoint
+returns the vocabulary or this rule, so a client that edits roles keeps a copy of both. The admin panel's is in
+`ui/lib/admin/permissions.ts`, where a unit test compares it with the code.
 
 ### What an admin screen needs
 

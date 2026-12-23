@@ -96,7 +96,8 @@ public static class EShopPermissions
     /// <summary>
     /// Every permission. The registration source for <c>AddEShopPermissionPolicies()</c> and the
     /// definition of the <c>Admin</c> bundle, so a permission added above cannot be forgotten in
-    /// either place.
+    /// either place. The admin panel keeps its own copy, with a text for each, in <c>ui/lib/admin/permissions.ts</c>;
+    /// <c>AdminPanelPermissionsTests</c> fails until a new one is there too.
     /// </summary>
     public static readonly IReadOnlyList<string> All =
     [

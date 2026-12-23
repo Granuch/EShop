@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { listRoles } from "@/lib/admin/identity";
-import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
+import { PERMISSIONS, RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Role } from "@/lib/admin/types/identity";
 import { createRoleAction } from "./actions";
 import { CreateRoleForm } from "./roleForms";
@@ -43,7 +43,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
     <div className="space-y-6">
       <PageHeader
         title="Roles"
-        description="Admin holds every permission, and the operator roles hold a part of them. Roles created here do not grant any yet."
+        description="What someone may do here is the sum of their roles. Open a role to see or change its permissions and members."
       />
 
       {deleted && (
@@ -59,6 +59,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
               <TableRow>
                 <TableHead>Role</TableHead>
                 <TableHead>Description</TableHead>
+                <TableHead className="text-right">Permissions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -70,6 +71,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
                     </Link>
                   </TableCell>
                   <TableCell className="whitespace-normal text-muted-foreground">{role.description ?? "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{`${role.permissions.length} of ${PERMISSIONS.length}`}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -84,7 +86,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
               <CardTitle>New role</CardTitle>
             </CardHeader>
             <CardContent>
-              <CreateRoleForm action={createRoleAction} />
+              <CreateRoleForm action={createRoleAction} held={session.permissions} />
             </CardContent>
           </Card>
         )}

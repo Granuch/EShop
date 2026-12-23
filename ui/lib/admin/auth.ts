@@ -19,6 +19,8 @@ export interface AdminSession {
   firstName: string;
   lastName: string;
   permissions: Permission[];
+  /** Only for telling the operator that a role is their own. What they may do is `permissions`, never a role's name. */
+  roles: string[];
 }
 
 export type AdminSessionResult =
@@ -55,6 +57,7 @@ export const loadAdminSession = cache(async (): Promise<AdminSessionResult> => {
       firstName: profile.firstName,
       lastName: profile.lastName,
       permissions: (profile.permissions ?? []).filter(isPermission),
+      roles: profile.roles ?? [],
     },
   };
 });

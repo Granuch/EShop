@@ -87,7 +87,8 @@ the role names do not already say. The other components never ask Identity and n
 administrator's token and a customer's carry no `permission` claim. A stored value that is not in
 `EShopPermissions` is ignored.
 
-An administrator changes a role's set with `PUT /api/v1/roles/{id}/permissions`, or gives a new role one when creating it
+An administrator changes a role's set on the role's page in the admin panel, which calls
+`PUT /api/v1/roles/{id}/permissions`, or gives a new role one when creating it
 ([the contract](../01-overview/frontend/identity.md#put-apiv1rolesidpermissions)). The change is in each member's next
 token. An edit names the version of the role it is based on, so of two people who edit the same role the second gets a
 409, and their sets never mix.

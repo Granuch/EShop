@@ -49,6 +49,25 @@ The UI decides what to show by the `permissions` of the profile (`hasPermission`
 with a body says why, and the form shows it; one without a body to a user who holds the permission means that the access
 token is older than the change, and the page says how to get the new rights.
 
+### The role editor
+
+`/adminPanel/roles` creates roles and sets what they grant. Identity decides on every save; the page only avoids offering
+what it would refuse:
+
+- **Ticking a write ticks its read, and clearing a read clears its writes** (`withPermission` in
+  `lib/admin/permissions.ts`), because Identity refuses a write without its read.
+- **Boxes are locked** for permissions the operator does not hold. The whole role is locked, members included, when it
+  grants more than they hold; `Admin` and `User` never change.
+- **The boxes and the role's `version` always come from the same read.** If the stored set changes under an open page, the
+  form starts over with the new one. Never send old ticks with a new version: that would undo someone else's change
+  without the 409.
+- **An operator who takes a permission away from their own role is asked first**, unless another role of theirs grants it
+  too: they cannot give back what they no longer hold.
+
+The permissions, the read rules and the texts beside the boxes are a copy in `lib/admin/permissions.ts`, because no
+endpoint returns them. `AdminPanelPermissionsTests` (in the solution's BuildingBlocks unit tests) fails when the copy and
+`EShopPermissions` differ.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
