@@ -37,8 +37,8 @@ import type {
   UpdateProductRequest,
 } from "@/lib/admin/types/catalog";
 
-// Catalog's reads decide visibility by the Admin ROLE, not by a permission: without the role, drafts and deleted
-// categories are silently left out (catalog.md "Who sees what"). Writes answer 403 without it.
+// Catalog's public reads show drafts and deleted categories only to a caller with catalog.read; for anyone else they are
+// silently left out (catalog.md "Who sees what"). The admin reads and the writes answer 403 without their permission.
 
 /**
  * GET /api/v1/products. Counts against Catalog's `search` limit (30 / 60 s per client IP), which every user of this
@@ -55,19 +55,19 @@ export async function getLowStock(query: LowStockQuery): Promise<PagedResult<Pro
   return adminFetch<PagedResult<Product>>(buildAdminHref("/api/v1/admin/catalog/low-stock", { ...query }));
 }
 
-/** GET /api/v1/products/{id}. A draft is 404 for a caller without the Admin role; a deleted product for everyone. */
+/** GET /api/v1/products/{id}. A draft is 404 for a caller without catalog.read; a deleted product for everyone. */
 export async function getProduct(id: string): Promise<ProductDetails> {
   await requirePermission("catalog.read");
   return adminFetch<ProductDetails>(`/api/v1/products/${encodeURIComponent(id)}`);
 }
 
-/** GET /api/v1/categories: the whole tree; with the Admin role it includes deleted categories (isActive: false). */
+/** GET /api/v1/categories: the whole tree; with catalog.read it includes deleted categories (isActive: false). */
 export async function getCategoryTree(): Promise<Category[]> {
   await requirePermission("catalog.read");
   return adminFetch<Category[]>("/api/v1/categories");
 }
 
-// ---- Writes: every one needs catalog.write here and the Admin role at the service ----
+// ---- Writes: every one needs catalog.write ----
 
 function jsonBody(body: unknown): RequestInit {
   return { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } };
@@ -267,13 +267,13 @@ export async function exportProducts(query: ExportProductsQuery): Promise<Respon
 
 const categoryPath = (id: string, rest = "") => `/api/v1/categories/${encodeURIComponent(id)}${rest}`;
 
-/** GET /api/v1/categories/{id}: one LIVE category with its subtree (a deleted one is 404, for admins too). */
+/** GET /api/v1/categories/{id}: one LIVE category with its subtree (a deleted one is 404, for staff too). */
 export async function getCategory(id: string): Promise<Category> {
   await requirePermission("catalog.read");
   return adminFetch<Category>(categoryPath(id));
 }
 
-/** GET /api/v1/categories/{id}/products: the subtree's products by name, drafts included for the Admin role. */
+/** GET /api/v1/categories/{id}/products: the subtree's products by name, drafts included with catalog.read. */
 export async function getCategoryProducts(
   id: string,
   query: { pageNumber?: number; pageSize?: number },

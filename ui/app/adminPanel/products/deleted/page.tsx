@@ -20,7 +20,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { flattenCategories, getCategoryTree, listDeletedProducts } from "@/lib/admin/catalog";
 import { formatDate, formatMoney } from "@/lib/admin/format";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Product } from "@/lib/admin/types/catalog";
 import { restoreProductAction } from "../actions";
@@ -54,7 +54,7 @@ export default async function DeletedProductsPage({ searchParams }: PageProps<"/
     page = listResult.value;
   } else {
     const failure = classifyFailure(listResult.reason);
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.catalog} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw listResult.reason;
     problem = failure.message;
   }

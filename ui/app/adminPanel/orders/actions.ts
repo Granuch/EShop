@@ -46,7 +46,7 @@ export async function transitionOrderAction(orderId: string, transition: "ship" 
           : "The order changed in the meantime. Reload the page to see its current state.",
       };
     }
-    return toFormState(error, { fields: [], service: "ordering" });
+    return toFormState(error, { fields: [] });
   }
 
   revalidatePath(detailPath);
@@ -64,7 +64,7 @@ export async function addOrderNoteAction(orderId: string, _state: FormState, for
   try {
     await addOrderNote(orderId, { body: values.body });
   } catch (error) {
-    return toFormState(error, { fields: ["body"], service: "ordering", values });
+    return toFormState(error, { fields: ["body"], values });
   }
   revalidatePath(`${ORDERS_PATH}/${orderId}`);
   return { status: "ok", message: "Note added." };
@@ -89,7 +89,7 @@ export async function cancelOrderAction(orderId: string, _state: FormState, form
   try {
     await cancelOrder(orderId, { reason: values.reason });
   } catch (error) {
-    return conflictDetail(error, toFormState(error, { fields: ["reason"], service: "ordering", values }));
+    return conflictDetail(error, toFormState(error, { fields: ["reason"], values }));
   }
   revalidateOrder(orderId);
   return { status: "ok", message: "Order cancelled." };
@@ -113,7 +113,7 @@ export async function updateItemQuantityAction(
   try {
     await updateOrderItemQuantity(orderId, itemId, { quantity });
   } catch (error) {
-    return conflictDetail(error, toFormState(error, { fields: [], service: "ordering", values }));
+    return conflictDetail(error, toFormState(error, { fields: [], values }));
   }
   revalidateOrder(orderId);
   return { status: "ok", message: "Saved." };
@@ -125,7 +125,7 @@ export async function removeItemAction(orderId: string, itemId: string): Promise
   try {
     await removeOrderItem(orderId, itemId);
   } catch (error) {
-    return conflictDetail(error, toFormState(error, { fields: [], service: "ordering" }));
+    return conflictDetail(error, toFormState(error, { fields: [] }));
   }
   revalidateOrder(orderId);
   return { status: "ok", message: "Line removed." };
@@ -148,7 +148,6 @@ export async function addItemAction(orderId: string, _state: FormState, formData
       toFormState(error, {
         fields: ["productId", "quantity"],
         codeFields: { "Order.ProductUnavailable": "productId", DomainError: "productId" },
-        service: "ordering",
         values,
       }),
     );
@@ -166,7 +165,7 @@ export async function updateAddressAction(orderId: string, _state: FormState, fo
   try {
     await updateShippingAddress(orderId, values);
   } catch (error) {
-    return conflictDetail(error, toFormState(error, { fields: ADDRESS_FIELDS, service: "ordering", values }));
+    return conflictDetail(error, toFormState(error, { fields: ADDRESS_FIELDS, values }));
   }
   revalidateOrder(orderId);
   return { status: "ok", message: "Address saved." };

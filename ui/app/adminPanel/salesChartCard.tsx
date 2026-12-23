@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { classifyFailure } from "@/lib/admin/api";
 import { formatMoney } from "@/lib/admin/format";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { OrderStats } from "@/lib/admin/types/ordering";
 import { DAYS, loadOrderStats, statsWindow, windowDays } from "./dashboardData";
 
@@ -56,7 +56,7 @@ export default async function SalesChartCard() {
     const failure = classifyFailure(error);
     const message =
       failure?.kind === "forbidden"
-        ? `This account may not read order statistics. ${ADMIN_ROLE_HINTS.ordering}`
+        ? `This account may not read order statistics. ${RECENT_CHANGE_HINT}`
         : failure?.kind === "rateLimited" || failure?.kind === "invalid"
           ? failure.message
           : "The ordering service could not be reached.";

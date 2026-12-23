@@ -25,7 +25,7 @@ import type {
 } from "@/lib/admin/types/identity";
 
 // Identity's admin users surface checks permissions (users.read; writes users.read + users.manage; the role set
-// roles.manage). The roles endpoints still need the Admin ROLE (identity.md "Roles").
+// roles.manage), and so do the roles endpoints: users.read, and roles.manage as well for every write (identity.md "Roles").
 
 const user = (id: string, rest = "") => `/api/v1/admin/users/${encodeURIComponent(id)}${rest}`;
 
@@ -119,7 +119,7 @@ export async function setAdminUserRoles(id: string, body: SetUserRolesRequest): 
   await adminFetch<void>(user(id, "/roles"), { method: "PUT", ...jsonBody(body) });
 }
 
-// ---- Roles (/api/v1/roles): the Admin ROLE at Identity; gated here by roles.manage for writes ----
+// ---- Roles (/api/v1/roles): users.read, and roles.manage as well for writes ----
 
 const role = (id: string) => `/api/v1/roles/${encodeURIComponent(id)}`;
 const roleUsers = (roleName: string, rest = "") => `/api/v1/roles/${encodeURIComponent(roleName)}/users${rest}`;
@@ -136,7 +136,7 @@ export async function getRole(id: string): Promise<Role> {
   return adminFetch<Role>(role(id));
 }
 
-/** POST /api/v1/roles: a new role grants no permission (only Admin has a bundle). */
+/** POST /api/v1/roles: a new role grants no permission yet. */
 export async function createRole(body: CreateRoleRequest): Promise<Role> {
   await requirePermission("roles.manage");
   return adminFetch<Role>("/api/v1/roles", { method: "POST", ...jsonBody(body) });

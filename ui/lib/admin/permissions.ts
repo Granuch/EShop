@@ -48,17 +48,10 @@ export function visibleSections(permissions: readonly Permission[]): AdminSectio
   return ADMIN_SECTIONS.filter((section) => canSee(permissions, section));
 }
 
-/** Services whose admin endpoints still require the `Admin` role, not a permission (conventions §5). */
-export type RoleGatedService = "catalog" | "ordering" | "identity" | "payment" | "basket";
-
 /**
- * Shown when such a service answers 403 to a caller who holds the section's permission. When a service moves to
- * permissions, delete its entry here.
+ * Shown when a service answers a bare 403 to a caller whose profile holds the permission. The profile is read from
+ * Identity on every page, while the services go by the access token, which keeps the rights it was issued with for up
+ * to 15 minutes (conventions §5).
  */
-export const ADMIN_ROLE_HINTS: Record<RoleGatedService, string> = {
-  catalog: "The catalog service still requires the Admin role for this.",
-  ordering: "The ordering service still requires the Admin role for this.",
-  identity: "The identity service still requires the Admin role for this.",
-  payment: "The payment service still requires the Admin role for this.",
-  basket: "The basket service still requires the Admin role for this.",
-};
+export const RECENT_CHANGE_HINT =
+  "If your access was changed a moment ago, sign out and in again, or wait up to 15 minutes for it to take effect.";

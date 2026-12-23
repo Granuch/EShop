@@ -4,7 +4,7 @@ import { ShieldAlert } from "lucide-react";
 type AccessDeniedProps = {
   title?: string;
   message?: string;
-  /** Extra explanation, e.g. a service that still requires the Admin role (lib/admin/permissions.ts). */
+  /** Extra explanation, e.g. that a change of rights takes a while (lib/admin/permissions.ts). */
   hint?: string;
   /** The whole-page variant for an account with no admin access at all: links back to the shop. */
   fullPage?: boolean;

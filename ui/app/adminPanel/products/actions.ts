@@ -85,7 +85,6 @@ export async function createProductAction(_state: FormState, formData: FormData)
     return toFormState(error, {
       fields: ["name", "sku", "price", "stockQuantity", "categoryId", "description", "images"],
       codeFields: PRODUCT_CODE_FIELDS,
-      service: "catalog",
       values,
     });
   }
@@ -139,7 +138,6 @@ export async function updateProductAction(productId: string, _state: FormState, 
     return toFormState(error, {
       fields: EDIT_FIELDS,
       codeFields: PRODUCT_CODE_FIELDS,
-      service: "catalog",
       values,
     });
   }
@@ -154,7 +152,7 @@ export async function setPublishedAction(productId: string, published: boolean):
   try {
     await setPublished(productId, published);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   // The storefront's home page caches the product list for 60 s; this makes the change show at once.
   revalidateProduct(productId);
@@ -190,7 +188,7 @@ export async function adjustStockAction(productId: string, _state: FormState, fo
     } as AdjustStockRequest;
     ({ stockQuantity } = await adjustStock(productId, body));
   } catch (error) {
-    return toFormState(error, { fields: STOCK_FIELDS, service: "catalog", values });
+    return toFormState(error, { fields: STOCK_FIELDS, values });
   }
 
   revalidateProduct(productId);
@@ -203,7 +201,7 @@ export async function deleteProductAction(productId: string): Promise<FormState>
   try {
     await deleteProduct(productId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateProduct(productId);
   revalidatePath(DELETED_PATH);
@@ -232,7 +230,7 @@ export async function restoreProductAction(productId: string, categoryId?: strin
   try {
     await restoreProduct(productId);
   } catch (error) {
-    const state = toFormState(error, { fields: [], service: "catalog" });
+    const state = toFormState(error, { fields: [] });
     // The API's detail names the category's id and an API path: name the category and the screen instead.
     if (error instanceof ApiError && error.problem?.errorCode === "Product.CategoryNotActive") {
       return { ...state, message: await deletedCategoryMessage(categoryId) };
@@ -259,7 +257,7 @@ export async function setDiscountAction(productId: string, _state: FormState, fo
   try {
     await setDiscount(productId, { discountPrice });
   } catch (error) {
-    return toFormState(error, { fields: ["discountPrice"], service: "catalog", values });
+    return toFormState(error, { fields: ["discountPrice"], values });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Discount saved. Baskets are repriced shortly." };
@@ -271,7 +269,7 @@ export async function clearDiscountAction(productId: string): Promise<FormState>
   try {
     await clearDiscount(productId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Discount removed." };
@@ -289,7 +287,7 @@ export async function addImageAction(productId: string, _state: FormState, formD
     const displayOrder = images.reduce((max, image) => Math.max(max, image.displayOrder + 1), 0);
     await addImage(productId, { url: values.url, altText: values.altText || null, displayOrder });
   } catch (error) {
-    return toFormState(error, { fields: IMAGE_FIELDS, service: "catalog", values });
+    return toFormState(error, { fields: IMAGE_FIELDS, values });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Image added." };
@@ -307,7 +305,7 @@ export async function updateImageAction(
   try {
     await updateImage(productId, imageId, { url: values.url, altText: values.altText || null });
   } catch (error) {
-    return toFormState(error, { fields: IMAGE_FIELDS, service: "catalog", values });
+    return toFormState(error, { fields: IMAGE_FIELDS, values });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Image saved." };
@@ -319,7 +317,7 @@ export async function deleteImageAction(productId: string, imageId: string): Pro
   try {
     await deleteImage(productId, imageId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Image deleted." };
@@ -331,7 +329,7 @@ export async function setMainImageAction(productId: string, imageId: string): Pr
   try {
     await setMainImage(productId, imageId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Main image set." };
@@ -352,7 +350,7 @@ export async function moveImageAction(productId: string, imageId: string, offset
     [ids[from], ids[to]] = [ids[to], ids[from]];
     await reorderImages(productId, { imageIds: ids });
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateProduct(productId);
   return { status: "ok" };
@@ -369,7 +367,7 @@ export async function addAttributeAction(productId: string, _state: FormState, f
   try {
     await addAttribute(productId, { name: values.name, value: values.value });
   } catch (error) {
-    return toFormState(error, { fields: ATTRIBUTE_FIELDS, codeFields: ATTRIBUTE_CODE_FIELDS, service: "catalog", values });
+    return toFormState(error, { fields: ATTRIBUTE_FIELDS, codeFields: ATTRIBUTE_CODE_FIELDS, values });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Attribute added." };
@@ -387,7 +385,7 @@ export async function updateAttributeAction(
   try {
     await updateAttribute(productId, attributeId, { name: values.name, value: values.value });
   } catch (error) {
-    return toFormState(error, { fields: ATTRIBUTE_FIELDS, codeFields: ATTRIBUTE_CODE_FIELDS, service: "catalog", values });
+    return toFormState(error, { fields: ATTRIBUTE_FIELDS, codeFields: ATTRIBUTE_CODE_FIELDS, values });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Attribute saved." };
@@ -399,7 +397,7 @@ export async function deleteAttributeAction(productId: string, attributeId: stri
   try {
     await deleteAttribute(productId, attributeId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateProduct(productId);
   return { status: "ok", message: "Attribute removed." };
@@ -435,7 +433,7 @@ export async function replaceAttributesAction(productId: string, _state: FormSta
   try {
     await replaceAttributes(productId, { attributes });
   } catch (error) {
-    return toFormState(error, { fields: ["attributes"], service: "catalog", values });
+    return toFormState(error, { fields: ["attributes"], values });
   }
   revalidateProduct(productId);
   return { status: "ok", message: attributes.length === 0 ? "All attributes removed." : "Attributes saved." };

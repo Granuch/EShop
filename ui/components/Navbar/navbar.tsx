@@ -46,7 +46,7 @@ async function Navbar() {
                   <Wallet />
                   <span>My orders</span>
                 </DropdownMenuItem>
-                {session.roles.includes("Admin") && 
+                {session.permissions?.length > 0 &&
                 <DropdownMenuItem render={<Link href="/adminPanel" className="hover:cursor-pointer"></Link>}>
                   <LockKeyhole />
                   <span>Admin Panel</span>

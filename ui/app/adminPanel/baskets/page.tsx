@@ -12,6 +12,7 @@ import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { listAbandonedBaskets, listBaskets } from "@/lib/admin/basket";
 import { formatDateTime, formatMoney } from "@/lib/admin/format";
 import { buildAdminHref } from "@/lib/admin/href";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { AdminBasketPageDto } from "@/lib/admin/types/basket";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +46,7 @@ export default async function BasketsPage({ searchParams }: PageProps<"/adminPan
         : await listBaskets({ cursor, pageSize: PAGE_SIZE });
   } catch (error) {
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw error;
     // A stale or foreign cursor is a 400: offer the first page again.
     problem = failure.message;

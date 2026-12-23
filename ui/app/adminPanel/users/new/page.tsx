@@ -22,12 +22,16 @@ export default async function NewUserPage() {
   const session = await getAdminSession();
   if (!hasPermission(session, "users.manage")) return <AccessDenied />;
 
-  // The role list needs the Admin ROLE at Identity; without it the new account simply gets the default User role.
+  // Identity refuses a chosen role without roles.manage (403 Role.GrantNotAllowed), so the picker is shown only with it.
+  // Without the picker, or when the list cannot be loaded, the new account gets the default User role.
+  const canSetRoles = hasPermission(session, "roles.manage");
   let roles: string[] | null = null;
-  try {
-    roles = (await listRoles({ pageSize: 100 })).items.map((role) => role.name);
-  } catch (error) {
-    if (!classifyFailure(error)) throw error;
+  if (canSetRoles) {
+    try {
+      roles = (await listRoles({ pageSize: 100 })).items.map((role) => role.name);
+    } catch (error) {
+      if (!classifyFailure(error)) throw error;
+    }
   }
 
   return (
@@ -48,7 +52,7 @@ export default async function NewUserPage() {
         </BreadcrumbList>
       </Breadcrumb>
       <PageHeader title="New user" description="Creates an account on the user's behalf." />
-      <CreateUserForm action={createUserAction} roles={roles} />
+      <CreateUserForm action={createUserAction} roles={roles} canSetRoles={canSetRoles} />
     </div>
   );
 }

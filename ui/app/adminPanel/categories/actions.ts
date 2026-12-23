@@ -93,7 +93,7 @@ export async function moveCategoryOrderAction(parentId: string | null, categoryI
     [ids[from], ids[to]] = [ids[to], ids[from]];
     await reorderCategories({ parentCategoryId: parentId, categoryIds: ids });
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   revalidateCategories();
   return { status: "ok" };
@@ -113,7 +113,7 @@ export async function restoreCategoryAction(categoryId: string): Promise<FormSta
         message: `Its parent category${parent ? ` "${parent}"` : ""} is deleted. Restore the parent first, then this one.`,
       };
     }
-    return withDetail(error, toFormState(error, { fields: [], service: "catalog" }), "restore");
+    return withDetail(error, toFormState(error, { fields: [] }), "restore");
   }
   revalidateCategories();
   return { status: "ok", message: "Restored." };
@@ -149,7 +149,6 @@ export async function createCategoryAction(_state: FormState, formData: FormData
     return toFormState(error, {
       fields: FIELDS,
       codeFields: { "Category.SlugConflict": "slug", "Category.ParentNotFound": "parentCategoryId" },
-      service: "catalog",
       values,
     });
   }
@@ -181,7 +180,7 @@ export async function updateCategoryAction(categoryId: string, _state: FormState
       ...(displayOrder !== undefined ? { displayOrder } : {}),
     });
   } catch (error) {
-    return toFormState(error, { fields: EDIT_FIELDS, codeFields: { "Category.SlugConflict": "slug" }, service: "catalog", values });
+    return toFormState(error, { fields: EDIT_FIELDS, codeFields: { "Category.SlugConflict": "slug" }, values });
   }
   revalidateCategories();
   return { status: "ok", message: "Changes saved." };
@@ -196,7 +195,7 @@ export async function moveCategoryParentAction(categoryId: string, _state: FormS
   try {
     await moveCategory(categoryId, { newParentCategoryId: parent || null });
   } catch (error) {
-    return withDetail(error, toFormState(error, { fields: ["newParentCategoryId"], service: "catalog", values }), "move");
+    return withDetail(error, toFormState(error, { fields: ["newParentCategoryId"], values }), "move");
   }
   revalidateCategories();
   return { status: "ok", message: "Moved." };
@@ -208,7 +207,7 @@ export async function deleteCategoryAction(categoryId: string): Promise<FormStat
   try {
     await deleteCategory(categoryId);
   } catch (error) {
-    return withDetail(error, toFormState(error, { fields: [], service: "catalog" }), "delete");
+    return withDetail(error, toFormState(error, { fields: [] }), "delete");
   }
   revalidateCategories();
   redirect(CATEGORIES_PATH);

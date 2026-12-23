@@ -50,7 +50,7 @@ export async function settleSimulatorAction(paymentId: string, orderId: string):
   try {
     ({ status } = await settleWithSimulator({ orderId }));
   } catch (error) {
-    return withConflictDetail(error, toFormState(error, { fields: [], service: "payment" }));
+    return withConflictDetail(error, toFormState(error, { fields: [] }));
   }
   revalidatePayment(paymentId, orderId);
   redirect(`${PAYMENTS_PATH}/${paymentId}?done=${status === "Success" ? "simulated" : "simulatedFailed"}`);
@@ -63,7 +63,7 @@ export async function refundAction(paymentId: string, orderId: string, _state: F
   try {
     await refundPayment(paymentId, { reason: values.reason || null });
   } catch (error) {
-    return withConflictDetail(error, toFormState(error, { fields: ["reason"], service: "payment", values }));
+    return withConflictDetail(error, toFormState(error, { fields: ["reason"], values }));
   }
   revalidatePayment(paymentId, orderId);
   redirect(`${PAYMENTS_PATH}/${paymentId}?done=refunded`);

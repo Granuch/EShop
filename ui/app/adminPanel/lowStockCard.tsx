@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { classifyFailure } from "@/lib/admin/api";
 import { getLowStock } from "@/lib/admin/catalog";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Product } from "@/lib/admin/types/catalog";
 
@@ -47,7 +47,7 @@ export default async function LowStockCard() {
     const failure = classifyFailure(error);
     const message =
       failure?.kind === "forbidden"
-        ? `This account may not read stock levels. ${ADMIN_ROLE_HINTS.catalog}`
+        ? `This account may not read stock levels. ${RECENT_CHANGE_HINT}`
         : failure?.kind === "rateLimited" || failure?.kind === "invalid"
           ? failure.message
           : "The catalog service could not be reached.";

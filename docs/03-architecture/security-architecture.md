@@ -146,6 +146,9 @@ Refusals are ordinary results with an `errorCode`, and the audit trail records t
 - **A role change and a role deletion are not retroactive on an already-issued token.** It keeps the
   old roles until it expires, 15 minutes at most. Identity's own rules about accounts and roles do not
   rely on it (see "No self-promotion" above).
+- **The admin panel only mirrors these checks.** It shows a section, a form or the link to itself by the
+  `permissions` list of the profile, never by a role name, and every page and server action checks again
+  (`ui/lib/admin/auth.ts`). The decision is the service's.
 
 See [`docs/01-overview/frontend/conventions.md`](../01-overview/frontend/conventions.md#5-permissions-and-admin-access)
 for the full table of admin screens and the permission each needs.

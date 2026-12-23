@@ -10,7 +10,7 @@ import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { formatDateTime, formatMoney } from "@/lib/admin/format";
 import { buildAdminHref } from "@/lib/admin/href";
 import { listOrders } from "@/lib/admin/ordering";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Order } from "@/lib/admin/types/ordering";
 import { hasActiveFilters, ORDERS_PATH, parseOrderFilters, toLinkParams, toOrderListQuery } from "./filters";
@@ -38,7 +38,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/adminPane
     page = await listOrders(toOrderListQuery(filters));
   } catch (error) {
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.ordering} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw error;
     problem = failure.message;
   }

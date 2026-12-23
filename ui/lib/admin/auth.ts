@@ -18,7 +18,6 @@ export interface AdminSession {
   email: string;
   firstName: string;
   lastName: string;
-  roles: string[];
   permissions: Permission[];
 }
 
@@ -55,7 +54,6 @@ export const loadAdminSession = cache(async (): Promise<AdminSessionResult> => {
       email: profile.email,
       firstName: profile.firstName,
       lastName: profile.lastName,
-      roles: profile.roles ?? [],
       permissions: (profile.permissions ?? []).filter(isPermission),
     },
   };

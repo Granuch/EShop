@@ -3,21 +3,19 @@ import "server-only";
 import { ApiError } from "@/lib/admin/api";
 import { PermissionDeniedError } from "@/lib/admin/auth";
 import type { FormState } from "@/lib/admin/forms";
-import { ADMIN_ROLE_HINTS, type RoleGatedService } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 
 interface FormErrorOptions {
   /** The form's input names; an `errors` key whose first segment matches one lands on that field. */
   fields: readonly string[];
   /** errorCodes that belong to one field, e.g. { "Product.SkuConflict": "sku" }. */
   codeFields?: Record<string, string>;
-  /** For the 403 hint when the service still requires the Admin role. */
-  service?: RoleGatedService;
   values?: Record<string, string>;
 }
 
 /**
  * Turns a failed write into form state (PLAN §2.4): ValidationError keys onto their fields, `$` and unmatched keys
- * to the form, 403/429/409 to fixed messages, anything else to `detail` plus the traceId for support.
+ * to the form, 401/429 and a 403 without a body to fixed messages, anything else to `detail` plus the traceId for support.
  * Never throws, so an action always answers its form.
  */
 export function toFormState(error: unknown, options: FormErrorOptions): FormState {
@@ -32,10 +30,10 @@ export function toFormState(error: unknown, options: FormErrorOptions): FormStat
   switch (error.status) {
     case 401:
       return { ...base, message: "Your session has expired. Sign in again, then retry." };
-    case 403: {
-      const hint = options.service ? ` ${ADMIN_ROLE_HINTS[options.service]}` : "";
-      return { ...base, message: `This account may not do this.${hint}` };
-    }
+    case 403:
+      // A refusal with a body says why (Identity's User.HigherAccess, Role.GrantNotAllowed, Role.HigherAccess). One
+      // without a body comes from the permission check itself.
+      return { ...base, message: problem?.detail ?? `This account may not do this. ${RECENT_CHANGE_HINT}` };
     case 429:
       return { ...base, message: `Too many requests — try again in ${error.retryAfter ?? 60} s.` };
   }
@@ -59,6 +57,9 @@ export function toFormState(error: unknown, options: FormErrorOptions): FormStat
   if (problem && field) {
     return { ...base, fieldErrors: { [field]: [problem.detail ?? problem.errorCode] }, message: "Check the highlighted fields." };
   }
+
+  // Not a stale page: reloading changes nothing, and `detail` says what to do instead.
+  if (problem?.errorCode === "User.LastAdministrator" && problem.detail) return { ...base, message: problem.detail };
 
   if (error.status === 409) {
     return {

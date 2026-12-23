@@ -20,8 +20,8 @@ import type {
   UserOrdersQuery,
 } from "@/lib/admin/types/ordering";
 
-// Every admin endpoint here needs the Admin ROLE at Ordering (RequireRole, not a permission): a caller with
-// orders.read but without the role gets an empty 403 from the service (ordering.md "Admin panel").
+// Ordering checks the same permissions: orders.read for the reads, orders.write for the changes. An order's owner needs
+// neither for their own order (ordering.md "Admin panel").
 
 const order = (id: string) => `/api/v1/orders/${encodeURIComponent(id)}`;
 
@@ -37,7 +37,7 @@ export async function getOrderStats(query: OrderStatsQuery): Promise<OrderStats>
   return adminFetch<OrderStats>(buildAdminHref("/api/v1/orders/stats", { ...query }));
 }
 
-/** GET /api/v1/orders/{id}. 404 Order.NotFound for an admin; `items` come in no defined order. */
+/** GET /api/v1/orders/{id}. 404 Order.NotFound for an unknown id; `items` come in no defined order. */
 export async function getOrder(id: string): Promise<Order> {
   await requirePermission("orders.read");
   return adminFetch<Order>(order(id));
@@ -73,7 +73,7 @@ export async function transitionOrder(id: string, transition: "ship" | "deliver"
   await adminFetch<void>(`${order(id)}/${transition}`, { method: "POST" });
 }
 
-// ---- Owner-or-admin writes: Pending only for items and cancel; Pending or Paid for the address ----
+// ---- Writes the owner may make too: Pending only for items and cancel; Pending or Paid for the address ----
 
 function jsonBody(body: unknown): RequestInit {
   return { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } };

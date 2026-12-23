@@ -7,7 +7,8 @@ import { getAdminSession } from "@/lib/admin/auth";
 import { readFields, type FormState } from "@/lib/admin/forms";
 import { addRoleUser, createRole, deleteRole, listAdminUsers, removeRoleUser, updateRole } from "@/lib/admin/identity";
 
-// Role writes: roles.manage here, the Admin ROLE at Identity (hence the "identity" 403 hint).
+// Role writes: users.read and roles.manage, here and at Identity. Identity also refuses to give or change a role that
+// carries more than the caller holds (403 with a reason, shown on the form).
 
 const ROLES_PATH = "/adminPanel/roles";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,12 +37,11 @@ export async function createRoleAction(_state: FormState, formData: FormData): P
     return toFormState(error, {
       fields: ["name", "description"],
       codeFields: { "Role.Exists": "name" },
-      service: "identity",
       values,
     });
   }
   revalidateRoles();
-  return { status: "ok", message: `Role "${values.name}" created. It grants no permission: only Admin has a bundle.` };
+  return { status: "ok", message: `Role "${values.name}" created. It does not grant any permission yet.` };
 }
 
 /** PUT /roles/{id}: replaces the description; an empty field clears it. */
@@ -51,7 +51,7 @@ export async function updateRoleAction(roleId: string, _state: FormState, formDa
   try {
     await updateRole(roleId, { description: values.description || null });
   } catch (error) {
-    return toFormState(error, { fields: ["description"], service: "identity", values });
+    return toFormState(error, { fields: ["description"], values });
   }
   revalidateRoles(roleId);
   return { status: "ok", message: values.description ? "Description saved." : "Description cleared." };
@@ -63,7 +63,7 @@ export async function deleteRoleAction(roleId: string): Promise<FormState> {
   try {
     await deleteRole(roleId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "identity" });
+    return toFormState(error, { fields: [] });
   }
   revalidateRoles(roleId);
   redirect(`${ROLES_PATH}?deleted=1`);
@@ -87,7 +87,7 @@ export async function addMemberAction(roleId: string, roleName: string, _state: 
     await addRoleUser(roleName, user.id);
   } catch (error) {
     // 400 Role.AddUserFailed: "User already in role '…'."
-    return toFormState(error, { fields: ["email"], codeFields: { "Role.AddUserFailed": "email" }, service: "identity", values });
+    return toFormState(error, { fields: ["email"], codeFields: { "Role.AddUserFailed": "email" }, values });
   }
   revalidateRoles(roleId);
   return { status: "ok", message: `${values.email} added.` };
@@ -103,7 +103,7 @@ export async function removeMemberAction(roleId: string, roleName: string, userI
   try {
     await removeRoleUser(roleName, userId);
   } catch (error) {
-    return toFormState(error, { fields: [], service: "identity" });
+    return toFormState(error, { fields: [] });
   }
   revalidateRoles(roleId);
   return { status: "ok", message: "Removed." };

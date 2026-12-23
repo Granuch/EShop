@@ -15,7 +15,7 @@ export async function replayDeadLettersAction(): Promise<FormState> {
   try {
     ({ replayed } = await replayDeadLetters());
   } catch (error) {
-    return toFormState(error, { fields: [], service: "basket" });
+    return toFormState(error, { fields: [] });
   }
   revalidatePath("/adminPanel/baskets/outbox");
   redirect(`/adminPanel/baskets/outbox?replayed=${replayed}`);

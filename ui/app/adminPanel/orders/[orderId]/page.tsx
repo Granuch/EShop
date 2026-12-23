@@ -24,7 +24,7 @@ import { getAdminUser } from "@/lib/admin/identity";
 import { listProducts } from "@/lib/admin/catalog";
 import { getOrder, getOrderHistory, getOrderNotes, listUserOrders } from "@/lib/admin/ordering";
 import { listPayments } from "@/lib/admin/payment";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { AdminUserDetails } from "@/lib/admin/types/identity";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Order, OrderStatusHistoryEntry } from "@/lib/admin/types/ordering";
@@ -189,7 +189,7 @@ export default async function OrderDetailsPage({ params }: PageProps<"/adminPane
   if (orderResult.status === "rejected") {
     const failure = classifyFailure(orderResult.reason);
     if (failure?.kind === "notFound") notFound();
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.ordering} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind === "rateLimited") {
       return (
         <Alert variant="destructive" role="alert">

@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { listRoles } from "@/lib/admin/identity";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Role } from "@/lib/admin/types/identity";
 import { createRoleAction } from "./actions";
 import { CreateRoleForm } from "./roleForms";
@@ -27,7 +27,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
     total = page.totalCount;
   } catch (error) {
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.identity} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind === "rateLimited") {
       return (
         <Alert variant="destructive" role="alert">
@@ -41,7 +41,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Roles" description="Only Admin grants permissions; other roles are labels for now." />
+      <PageHeader title="Roles" description="Admin holds every permission. Roles created here do not grant any yet." />
 
       {deleted && (
         <Alert role="status">

@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { classifyFailure } from "@/lib/admin/api";
 import { getAdminUserStats } from "@/lib/admin/identity";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { AdminUserStats } from "@/lib/admin/types/identity";
 import { DAYS, statsWindow } from "./dashboardData";
 
@@ -53,7 +53,7 @@ export default async function CustomersCard() {
     const failure = classifyFailure(error);
     const message =
       failure?.kind === "forbidden"
-        ? `This account may not read user statistics. ${ADMIN_ROLE_HINTS.identity}`
+        ? `This account may not read user statistics. ${RECENT_CHANGE_HINT}`
         : failure?.kind === "rateLimited" || failure?.kind === "invalid"
           ? failure.message
           : "The identity service could not be reached.";

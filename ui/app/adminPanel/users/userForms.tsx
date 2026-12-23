@@ -59,7 +59,7 @@ function RolePicker({ roles, checked }: { roles: string[]; checked: string[] }) 
 }
 
 /** New account. An empty password makes it an invite: the user gets an email to set one. */
-export function CreateUserForm({ action, roles }: { action: Action; roles: string[] | null }) {
+export function CreateUserForm({ action, roles, canSetRoles }: { action: Action; roles: string[] | null; canSetRoles: boolean }) {
   const form = useForm(action);
   return (
     <form key={formKey(form.state)} action={form.formAction} className="max-w-2xl space-y-4" aria-label="New user">
@@ -84,7 +84,11 @@ export function CreateUserForm({ action, roles }: { action: Action; roles: strin
           <RolePicker roles={roles} checked={["User"]} />
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">The role list is unavailable; the account gets the User role.</p>
+        <p className="text-xs text-muted-foreground">
+          {canSetRoles
+            ? "The role list is unavailable; the account gets the User role."
+            : "The account gets the User role. Choosing other roles needs the roles.manage permission."}
+        </p>
       )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="emailConfirmed" className="size-4 accent-primary" />
@@ -151,13 +155,13 @@ export function EmailForm({ action, email }: { action: Action; email: string }) 
   );
 }
 
-/** Replaces the whole set; none ticked removes every role. Only Admin grants permissions today. */
+/** Replaces the whole set; none ticked removes every role. */
 export function RolesForm({ action, roles, current }: { action: Action; roles: string[]; current: string[] }) {
   const form = useForm(action);
   return (
     <form key={formKey(form.state)} action={form.formAction} className="space-y-3" aria-label="Edit roles">
       <RolePicker roles={roles} checked={current} />
-      <p className="text-xs text-muted-foreground">New tokens carry the change at once; issued ones keep the old roles until they expire.</p>
+      <p className="text-xs text-muted-foreground">The user gets the change within 15 minutes, or at once after signing in again.</p>
       <FormMessage state={form.state} />
       <Button type="submit" variant="outline" disabled={form.pending}>
         {form.pending ? "Saving…" : "Save roles"}

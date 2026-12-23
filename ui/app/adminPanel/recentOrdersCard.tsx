@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { classifyFailure } from "@/lib/admin/api";
 import { formatDateTime, formatMoney } from "@/lib/admin/format";
 import { listOrders } from "@/lib/admin/ordering";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Order } from "@/lib/admin/types/ordering";
 
@@ -55,7 +55,7 @@ export default async function RecentOrdersCard() {
     const failure = classifyFailure(error);
     const message =
       failure?.kind === "forbidden"
-        ? `This account may not read orders. ${ADMIN_ROLE_HINTS.ordering}`
+        ? `This account may not read orders. ${RECENT_CHANGE_HINT}`
         : failure?.kind === "rateLimited" || failure?.kind === "invalid"
           ? failure.message
           : "The ordering service could not be reached.";

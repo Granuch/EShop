@@ -12,6 +12,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { formatDateTime, startOfDayUtc } from "@/lib/admin/format";
 import { buildAdminHref } from "@/lib/admin/href";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import { getAuditLog } from "@/lib/admin/platform";
 import type { AuditLogEntry, AuditLogPage, AuditOutcome, AuditService } from "@/lib/admin/types/platform";
 import { cn } from "@/lib/utils";
@@ -113,7 +114,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/adminPanel
     });
   } catch (error) {
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw error;
     problem = failure.message;
   }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, Info, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Plus, Trash2, Upload } from "lucide-react";
 import AccessDenied from "@/components/Admin/accessDenied";
 import PageHeader from "@/components/Admin/pageHeader";
 import Pager from "@/components/Admin/pager";
@@ -13,7 +13,7 @@ import { flattenCategories, getCategoryTree, listProducts, toCategoryChoices, ty
 import { formatDate, formatMoney } from "@/lib/admin/format";
 import { buildAdminHref } from "@/lib/admin/href";
 import { cn } from "@/lib/utils";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Product } from "@/lib/admin/types/catalog";
 import { hasActiveFilters, parseProductFilters, PRODUCTS_PATH, toLinkParams, toProductListQuery } from "./filters";
@@ -57,7 +57,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/adminPa
     page = listResult.value;
   } else {
     const failure = classifyFailure(listResult.reason);
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.catalog} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw listResult.reason;
     problem = failure.message;
   }
@@ -106,15 +106,6 @@ export default async function ProductsPage({ searchParams }: PageProps<"/adminPa
           </Link>
         )}
       </PageHeader>
-
-      {!session.roles.includes("Admin") && (
-        <Alert>
-          <Info aria-hidden />
-          <AlertDescription>
-            Drafts are visible only to the Admin role, so this list may be missing unpublished products.
-          </AlertDescription>
-        </Alert>
-      )}
 
       <ProductFilters filters={filters} categories={categories} />
 

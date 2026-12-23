@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { getRole, listRoleUsers } from "@/lib/admin/identity";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Role } from "@/lib/admin/types/identity";
 import { addMemberAction, deleteRoleAction, removeMemberAction, updateRoleAction } from "../actions";
 import { AddMemberForm, DescriptionForm } from "../roleForms";
@@ -48,7 +48,7 @@ export default async function RolePage({ params, searchParams }: PageProps<"/adm
   } catch (error) {
     const failure = classifyFailure(error);
     if (failure?.kind === "notFound") notFound();
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.identity} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw error;
   }
 
@@ -104,8 +104,8 @@ export default async function RolePage({ params, searchParams }: PageProps<"/adm
       {isAdminRole && (
         <Alert>
           <AlertDescription>
-            Admin holds every permission. Members get the whole admin panel; changes reach a member at their next
-            sign-in or token refresh.
+            Admin holds every permission, so its members get the whole admin panel. A change reaches a member within 15
+            minutes, or at once after they sign in again.
           </AlertDescription>
         </Alert>
       )}
@@ -157,7 +157,7 @@ export default async function RolePage({ params, searchParams }: PageProps<"/adm
                                 isAdminRole
                                   ? {
                                       title: `Remove ${member.email} from Admin?`,
-                                      description: "They lose every admin permission at their next token refresh.",
+                                      description: "They lose every admin permission within 15 minutes.",
                                       confirmLabel: "Remove",
                                     }
                                   : undefined
