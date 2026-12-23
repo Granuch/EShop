@@ -40,7 +40,7 @@ public record GetNewestProductsQuery : IRequest<Result<CursorPagedResult<Product
     public decimal? MaxPrice { get; init; }
 
     /// <summary>
-    /// D1 / H5a. <b>Overwritten server-side by the endpoint from the caller's role</b> — see
+    /// D1 / H5a. <b>Overwritten server-side by the endpoint from the caller's permissions</b> — see
     /// <c>GetProductsQuery.IncludeUnpublished</c>. Bound like every other property here, so without
     /// that overwrite <c>?IncludeUnpublished=true</c> would expose drafts.
     /// </summary>

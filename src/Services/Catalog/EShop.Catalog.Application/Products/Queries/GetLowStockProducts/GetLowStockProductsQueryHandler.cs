@@ -26,7 +26,7 @@ public class GetLowStockProductsQueryHandler
             MinPrice: null,
             MaxPrice: null,
             // Admin read: a draft that is out of stock is exactly what needs seeing before it is
-            // published. The endpoint's Admin policy is what makes this safe.
+            // published. The endpoint's catalog.read policy is what makes this safe.
             IncludeUnpublished: true,
             StockBelow: request.EffectiveThreshold);
 

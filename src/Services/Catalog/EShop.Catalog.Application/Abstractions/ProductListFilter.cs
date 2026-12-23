@@ -19,7 +19,7 @@ namespace EShop.Catalog.Application.Abstractions;
 /// </param>
 /// <param name="IncludeUnpublished">
 /// D1 / H5a. False restricts the result to <c>ProductStatus.Active</c>. Deliberately has no
-/// default: set it from the caller's role at the endpoint, never from a bound request property.
+/// default: set it from the caller's permissions at the endpoint, never from a bound request property.
 /// </param>
 /// <param name="Status">
 /// Admin panel S4. Narrows to one <c>ProductStatus</c>. It <b>ANDs with</b>
@@ -39,7 +39,7 @@ namespace EShop.Catalog.Application.Abstractions;
 /// Admin panel S4. Lifts the <c>!IsDeleted</c> global query filter <b>and</b> restricts the result
 /// to soft-deleted products — one flag rather than a pair, because "lift the filter" and "show only
 /// deleted" are never wanted separately here and two booleans would have a meaningless fourth
-/// combination. <b>Admin-only, and set at the endpoint</b> like
+/// combination. <b>Staff only, and set at the endpoint</b> like
 /// <paramref name="IncludeUnpublished"/> — never from a bound request property.
 /// </param>
 /// <remarks>

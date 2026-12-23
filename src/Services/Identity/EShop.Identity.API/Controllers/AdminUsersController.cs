@@ -35,7 +35,7 @@ namespace EShop.Identity.API.Controllers;
 /// <b>Guarded by the <c>users.read</c> PERMISSION policy, not by a role — the first production use
 /// of the S1 vocabulary.</b> Identity has no <c>"Admin"</c> policy at all (its only named policy is
 /// <c>InternalService</c>, for service-to-service calls carrying an API key and no user), so
-/// copying Catalog's <c>RequireAuthorization("Admin")</c> here would have thrown
+/// copying another service's <c>RequireAuthorization("Admin")</c> here would have thrown
 /// <c>The AuthorizationPolicy named: 'Admin' was not found</c> at the first request. S1's
 /// <c>AddEShopPermissions()</c> registers one policy per permission and the <c>Admin</c> role
 /// bundles every one of them, so an existing admin token satisfies this unchanged while the

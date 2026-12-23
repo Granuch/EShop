@@ -183,15 +183,9 @@ try
     // Identity booted Catalog cleanly on the same shared key.
     builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    // Add Authorization
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, and nothing here asks for a role. An endpoint that changes the catalog
+    // needs catalog.write; one that reads what the public cannot see needs catalog.read. An Admin token carries every
+    // permission through its bundle.
     builder.Services.AddEShopPermissions();
 
     // Add CORS. L27: the shared CorsOriginGuard, as Identity and Basket use, replacing a hand-rolled

@@ -12,7 +12,7 @@ public record GetCategoriesQuery : IRequest<Result<List<CategoryDto>>>, ICacheab
 {
     /// <summary>
     /// A4 (Admin panel S5). Whether deactivated categories are included. <b>Set server-side by the
-    /// endpoint from the caller's role — never trust the bound value</b>, exactly as
+    /// endpoint from the caller's permissions — never trust the bound value</b>, exactly as
     /// <c>GetProductsQuery.IncludeUnpublished</c> is.
     /// </summary>
     /// <remarks>

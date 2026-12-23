@@ -149,7 +149,7 @@ public class NewestProductsPaginationTests : AuthenticatedIntegrationTestBase
     [Test]
     public async Task AnAnonymousCaller_CannotAskForUnpublishedProducts()
     {
-        // The endpoint overwrites IncludeUnpublished from the caller's role after binding. Without
+        // The endpoint overwrites IncludeUnpublished from the caller's permissions after binding. Without
         // that overwrite this query string would hand an anonymous caller the drafts.
         var (categoryId, drafts) = await SeedCategoryAsync(2, publish: false);
         var url = PageUrl(categoryId, 10) + "&IncludeUnpublished=true";

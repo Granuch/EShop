@@ -63,43 +63,43 @@ Legend: **Aud** = audience (Storefront / Admin panel / Internal, not callable by
 | GET | `/api/v1/products` | anon | anon (admin sees drafts), rl `search` | Storefront | [link](catalog.md#get-apiv1products) |
 | GET | `/api/v1/products/newest` | anon | anon (admin sees drafts), rl `search` | Storefront | [link](catalog.md#get-apiv1productsnewest) |
 | GET | `/api/v1/products/{id}` | anon | anon (admin sees drafts) | Storefront | [link](catalog.md#get-apiv1productsid) |
-| GET | `/api/v1/products/deleted` | AdminArea | R:Admin | Admin | [link](catalog.md#get-apiv1productsdeleted) |
-| POST | `/api/v1/products` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1products) |
-| PUT | `/api/v1/products/{id}` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsid) |
-| DELETE | `/api/v1/products/{id}` | AdminArea | R:Admin | Admin | [link](catalog.md#delete-apiv1productsid) |
-| POST | `/api/v1/products/{id}/restore` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1productsidrestore) |
-| PATCH | `/api/v1/products/{id}/stock` | AdminArea | R:Admin | Admin | [link](catalog.md#patch-apiv1productsidstock) |
-| POST | `/api/v1/products/{id}/publish` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1productsidpublish) |
-| POST | `/api/v1/products/{id}/unpublish` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1productsidunpublish) |
-| PUT | `/api/v1/products/{id}/discount` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsiddiscount) |
-| DELETE | `/api/v1/products/{id}/discount` | AdminArea | R:Admin | Admin | [link](catalog.md#delete-apiv1productsiddiscount) |
-| POST | `/api/v1/products/{id}/images` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1productsidimages) |
-| PUT | `/api/v1/products/{id}/images/reorder` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsidimagesreorder) |
-| PUT | `/api/v1/products/{id}/images/{imageId}` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsidimagesimageid) |
-| DELETE | `/api/v1/products/{id}/images/{imageId}` | AdminArea | R:Admin | Admin | [link](catalog.md#delete-apiv1productsidimagesimageid) |
-| PUT | `/api/v1/products/{id}/images/{imageId}/main` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsidimagesimageidmain) |
-| POST | `/api/v1/products/{id}/attributes` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1productsidattributes) |
-| PUT | `/api/v1/products/{id}/attributes` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsidattributes) |
-| PUT | `/api/v1/products/{id}/attributes/{attributeId}` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1productsidattributesattributeid) |
-| DELETE | `/api/v1/products/{id}/attributes/{attributeId}` | AdminArea | R:Admin | Admin | [link](catalog.md#delete-apiv1productsidattributesattributeid) |
+| GET | `/api/v1/products/deleted` | AdminArea | p:catalog.read | Admin | [link](catalog.md#get-apiv1productsdeleted) |
+| POST | `/api/v1/products` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1products) |
+| PUT | `/api/v1/products/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsid) |
+| DELETE | `/api/v1/products/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1productsid) |
+| POST | `/api/v1/products/{id}/restore` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1productsidrestore) |
+| PATCH | `/api/v1/products/{id}/stock` | AdminArea | p:catalog.write | Admin | [link](catalog.md#patch-apiv1productsidstock) |
+| POST | `/api/v1/products/{id}/publish` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1productsidpublish) |
+| POST | `/api/v1/products/{id}/unpublish` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1productsidunpublish) |
+| PUT | `/api/v1/products/{id}/discount` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsiddiscount) |
+| DELETE | `/api/v1/products/{id}/discount` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1productsiddiscount) |
+| POST | `/api/v1/products/{id}/images` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1productsidimages) |
+| PUT | `/api/v1/products/{id}/images/reorder` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidimagesreorder) |
+| PUT | `/api/v1/products/{id}/images/{imageId}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidimagesimageid) |
+| DELETE | `/api/v1/products/{id}/images/{imageId}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1productsidimagesimageid) |
+| PUT | `/api/v1/products/{id}/images/{imageId}/main` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidimagesimageidmain) |
+| POST | `/api/v1/products/{id}/attributes` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1productsidattributes) |
+| PUT | `/api/v1/products/{id}/attributes` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidattributes) |
+| PUT | `/api/v1/products/{id}/attributes/{attributeId}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1productsidattributesattributeid) |
+| DELETE | `/api/v1/products/{id}/attributes/{attributeId}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1productsidattributesattributeid) |
 | GET | `/api/v1/categories` | anon | anon (admin sees inactive) | Storefront | [link](catalog.md#get-apiv1categories) |
 | GET | `/api/v1/categories/{id}` | anon | anon | Storefront | [link](catalog.md#get-apiv1categoriesid) |
 | GET | `/api/v1/categories/{id}/products` | anon | anon (admin sees drafts) | Storefront | [link](catalog.md#get-apiv1categoriesidproducts) |
-| POST | `/api/v1/categories` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1categories) |
-| PUT | `/api/v1/categories/{id}` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1categoriesid) |
-| DELETE | `/api/v1/categories/{id}` | AdminArea | R:Admin | Admin | [link](catalog.md#delete-apiv1categoriesid) |
-| PUT | `/api/v1/categories/{id}/parent` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1categoriesidparent) |
-| POST | `/api/v1/categories/{id}/restore` | AdminArea | R:Admin | Admin | [link](catalog.md#post-apiv1categoriesidrestore) |
-| PUT | `/api/v1/categories/reorder` | AdminArea | R:Admin | Admin | [link](catalog.md#put-apiv1categoriesreorder) |
-| GET | `/api/v1/categories/{id}/stats` | AdminArea | R:Admin | Admin | [link](catalog.md#category-statistics) |
-| POST | `/api/v1/products/bulk/publish` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
-| POST | `/api/v1/products/bulk/unpublish` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
-| POST | `/api/v1/products/bulk/delete` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
-| POST | `/api/v1/products/bulk/category` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
-| POST | `/api/v1/products/bulk/price` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
-| POST | `/api/v1/products/import` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#product-import) |
-| GET | `/api/v1/products/export` | AdminArea | R:Admin, rl `bulk` | Admin | [link](catalog.md#product-export) |
-| GET | `/api/v1/admin/catalog/low-stock` | AdminArea | R:Admin | Admin | [link](catalog.md#low-stock) |
+| POST | `/api/v1/categories` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1categories) |
+| PUT | `/api/v1/categories/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1categoriesid) |
+| DELETE | `/api/v1/categories/{id}` | AdminArea | p:catalog.write | Admin | [link](catalog.md#delete-apiv1categoriesid) |
+| PUT | `/api/v1/categories/{id}/parent` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1categoriesidparent) |
+| POST | `/api/v1/categories/{id}/restore` | AdminArea | p:catalog.write | Admin | [link](catalog.md#post-apiv1categoriesidrestore) |
+| PUT | `/api/v1/categories/reorder` | AdminArea | p:catalog.write | Admin | [link](catalog.md#put-apiv1categoriesreorder) |
+| GET | `/api/v1/categories/{id}/stats` | AdminArea | p:catalog.read | Admin | [link](catalog.md#category-statistics) |
+| POST | `/api/v1/products/bulk/publish` | AdminArea | p:catalog.write, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
+| POST | `/api/v1/products/bulk/unpublish` | AdminArea | p:catalog.write, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
+| POST | `/api/v1/products/bulk/delete` | AdminArea | p:catalog.write, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
+| POST | `/api/v1/products/bulk/category` | AdminArea | p:catalog.write, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
+| POST | `/api/v1/products/bulk/price` | AdminArea | p:catalog.write, rl `bulk` | Admin | [link](catalog.md#bulk-product-actions) |
+| POST | `/api/v1/products/import` | AdminArea | p:catalog.write, rl `bulk` | Admin | [link](catalog.md#product-import) |
+| GET | `/api/v1/products/export` | AdminArea | p:catalog.read, rl `bulk` | Admin | [link](catalog.md#product-export) |
+| GET | `/api/v1/admin/catalog/low-stock` | AdminArea | p:catalog.read | Admin | [link](catalog.md#low-stock) |
 | POST | `/api/v1/admin/cache/invalidate` | AdminArea | p:system.manage | Admin | [link](catalog.md#cache) |
 | GET | `/api/v1/admin/audit` | — | p:audit.read | Internal | [link](catalog.md#not-callable-by-clients) |
 

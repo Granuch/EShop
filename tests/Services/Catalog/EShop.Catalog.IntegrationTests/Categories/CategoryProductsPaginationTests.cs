@@ -45,7 +45,7 @@ public class CategoryProductsPaginationTests : AuthenticatedIntegrationTestBase
         => await PageAsync(Client, categoryId, pageNumber, pageSize);
 
     /// <summary>
-    /// Admin panel S5 (#54) made this endpoint's result depend on the caller's role, so a test that
+    /// Admin panel S5 (#54) made this endpoint's result depend on the caller's permissions, so a test that
     /// means the public view has to pass a second client. Nulling
     /// <c>Client.DefaultRequestHeaders.Authorization</c> would not do it — HttpClient merges its
     /// default headers into any request that lacks them.

@@ -261,12 +261,12 @@ sequenceDiagram
     participant CACHE as Redis
 
     A->>GW: PUT /api/v1/products/{id} { …fields }
-    GW->>CAT: (proxied, Admin role)
+    GW->>CAT: (proxied, catalog.write)
     CAT->>CACHE: evict products:list family, this product's detail key
     CAT-->>A: 204
 
     A->>GW: PATCH /api/v1/products/{id}/stock { delta | absolute }
-    GW->>CAT: (proxied, Admin role)
+    GW->>CAT: (proxied, catalog.write)
     CAT-->>A: 200 ProductStockResponse
 
     Note over A,CAT: The storefront's own next read is never stale —<br/>the write evicts the cache before answering.
@@ -308,17 +308,17 @@ sequenceDiagram
     participant CAT as Catalog
 
     A->>GW: POST /api/v1/products/bulk/{publish|unpublish|delete|category|price}
-    GW->>CAT: (proxied, Admin role, rate limit "bulk")
+    GW->>CAT: (proxied, catalog.write, rate limit "bulk")
     CAT-->>A: 200 BulkProductReport { requested, succeeded, failed, items[] }
     Note over A: Each id's outcome is independent —<br/>read items[] rather than trusting the overall 200
 
     A->>GW: POST /api/v1/products/import (CSV or rows)
-    GW->>CAT: (proxied, 8 MiB body cap)
+    GW->>CAT: (proxied, catalog.write, 8 MiB body cap)
     CAT-->>A: 200 ProductImportReport { one result per row }
     Note over CAT: Create-only. A row for an existing SKU<br/>is a per-row failure, not an update
 
     A->>GW: GET /api/v1/products/export?…filters
-    GW->>CAT: (proxied, same filters as the product list)
+    GW->>CAT: (proxied, catalog.read, same filters as the product list)
     CAT-->>A: 200 text/csv (BOM, CRLF, PascalCase headers, 10 000-row cap)
 ```
 

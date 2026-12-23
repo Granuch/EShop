@@ -554,8 +554,7 @@ export type Permission =
   | 'baskets.read' | 'audit.read' | 'system.manage';
 ```
 
-Not every admin endpoint uses a permission yet. Many still require the `Admin` **role** directly, including:
-- Catalog's product and category administration;
+Not every admin endpoint uses a permission yet. Some still require the `Admin` **role** directly, including:
 - Ordering's admin endpoints;
 - Identity's `/roles`;
 - Payment's refund and settle endpoints. The service files
@@ -567,7 +566,7 @@ say which one each endpoint uses.
 |---|---|---|
 | Users | `AdminArea` | `users.read`; writes add `users.manage`; setting roles adds `roles.manage` |
 | Roles | `AdminArea` | `Admin` role |
-| Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `Admin` role |
+| Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `catalog.read` (drafts, `/deleted`, `/export`, `/stats`, low stock); every write, bulk action and import is `catalog.write` |
 | Cache invalidation | `AdminArea` | `system.manage` |
 | Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `Admin` role |
 | Payments (list, stats, export, events) | `AdminArea` | `payments.read` |

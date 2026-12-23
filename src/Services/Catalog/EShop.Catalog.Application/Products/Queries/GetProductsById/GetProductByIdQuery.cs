@@ -12,7 +12,7 @@ public record GetProductByIdQuery : IRequest<Result<ProductDetailsDto>>, ICachea
     public Guid ProductId { get; init; }
 
     /// <summary>
-    /// D1 / H5a. Set server-side by the endpoint from the caller's role — see
+    /// D1 / H5a. Set server-side by the endpoint from the caller's permissions — see
     /// <c>GetProductsQuery.IncludeUnpublished</c> for why it must never come from the client.
     /// An unpublished product is 404 without this and 200 with it.
     /// </summary>

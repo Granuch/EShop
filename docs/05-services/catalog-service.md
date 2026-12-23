@@ -86,7 +86,7 @@ tables, TypeScript types) live in
 and the ones below it are a summary, not a duplicate.**
 
 42 endpoints:
-- **Products, public reads** (anonymous; admins also see drafts): list (`search` rate limit),
+- **Products, public reads** (anonymous; holders of `catalog.read` also see drafts): list (`search` rate limit),
   cursor-paged `/newest`, detail.
 - **Products, admin writes**: create, update, delete/restore, the recycle bin
   (`GET /api/v1/products/deleted`, ordered by creation time, not deletion time — see
@@ -106,7 +106,10 @@ name (`"Draft"`, `"Active"`, `"Discontinued"`). See the state diagram and the tw
 category being deleted too, and create/update trimming differently) in
 [frontend/catalog.md](../01-overview/frontend/catalog.md#product-lifecycle).
 
-Gateway enforces route-level authorization on protected write paths.
+The gateway lets a caller with any permission through to the admin routes; Catalog then asks for the exact one, and never
+for a role. `catalog.read` covers the recycle bin, the export, category stats, low stock, and seeing drafts and deactivated
+categories in the public reads. `catalog.write` covers every change, bulk actions and import included. Who sees drafts is part
+of the cache key of those reads, so a staff answer and a public one never share an entry.
 
 ---
 

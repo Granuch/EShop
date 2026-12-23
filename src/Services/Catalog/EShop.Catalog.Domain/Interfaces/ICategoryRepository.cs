@@ -23,8 +23,8 @@ public interface ICategoryRepository
     /// </summary>
     /// <param name="includeInactive">
     /// A4 (Admin panel S5). True lifts the <c>c.IsActive</c> global query filter so deactivated
-    /// categories appear too. <b>Admin-only</b>, decided at the endpoint from the caller's role, and
-    /// part of <c>GetCategoriesQuery</c>'s cache key — without it in the key, one admin request
+    /// categories appear too. <b>Staff only</b> (<c>catalog.read</c>), decided at the endpoint from the caller, and
+    /// part of <c>GetCategoriesQuery</c>'s cache key — without it in the key, one staff request
     /// poisons the shared entry for every anonymous caller.
     /// </param>
     Task<List<Category>> GetAllAsync(bool includeInactive = false, CancellationToken cancellationToken = default);

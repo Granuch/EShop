@@ -22,8 +22,8 @@ public class GetDeletedProductsQueryHandler
     {
         // IncludeUnpublished must be true here, and it is not a privilege decision: SoftDelete sets
         // Status to Discontinued, so every deleted product fails the published-only predicate and
-        // passing false would make this endpoint return an empty page forever. The endpoint's Admin
-        // policy is what restricts who reaches this handler at all.
+        // passing false would make this endpoint return an empty page forever. The endpoint's
+        // catalog.read policy is what restricts who reaches this handler at all.
         var filter = new ProductListFilter(
             request.CategoryId,
             request.SearchTerm,

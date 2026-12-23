@@ -28,19 +28,6 @@ internal static class RoleCheckBaseline
         src/Services/Basket/EShop.Basket.API/Program.cs
           1 x options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
           1 x options.AddPolicy(OwnerOrAdminReadRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrAdminReadRequirement()));
-        src/Services/Catalog/EShop.Catalog.API/Endpoints/AdminCatalogEndpoints.cs
-          1 x .RequireAuthorization("Admin");
-        src/Services/Catalog/EShop.Catalog.API/Endpoints/CategoryEndpoints.cs
-          7 x .RequireAuthorization("Admin")
-          1 x private static bool CanSeeInactive(HttpContext http) => http.User.IsInRole("Admin");
-          1 x private static bool CanSeeUnpublished(HttpContext http) => http.User.IsInRole("Admin");
-        src/Services/Catalog/EShop.Catalog.API/Endpoints/ProductBulkEndpoints.cs
-          1 x .RequireAuthorization("Admin")
-        src/Services/Catalog/EShop.Catalog.API/Endpoints/ProductEndpoints.cs
-          1 x private static bool CanSeeUnpublished(HttpContext http) => http.User.IsInRole("Admin");
-          19 x .RequireAuthorization("Admin")
-        src/Services/Catalog/EShop.Catalog.API/Program.cs
-          1 x options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
         src/Services/Identity/EShop.Identity.API/Controllers/RolesController.cs
           1 x [Authorize(Roles = "Admin")]
         src/Services/Ordering/EShop.Ordering.API/Endpoints/OrderEndpoints.cs

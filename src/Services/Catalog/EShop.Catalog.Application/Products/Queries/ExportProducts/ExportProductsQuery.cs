@@ -11,7 +11,7 @@ namespace EShop.Catalog.Application.Products.Queries.ExportProducts;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Admin-only, and it includes drafts.</b> The endpoint requires the <c>Admin</c> policy and the handler passes
+/// <b>Staff only, and it includes drafts.</b> The endpoint requires <c>catalog.read</c> and the handler passes
 /// <c>includeUnpublished: true</c>, the way the recycle-bin read sets its own flag — there is deliberately no bound
 /// property that could carry the decision. Soft-deleted products are excluded by the global filter, as in the list.
 /// </para>

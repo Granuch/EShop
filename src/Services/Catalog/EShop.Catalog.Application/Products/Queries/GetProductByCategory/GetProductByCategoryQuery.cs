@@ -25,7 +25,7 @@ namespace EShop.Catalog.Application.Products.Queries.GetProductByCategory;
 /// </para>
 ///
 /// <para>
-/// D1 / H5a. Admins see drafts, everyone else published products only — see
+/// D1 / H5a. Holders of <c>catalog.read</c> see drafts, everyone else published products only — see
 /// <see cref="IncludeUnpublished"/> (Admin panel S5, #54). Before S5 it was published-only for every
 /// caller, because an admin variant would have been a second exact key nothing evicted; the family
 /// removed that constraint.
@@ -46,7 +46,7 @@ public record GetProductByCategoryQuery : IRequest<Result<PagedResult<ProductDto
 
     /// <summary>
     /// D1 / H5a (Admin panel S5, endpoint #54). Whether unpublished products are included.
-    /// <b>Set server-side by the endpoint from the caller's role — never trust the bound value</b>,
+    /// <b>Set server-side by the endpoint from the caller's permissions — never trust the bound value</b>,
     /// exactly as <c>GetProductsQuery.IncludeUnpublished</c> is, and for the same reason: this
     /// record binds from the route and query string, so a client could otherwise ask for it.
     /// </summary>
