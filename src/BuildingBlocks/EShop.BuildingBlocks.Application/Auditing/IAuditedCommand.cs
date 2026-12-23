@@ -5,7 +5,7 @@ namespace EShop.BuildingBlocks.Application.Auditing;
 ///
 /// <para>
 /// <b>Which commands carry it:</b> every command an admin-authorized endpoint can send — including the
-/// owner-or-admin ones, since "who changed this order?" has the same answer shape whether the customer or an operator
+/// owner-or-staff ones, since "who changed this order?" has the same answer shape whether the customer or an operator
 /// did it. Customer-only commands (login, checkout, profile) and commands sent by consumers do not. Each service pins
 /// its classification in a test that lists every command in its Application assembly as audited or not, so a new
 /// command cannot ship unclassified.

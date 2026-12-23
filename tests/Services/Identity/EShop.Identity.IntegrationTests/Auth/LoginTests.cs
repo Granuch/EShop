@@ -69,7 +69,7 @@ public class LoginTests : IntegrationTestBase
         result!.User.Should().NotBeNull();
         result.User!.Roles.Should().Contain(TestUsers.Roles.User);
         result.User.Roles.Should().NotContain(TestUsers.Roles.Admin);
-        result.User.Permissions.Should().BeEmpty("only Admin has a permission bundle");
+        result.User.Permissions.Should().BeEmpty("the User role never holds a permission");
     }
 
     [Test]

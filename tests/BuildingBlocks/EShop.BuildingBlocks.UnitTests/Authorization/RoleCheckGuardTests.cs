@@ -3,9 +3,9 @@ using EShop.BuildingBlocks.Infrastructure.Authorization;
 namespace EShop.BuildingBlocks.UnitTests.Authorization;
 
 /// <summary>
-/// Keeps role checks from coming back while access moves to permissions (ADR-008). A new check by role compiles, works
-/// for every administrator and passes every test that signs in as one; what it does is refuse an operator who holds the
-/// right permission. Nothing else notices, so this reads the source and compares it with <see cref="RoleCheckBaseline"/>.
+/// Keeps role checks from coming back: every access decision asks for a permission (ADR-008). A new check by role
+/// compiles, works for every administrator and passes every test that signs in as one; what it does is refuse an operator
+/// who holds the right permission. Nothing else notices, so this reads the source and compares it with <see cref="RoleCheckBaseline"/>.
 /// </summary>
 [TestFixture]
 public class RoleCheckGuardTests
@@ -20,8 +20,8 @@ public class RoleCheckGuardTests
     {
         Assert.That(Unlisted(Source.Value.Checks, Listed()), Is.Empty,
             "an access decision asks for a permission, not a role: RequireAuthorization(EShopPermissions.X) on an endpoint, "
-            + "user.HasPermission(EShopPermissions.X) in code. RoleCheckBaseline is for the checks that already existed; "
-            + "do not add to it");
+            + "user.HasPermission(EShopPermissions.X) in code. Only a line that names a role without deciding access by it "
+            + "belongs in RoleCheckBaseline.Permitted; Remaining stays empty");
     }
 
     [Test]
@@ -35,8 +35,8 @@ public class RoleCheckGuardTests
     [Test]
     public void EveryProject_IsRead()
     {
-        // The two tests above say nothing about a project the scan never opened, and once the list is short they would
-        // not notice that it opened none.
+        // The two tests above say nothing about a project the scan never opened, and with a list this short
+        // they would hardly notice that it opened none.
         var root = RepositoryRoot();
         var unread = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories)
             .Select(project => Path.GetRelativePath(root, Path.GetDirectoryName(project)!).Replace('\\', '/') + "/")

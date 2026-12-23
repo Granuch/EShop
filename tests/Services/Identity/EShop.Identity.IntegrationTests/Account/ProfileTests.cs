@@ -56,7 +56,7 @@ public class ProfileTests : AuthenticatedIntegrationTestBase
         profile!.Email.Should().Be(TestUsers.RegularUser.Email);
         profile.Roles.Should().Contain(TestUsers.Roles.User);
         profile.Roles.Should().NotContain(TestUsers.Roles.Admin);
-        profile.Permissions.Should().BeEmpty("only Admin has a permission bundle");
+        profile.Permissions.Should().BeEmpty("the User role never holds a permission");
     }
 
     [Test]

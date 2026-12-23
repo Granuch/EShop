@@ -86,9 +86,8 @@ try
     builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
     // Decision Q4c: one policy per permission, held through a permission claim or through the Admin role.
-    // Notification deliberately declares NO "Admin" policy — it has never had one, and the root guide's rule is to
-    // reach for a permission exactly here. The journal endpoints require notifications.read; an Admin token carries
-    // every permission through the bundle, so nothing has to be granted for an existing administrator to use them.
+    // No component declares an "Admin" policy: an admin endpoint asks for a permission. The journal needs
+    // notifications.read and the operator actions notifications.manage; an Admin token carries both through the bundle.
     builder.Services.AddEShopPermissions();
 
     // Validated while the host is composed rather than inside the AddPolicy lambda, which CORS builds lazily on first

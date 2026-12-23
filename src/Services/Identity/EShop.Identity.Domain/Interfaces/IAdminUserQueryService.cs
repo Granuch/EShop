@@ -73,7 +73,7 @@ public interface IAdminUserQueryService
 /// </para>
 /// <para>
 /// Unlike Catalog's equivalents this may be bound straight from the request, because the entire
-/// controller is behind the Admin policy — there is no anonymous caller to protect against.
+/// controller is behind the <c>users.read</c> permission — there is no anonymous caller to protect against.
 /// </para>
 /// </param>
 public sealed record AdminUserFilter(

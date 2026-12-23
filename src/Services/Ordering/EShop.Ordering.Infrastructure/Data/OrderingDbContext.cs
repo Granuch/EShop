@@ -200,7 +200,7 @@ public class OrderingDbContext : BaseDbContext
             entity.HasIndex(h => new { h.OrderId, h.OccurredAt });
         });
 
-        // Admin panel S9 (M4). Operator notes, append-only and admin-only.
+        // Admin panel S9 (M4). Operator notes, append-only and never shown to the customer.
         modelBuilder.Entity<OrderNote>(entity =>
         {
             entity.ToTable("OrderNotes");
