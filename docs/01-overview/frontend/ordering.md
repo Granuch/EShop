@@ -942,7 +942,8 @@ export interface OrderStatusHistoryEntry {
 > Pending, and staff must reconcile it (the message goes to Payment's error queue). The item endpoints still answer
 > 204, so the client cannot tell. In the UI, do not offer item edits on the screen where the card is being confirmed,
 > and after an edit wait until the payment's `amount` equals the order's `totalPrice` before letting the customer
-> confirm. Before `d29a520`, any edit after creation had this outcome. (F-47, fixed)
+> confirm. After several quick edits the payment ends on the newest total. Before `d29a520`, any edit after creation had
+> this outcome. (F-47, fixed)
 
 > ⚠ **Ordering checks no stock and caps no quantity.** `POST /orders`, adding an item and changing a quantity all
 > accept any positive quantity: 50 units of a product with 5 in stock, and 2 147 483 647 units of another, were both
