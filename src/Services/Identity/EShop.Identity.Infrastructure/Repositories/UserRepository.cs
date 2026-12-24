@@ -130,6 +130,12 @@ public class UserRepository : IUserRepository
         return roles;
     }
 
+    public async Task<IReadOnlyList<string>> GetMemberIdsAsync(string roleId, CancellationToken cancellationToken = default)
+        => await _dbContext.UserRoles
+            .Where(membership => membership.RoleId == roleId)
+            .Select(membership => membership.UserId)
+            .ToListAsync(cancellationToken);
+
     public async Task<IDictionary<string, IReadOnlyList<string>>> GetRolesForUsersAsync(
         IEnumerable<string> userIds,
         CancellationToken cancellationToken = default)

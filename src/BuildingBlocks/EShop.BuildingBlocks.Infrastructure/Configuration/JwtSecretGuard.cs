@@ -9,8 +9,8 @@ namespace EShop.BuildingBlocks.Infrastructure.Configuration;
 /// <b>Why it is shared.</b> Identity, Catalog, Ordering and Payment each carried their own copy of this check,
 /// and the copies drifted: Catalog's and Ordering's placeholder lists once had five patterns against
 /// Identity's seven, missing <c>LOCAL_</c> and <c>REPLACE_WITH_</c> — so the exact placeholder that stops
-/// Identity booted those two cleanly on the same shared key. Ordering and Payment (Payment audit Stage 11)
-/// call this; Identity and Catalog still have their own copies until they are moved over.
+/// Identity booted those two cleanly on the same shared key. Every component now runs this through
+/// <c>AddEShopJwtAuthentication</c>, which will not configure token validation with a key it refuses.
 /// </para>
 ///
 /// <para>
@@ -26,8 +26,8 @@ public static class JwtSecretGuard
     public const int MinimumLength = 32;
 
     /// <summary>
-    /// Substrings that mark a key as a not-yet-replaced placeholder, matched case-insensitively. The same
-    /// seven Identity's guard uses; each appears in this repo's tracked configuration or templates.
+    /// Substrings that mark a key as a not-yet-replaced placeholder, matched case-insensitively. Each
+    /// appears in this repo's tracked configuration or templates.
     /// </summary>
     public static IReadOnlyList<string> PlaceholderPatterns { get; } =
         ["#{", "CHANGE_ME", "LOCAL_", "REPLACE_WITH_", "YOUR_", "TestKey", "placeholder"];

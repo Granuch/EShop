@@ -59,7 +59,7 @@ On startup, after migrations, Catalog seeds a small baseline catalog via `Catalo
 
 ### Startup Validation
 
-Catalog startup validates critical configuration in non-local environments, including database and JWT settings.
+Catalog startup validates critical configuration in non-local environments, including database and JWT settings. The JWT key goes through the shared `JwtSecretGuard`.
 
 ### Cache Strategy
 
@@ -86,7 +86,7 @@ tables, TypeScript types) live in
 and the ones below it are a summary, not a duplicate.**
 
 42 endpoints:
-- **Products, public reads** (anonymous; admins also see drafts): list (`search` rate limit),
+- **Products, public reads** (anonymous; holders of `catalog.read` also see drafts): list (`search` rate limit),
   cursor-paged `/newest`, detail.
 - **Products, admin writes**: create, update, delete/restore, the recycle bin
   (`GET /api/v1/products/deleted`, ordered by creation time, not deletion time — see
@@ -106,7 +106,10 @@ name (`"Draft"`, `"Active"`, `"Discontinued"`). See the state diagram and the tw
 category being deleted too, and create/update trimming differently) in
 [frontend/catalog.md](../01-overview/frontend/catalog.md#product-lifecycle).
 
-Gateway enforces route-level authorization on protected write paths.
+The gateway lets a caller with any permission through to the admin routes; Catalog then asks for the exact one, and never
+for a role. `catalog.read` covers the recycle bin, the export, category stats, low stock, and seeing drafts and deactivated
+categories in the public reads. `catalog.write` covers every change, bulk actions and import included. Who sees drafts is part
+of the cache key of those reads, so a staff answer and a public one never share an entry.
 
 ---
 
@@ -136,7 +139,7 @@ from the domain, which is out of scope. Validation responsibility sits with the 
 Images and attributes can be supplied inline on `POST /api/v1/products` (one transaction —
 a bad image rolls the whole product back), and images are separately editable through
 sub-resource endpoints (`POST`/`DELETE .../images`, `PUT .../images/{imageId}/main`) with
-`POST .../attributes` for attributes. All are `Admin`-only and covered by the gateway's
+`POST .../attributes` for attributes. All need `catalog.write` and are covered by the gateway's
 existing products write route (`AdminArea`). See
 [frontend/catalog.md](../01-overview/frontend/catalog.md#product-images) for exact shapes.
 
@@ -162,7 +165,7 @@ still bump that family (and any other) on demand through
 
 ## Bulk Actions, Import and Export (admin panel S16)
 
-All `Admin`-only, and all under a dedicated `bulk` rate-limit policy — 10 requests a minute per client by default
+All need `catalog.write`, except the export, which is a read (`catalog.read`), and all are under a dedicated `bulk` rate-limit policy — 10 requests a minute per client by default
 (`RateLimiting:Bulk:PermitLimit` / `WindowSeconds`), partitioned per client like `search`.
 
 | Method | Path | Body / query | Answer |
@@ -201,7 +204,7 @@ How they behave:
   [Admin Audit Trail](../03-architecture/audit-log.md).
 
 At the gateway the POSTs are covered by `catalog-products-write-route`; the export has its own
-`catalog-products-export-route` (`Admin`, `Order: 19`), because `GET /api/v1/products/**` is otherwise anonymous there. The
+`catalog-products-export-route` (`AdminArea`, `Order: 19`), because `GET /api/v1/products/**` is otherwise anonymous there. The
 import alone gets a larger request-body cap (`CatalogProxy:ImportMaxRequestBodySizeBytes`, 8 MiB).
 
 A zone-less date in `createdFrom`/`createdTo` (`?createdFrom=2026-09-01`) is read as UTC by both the list and the export
@@ -214,8 +217,8 @@ since S16; before, the list answered 500 for it.
 Admin-reachable commands are recorded in this service's `audit_log` and served on `GET /api/v1/admin/audit`
 (`audit.read`); see [Admin Audit Trail](../03-architecture/audit-log.md).
 
-- JWT authentication support
-- Role-based authorization for administrative writes
+- JWT authentication, checked as in every other component (`AddEShopJwtAuthentication`)
+- Permission-based authorization: `catalog.read`, `catalog.write` and, for the cache lever, `system.manage`; no role checks
 - CORS and rate-limiting alignment through service/gateway policies
 
 ---
@@ -247,5 +250,5 @@ Catalog service exposes health endpoints and emits:
 
 ---
 
-**Version**: 2.3  
-**Last Updated**: 2026-09-26
+**Version**: 2.4  
+**Last Updated**: 2026-12-23

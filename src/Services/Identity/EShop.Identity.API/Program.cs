@@ -1,5 +1,6 @@
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Infrastructure.Data;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.Identity.Infrastructure.Extensions;
@@ -18,11 +19,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Security.Claims;
-using System.Text;
 using System.Threading.RateLimiting;
 using System.Net;
 using Scalar.AspNetCore;
@@ -254,70 +253,23 @@ try
     // Add Metrics
     builder.Services.AddSingleton<IIdentityMetrics, IdentityMetrics>();
 
-    // Configure JWT Authentication
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+    // Configure JWT Authentication, after AddIdentity, whose cookie would otherwise stay the default scheme. The shared
+    // JwtSecretGuard runs inside, so an unusable signing key stops the host here.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    // Startup-time validation for critical JWT configuration
-    if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey))
+    // What new tokens are signed with. After the check above, which has already refused an unusable secret.
+    builder.Services.AddAccessTokenSigning(builder.Configuration);
+
+    // MapInboundClaims (default true) is load-bearing here and was previously implicit:
+    // TokenService writes JwtRegisteredClaimNames.Sub, GetCurrentUserId() reads
+    // ClaimTypes.NameIdentifier, and the pair only agree because the default inbound
+    // mapper rewrites sub -> nameidentifier. Stating the claim types makes the dependency
+    // visible instead of accidental — turning MapInboundClaims off without also setting
+    // these would silently break every GetCurrentUserId() call.
+    builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
     {
-        throw new InvalidOperationException(
-            "JWT SecretKey is not configured. Set JwtSettings:SecretKey in configuration or environment variables.");
-    }
-
-    if (jwtSettings.SecretKey.Length < 32)
-    {
-        throw new InvalidOperationException(
-            $"JWT SecretKey must be at least 32 characters (256 bits) for HS256. Current length: {jwtSettings.SecretKey.Length}.");
-    }
-
-    // Detect placeholder patterns that must be replaced before deployment
-    var placeholderPatterns = new[] { "#{" , "CHANGE_ME", "LOCAL_", "REPLACE_WITH_", "YOUR_", "TestKey", "placeholder" };
-    if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
-    {
-        foreach (var pattern in placeholderPatterns)
-        {
-            if (jwtSettings.SecretKey.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"JWT SecretKey contains placeholder pattern '{pattern}'. Replace with a secure secret before deploying to {builder.Environment.EnvironmentName}.");
-            }
-        }
-    }
-
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero,
-
-            // API-12. Pin the algorithm and require a signature. Without ValidAlgorithms the
-            // handler accepts any algorithm the key can satisfy, which is the family of confusion
-            // attacks this setting exists to close; RequireSignedTokens makes an unsigned token an
-            // explicit rejection rather than something that depends on other settings lining up.
-            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-            RequireSignedTokens = true,
-
-            // MapInboundClaims (default true) is load-bearing here and was previously implicit:
-            // TokenService writes JwtRegisteredClaimNames.Sub, GetCurrentUserId() reads
-            // ClaimTypes.NameIdentifier, and the pair only agree because the default inbound
-            // mapper rewrites sub -> nameidentifier. Stating the claim types makes the dependency
-            // visible instead of accidental — turning MapInboundClaims off without also setting
-            // these would silently break every GetCurrentUserId() call.
-            NameClaimType = ClaimTypes.NameIdentifier,
-            RoleClaimType = ClaimTypes.Role
-        };
+        options.TokenValidationParameters.NameClaimType = ClaimTypes.NameIdentifier;
+        options.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
     });
 
     // Add Authorization
@@ -327,9 +279,8 @@ try
             policy.Requirements.Add(new InternalServiceRequirement()));
     });
 
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission. The caller holds it by a permission claim, which TokenService writes
+    // for every role stored with permissions, or by the Admin role, which bundles every permission.
     builder.Services.AddEShopPermissions();
 
     builder.Services.AddSingleton<IAuthorizationHandler, InternalServiceAuthorizationHandler>();
@@ -488,13 +439,13 @@ try
                 {
                     Log.Information("Seeding default roles and admin user...");
                     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-                    await SeedData.SeedRolesAndAdminAsync(roleManager, userManager, app.Configuration, Log.Logger);
+                    await SeedData.SeedRolesAndAdminAsync(dbContext, roleManager, userManager, app.Configuration, Log.Logger);
                 }
                 else
                 {
                     // Seed default roles in all other non-testing environments
                     Log.Information("Seeding default roles...");
-                    await SeedData.SeedRolesAsync(roleManager, Log.Logger);
+                    await SeedData.SeedRolesAsync(dbContext, roleManager, Log.Logger);
                 }
 
                 Log.Information("Seeding completed successfully");

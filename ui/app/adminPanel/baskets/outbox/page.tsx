@@ -18,7 +18,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { countDeadLetters, listDeadLetters } from "@/lib/admin/basket";
 import { formatDateTime } from "@/lib/admin/format";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import { replayDeadLettersAction } from "./actions";
 
 export const metadata = { title: "Checkout outbox · Baskets · Admin · EShop" };
@@ -39,15 +39,14 @@ export default async function BasketOutboxPage({ searchParams }: PageProps<"/adm
   ]);
   if (detailsResult.status === "rejected") {
     const failure = classifyFailure(detailsResult.reason);
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw detailsResult.reason;
   }
   const page = detailsResult.value;
-  // The count and the replay still need the Admin ROLE at Basket (F-09).
   const countProblem =
     countResult.status === "rejected"
       ? classifyFailure(countResult.reason)?.kind === "forbidden"
-        ? ADMIN_ROLE_HINTS.basket
+        ? RECENT_CHANGE_HINT
         : "The count could not be loaded."
       : null;
 

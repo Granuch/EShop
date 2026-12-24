@@ -1,16 +1,13 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Text;
 using EShop.Basket.Application.Abstractions;
 using EShop.Basket.Infrastructure.Outbox;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 
 namespace EShop.Basket.IntegrationTests.Fixtures;
@@ -71,31 +68,35 @@ public class BasketApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>
+    /// A client whose token carries this role name, or none, next to exactly these permissions. A name with no entry in
+    /// <c>RolePermissionBundles</c> is how a role made in the admin panel reaches the service.
+    /// </summary>
+    public HttpClient CreateClientInRole(string userId, string? role, params string[] permissions)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateToken(userId, role is null ? [] : [role], permissions));
+        return client;
+    }
+
     public static string CreateToken(
         string userId, bool isAdmin = false, IEnumerable<string>? permissions = null, string? emailVerified = "true")
+        => CreateToken(userId, isAdmin ? [RolePermissionBundles.AdminRole] : [], permissions, emailVerified);
+
+    private static string CreateToken(
+        string userId, string[] roles, IEnumerable<string>? permissions, string? emailVerified = "true")
     {
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId) };
-        if (emailVerified is not null)
-        {
-            claims.Add(new Claim(EmailVerification.ClaimType, emailVerified, ClaimValueTypes.Boolean));
-        }
+        Claim[] extraClaims = emailVerified is null
+            ? []
+            : [new Claim(EmailVerification.ClaimType, emailVerified, ClaimValueTypes.Boolean)];
 
-        if (isAdmin)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
-        }
-
-        claims.AddRange((permissions ?? []).Select(p => new Claim(EShopPermissions.ClaimType, p)));
-
-        var token = new JwtSecurityToken(
-            issuer: JwtIssuer,
-            audience: JwtAudience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(30),
-            signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtSecret)), SecurityAlgorithms.HmacSha256));
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return TestAccessToken.Create(
+            new TestTokenSettings(JwtSecret, JwtIssuer, JwtAudience),
+            userId,
+            roles,
+            permissions,
+            extraClaims);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -106,22 +107,12 @@ public class BasketApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("JwtSettings:Issuer", JwtIssuer);
         builder.UseSetting("JwtSettings:Audience", JwtAudience);
         builder.UseSetting("ConnectionStrings:Redis", RedisConnectionString);
+        // Every test client has the same address, so the default 100 requests a minute would be shared by a whole fixture,
+        // and a caller matrix would be answered 429 instead of what it is asking about.
+        builder.UseSetting("RateLimiting:Global:PermitLimit", int.MaxValue.ToString());
 
         builder.ConfigureServices(services =>
         {
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = false,
-                    ValidateAudience = false,
-                    ValidateLifetime = false,
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtSecret)),
-                    ClockSkew = TimeSpan.Zero
-                };
-            });
-
             // Only registered when RabbitMQ is configured, which Testing never is; removed anyway, so a test can
             // never race a background drain of the outbox it is asserting on.
             foreach (var descriptor in services

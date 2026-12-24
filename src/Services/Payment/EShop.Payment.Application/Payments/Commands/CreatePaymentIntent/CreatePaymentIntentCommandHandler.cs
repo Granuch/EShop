@@ -46,7 +46,7 @@ public sealed class CreatePaymentIntentCommandHandler : IRequestHandler<CreatePa
         }
 
         // Not 403: a customer must not learn that someone else's order exists.
-        if (!request.RequesterIsAdmin
+        if (!request.RequesterMayPayForOthers
             && !string.Equals(payment.UserId, request.RequesterId, StringComparison.OrdinalIgnoreCase))
         {
             return Result<CreatePaymentIntentDto>.Failure(new Error(

@@ -32,14 +32,11 @@ namespace EShop.Identity.API.Controllers;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Guarded by the <c>users.read</c> PERMISSION policy, not by a role — the first production use
-/// of the S1 vocabulary.</b> Identity has no <c>"Admin"</c> policy at all (its only named policy is
-/// <c>InternalService</c>, for service-to-service calls carrying an API key and no user), so
-/// copying Catalog's <c>RequireAuthorization("Admin")</c> here would have thrown
-/// <c>The AuthorizationPolicy named: 'Admin' was not found</c> at the first request. S1's
-/// <c>AddEShopPermissions()</c> registers one policy per permission and the <c>Admin</c> role
-/// bundles every one of them, so an existing admin token satisfies this unchanged while the
-/// vocabulary stays available for finer grants later.
+/// <b>Guarded by the <c>users.read</c> PERMISSION policy, not by a role</b>, like every admin endpoint
+/// of the platform. <c>AddEShopPermissions()</c> registers one policy per permission. The <c>Admin</c>
+/// role holds all of them, and any other role the ones stored for it, so an operator who is not an
+/// administrator can be given these screens. What such an operator may do to <i>whom</i> is decided
+/// further in, by <c>IAccountChangeGuard</c>.
 /// </para>
 /// <para>
 /// Note multiple <c>[Authorize]</c> attributes are **combined**, not overridden. S7 relies on that
@@ -170,12 +167,14 @@ public class AdminUsersController : ApiControllerBase
     /// <summary>Creates an account on a user's behalf (#3).</summary>
     /// <remarks>
     /// Omit <c>password</c> to create the account without one and email a reset link instead; the
-    /// response's <c>inviteSent</c> says which happened.
+    /// response's <c>inviteSent</c> says which happened. Naming a role other than <c>User</c> needs <c>roles.manage</c> as
+    /// well, and every permission the role carries.
     /// </remarks>
     [HttpPost]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(typeof(CreateUserResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CreateUserResponse>> CreateUser(
         [FromBody] CreateUserCommand command,
@@ -194,6 +193,7 @@ public class AdminUsersController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> UpdateUser(
         string id,
@@ -213,6 +213,7 @@ public class AdminUsersController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult> ChangeEmail(
@@ -230,6 +231,7 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/activate")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> Activate(string id, CancellationToken cancellationToken)
         => SendAsync(new ActivateUserCommand { UserId = id }, cancellationToken);
@@ -238,7 +240,9 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/deactivate")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult> Deactivate(string id, CancellationToken cancellationToken)
         => SendAsync(new DeactivateUserCommand { UserId = id }, cancellationToken);
 
@@ -246,7 +250,9 @@ public class AdminUsersController : ApiControllerBase
     [HttpDelete("{id}")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult> Delete(string id, CancellationToken cancellationToken)
         => SendAsync(new DeleteUserCommand { UserId = id }, cancellationToken);
 
@@ -254,6 +260,7 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/restore")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult> Restore(string id, CancellationToken cancellationToken)
@@ -264,7 +271,9 @@ public class AdminUsersController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult> Lock(
         string id,
         [FromBody] LockUserRequest request,
@@ -280,6 +289,7 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/unlock")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> Unlock(string id, CancellationToken cancellationToken)
         => SendAsync(new UnlockUserCommand { UserId = id }, cancellationToken);
@@ -288,6 +298,7 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/reset-password")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> ResetPassword(string id, CancellationToken cancellationToken)
         => SendAsync(new ResetUserPasswordCommand { UserId = id }, cancellationToken);
@@ -296,6 +307,7 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/confirm-email")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> ConfirmEmail(string id, CancellationToken cancellationToken)
         => SendAsync(new ConfirmUserEmailCommand { UserId = id }, cancellationToken);
@@ -305,6 +317,7 @@ public class AdminUsersController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> DisableTwoFactor(string id, CancellationToken cancellationToken)
         => SendAsync(new DisableUserTwoFactorCommand { UserId = id }, cancellationToken);
@@ -321,7 +334,9 @@ public class AdminUsersController : ApiControllerBase
     [Authorize(Policy = EShopPermissions.RolesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<ActionResult> SetRoles(
         string id,
         [FromBody] SetUserRolesRequest request,
@@ -332,6 +347,7 @@ public class AdminUsersController : ApiControllerBase
     [HttpPost("{id}/revoke-tokens")]
     [Authorize(Policy = EShopPermissions.UsersManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> RevokeTokens(string id, CancellationToken cancellationToken)
         => SendAsync(new RevokeUserTokensCommand { UserId = id }, cancellationToken);
@@ -361,7 +377,7 @@ public class AdminUsersController : ApiControllerBase
     /// </para>
     /// <para>
     /// <c>Role.NotFound</c> answers 404 even though the route names a user rather than a role,
-    /// matching <c>RolesController.NotFoundOrBadRequest</c>, which already treats both "missing
+    /// matching <c>RolesController.StatusFor</c>, which already treats both "missing
     /// thing" codes that way on its membership endpoints. The alternative reading — the addressed
     /// resource exists, so it is a 400 about the body — is the one Catalog's category move took,
     /// and picking Identity's own precedent keeps the two role surfaces answering alike.
@@ -377,7 +393,8 @@ public class AdminUsersController : ApiControllerBase
     private static int StatusFor(string errorCode) => errorCode switch
     {
         "User.NotFound" or "Role.NotFound" => StatusCodes.Status404NotFound,
-        "User.EmailConflict" or "User.NotDeleted" => StatusCodes.Status409Conflict,
+        "User.HigherAccess" or "Role.GrantNotAllowed" => StatusCodes.Status403Forbidden,
+        "User.EmailConflict" or "User.NotDeleted" or "User.LastAdministrator" => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status400BadRequest
     };
 }

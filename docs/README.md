@@ -32,7 +32,7 @@ Key design goals:
 ## Architecture
 
 ```text
-Clients
+Clients (ui/: storefront and admin panel; any other API client)
   -> API Gateway (YARP: routing, auth policies, rate limiting)
       -> Identity | Catalog | Basket | Ordering | Payment | Notification
           -> PostgreSQL (service-owned databases) + Redis
@@ -118,6 +118,13 @@ YARP gateway and ingress policy enforcement:
 Documentation:
 - [05-services/api-gateway.md](05-services/api-gateway.md)
 - [05-services/api-gateway-runtime-guide.md](05-services/api-gateway-runtime-guide.md)
+
+### Web Client
+Next.js storefront and admin panel in `ui/`, a client of the API Gateway:
+- browsing, basket, checkout, card payment and orders
+- admin sections shown by the permissions of the signed-in user
+
+Documentation: [ui/README.md](../ui/README.md)
 
 ---
 
@@ -212,7 +219,7 @@ Full prerequisites: [02-getting-started/prerequisites.md](02-getting-started/pre
 The authoritative, code-verified API contracts for frontend clients live in
 [01-overview/frontend/](01-overview/frontend/): one file per service plus shared conventions
 (JSON/error shapes, auth, permissions, paging, rate limits), end-to-end flows with sequence
-diagrams, and a single [endpoint index](01-overview/frontend/endpoint-index.md) covering all 141
+diagrams, and a single [endpoint index](01-overview/frontend/endpoint-index.md) covering all 143
 application endpoints. `01-overview/Data Contracts.md` is a redirect stub into this set.
 
 Service API behavior and route responsibilities are also documented in:
@@ -241,10 +248,12 @@ Details:
 ## Security Highlights
 
 - JWT-based authentication and policy enforcement
-- a permission model (`EShopPermissions`, 15 named permissions) layered under role checks: the
-  gateway gates admin routes by role, each service also checks a permission or a role-bundle claim
+- a permission model (`EShopPermissions`, 15 named permissions): the gateway admits a caller who holds
+  any permission to the admin routes, and each service asks for the exact one; roles only carry permissions
 - strict non-local configuration validation for placeholders/secrets
-- role/user-scoped authorization patterns
+- access tokens signed with a shared secret by default, or with a key pair
+  ([how to switch](02-getting-started/jwt-key-pair.md))
+- owner-or-permission rules on a customer's basket, orders and payments
 - environment-aware runtime safeguards
 
 Details: [03-architecture/security-architecture.md](03-architecture/security-architecture.md)
@@ -270,6 +279,8 @@ Details: [03-architecture/security-architecture.md](03-architecture/security-arc
 - [Prerequisites](02-getting-started/prerequisites.md)
 - [Local Setup](02-getting-started/local-setup.md)
 - [Docker Setup](02-getting-started/docker-setup.md)
+- [Signing access tokens with a key pair](02-getting-started/jwt-key-pair.md): switching production from the shared
+  secret to the key pair, checking each step, going back, and changing a key later
 - [Running on k3s (operations runbook)](02-getting-started/k3s-deployment.md): how the public shop runs, releases,
   rollbacks, backups and restores
 - [Self-Hosting with Docker Compose](02-getting-started/self-hosting.md): superseded by k3s, kept for reference
@@ -364,5 +375,5 @@ This project uses the MIT license.
 
 ---
 
-**Documentation Version**: 2.5  
-**Last Updated**: 2026-09-26
+**Documentation Version**: 2.6  
+**Last Updated**: 2026-12-23

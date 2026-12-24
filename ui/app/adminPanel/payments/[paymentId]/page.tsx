@@ -18,6 +18,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission, type AdminSession } from "@/lib/admin/auth";
 import { formatDateTime, formatMoney } from "@/lib/admin/format";
 import { getPayment, getPaymentEvents } from "@/lib/admin/payment";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Payment, PaymentEvent } from "@/lib/admin/types/payment";
 import { refundAction, settleOfflineAction, settleSimulatorAction } from "../actions";
 import { methodLabel, PAYMENTS_PATH } from "../filters";
@@ -90,7 +91,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
   if (paymentResult.status === "rejected") {
     const failure = classifyFailure(paymentResult.reason);
     if (failure?.kind === "notFound") notFound();
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw paymentResult.reason;
   }
   const payment: Payment = paymentResult.value;

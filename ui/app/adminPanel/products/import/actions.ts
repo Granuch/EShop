@@ -80,7 +80,7 @@ export async function importProductsAction(_state: ImportState, formData: FormDa
   try {
     report = await importProducts({ products });
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
   if (report.created > 0) revalidatePath(PRODUCTS_PATH);
   return {
@@ -112,6 +112,6 @@ export async function publishImportedAction(productIds: string[]): Promise<FormS
             .join(" ")}`,
         };
   } catch (error) {
-    return toFormState(error, { fields: [], service: "catalog" });
+    return toFormState(error, { fields: [] });
   }
 }

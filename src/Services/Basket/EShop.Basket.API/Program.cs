@@ -4,24 +4,22 @@ using EShop.Basket.API.Infrastructure.HealthChecks;
 using EShop.Basket.API.Infrastructure.Security;
 using EShop.Basket.Application.Extensions;
 using EShop.Basket.Infrastructure.Extensions;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Configuration;
 using EShop.BuildingBlocks.Infrastructure.Extensions;
 using EShop.BuildingBlocks.Infrastructure.Hosting;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using HealthChecks.UI.Client;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.IdentityModel.Tokens;
 using Prometheus;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
 using StackExchange.Redis;
 using System.Net;
-using System.Text;
 using System.Threading.RateLimiting;
 
 // StackExchange.Redis's guidance for its "Timeout ... WORKER busy" failures: when a burst queues more work than the pool
@@ -78,45 +76,21 @@ try
         environment: builder.Environment,
         additionalSources: "EShop.Basket");
 
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
-        ?? throw new InvalidOperationException("JWT settings are required.");
-
-    // Basket audit S10 (M11): the shared guard. The hand-rolled check here tested length only, so the tracked Development
-    // placeholder (CHANGE_ME_..., longer than 32 characters) would have booted Basket in Sandbox or Production.
-    JwtSecretGuard.Validate(jwtSettings.SecretKey, builder.Environment);
-
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
+    // Basket audit S10 (M11): the shared JwtSecretGuard runs inside this call. The hand-rolled check here tested length
+    // only, so the tracked Development placeholder (CHANGE_ME_..., longer than 32 characters) would have booted Basket in
+    // Sandbox or Production.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
     builder.Services.AddAuthorization(options =>
     {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-        // The owner for everything, an admin for reads only (Basket audit S10, D10).
-        options.AddPolicy(OwnerOrAdminReadRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrAdminReadRequirement()));
+        // The owner for everything, a holder of baskets.read for reads only (Basket audit S10, D10).
+        options.AddPolicy(OwnerOrReadPermissionRequirement.PolicyName, policy => policy.Requirements.Add(new OwnerOrReadPermissionRequirement()));
     });
 
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, held through a permission claim or
+    // through the Admin role. The staff-only endpoints ask for one directly.
     builder.Services.AddEShopPermissions();
-    builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrAdminReadHandler>();
+    builder.Services.AddSingleton<IAuthorizationHandler, OwnerOrReadPermissionHandler>();
 
     // Validated here rather than inside AddPolicy: CORS builds its policies lazily on first use,
     // so a throw in the lambda is a request-time 500 on a host that already reported healthy.

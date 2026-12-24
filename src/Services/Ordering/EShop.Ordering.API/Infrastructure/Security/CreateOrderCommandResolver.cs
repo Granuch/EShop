@@ -19,9 +19,10 @@ public static class CreateOrderCommandResolver
         }
 
         var subjectId = user.GetSubjectId();
-        var isAdmin = user.IsAdmin();
 
-        if (!isAdmin)
+        // Without orders.write the caller is a customer here, whatever else they hold: orders.read opens other
+        // people's orders and places none.
+        if (!user.HasPermission(EShopPermissions.OrdersWrite))
         {
             if (string.IsNullOrWhiteSpace(subjectId))
             {
@@ -44,7 +45,7 @@ public static class CreateOrderCommandResolver
 
             // Soft email verification: a customer may sign in unconfirmed, but placing an order needs the token's
             // email_verified=true. Checked here rather than as a policy so the 403 carries Auth.EmailNotConfirmed in
-            // the shared envelope. An admin creating an order for a user (the branch below) is exempt.
+            // the shared envelope. A holder of orders.write creating an order for a user (the branch below) is exempt.
             if (!EmailVerification.IsVerified(user))
             {
                 error = ProblemResults.For(EmailVerification.NotConfirmed, StatusCodes.Status403Forbidden);

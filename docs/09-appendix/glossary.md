@@ -21,7 +21,7 @@ MediatR pipeline behavior. See [Design Patterns](../03-architecture/design-patte
 
 ### Authorization Policy
 Named rule set used to restrict access to routes or operations. See also **Permission** below —
-this repository layers named permissions under role-based policies for admin endpoints.
+admin endpoints name a permission as their policy, and roles only carry permissions.
 
 ---
 
@@ -93,7 +93,8 @@ Approach of rejecting invalid configuration/state early during startup or execut
 ## G
 
 ### Gateway Policy
-Route-level rule enforced by the API Gateway (for example authenticated or admin access).
+Route-level rule enforced by the API Gateway: `Authenticated` (any signed-in caller) or `AdminArea` (a caller who
+holds at least one permission).
 
 ---
 
@@ -159,9 +160,9 @@ Reliability pattern for safely persisting and later publishing integration event
 ### Permission
 A fine-grained access right (`EShopPermissions`, 15 in total, e.g. `users.manage`,
 `payments.write`) checked by a service in addition to the gateway's coarser `AdminArea` route
-policy, which only asks whether the caller holds any permission. The `Admin` role is bundled with all 15, so existing role-based tokens keep working; a
-caller can also be granted a single permission via a `permission` claim, though no component today
-issues one. A client reads what it holds from `permissions` on the login response and the profile. See
+policy, which only asks whether the caller holds any permission. The `Admin` role holds all 15 by code.
+What any other role holds is stored in Identity's database and travels in the access token as `permission`
+claims. A client reads what it holds from `permissions` on the login response and the profile. See
 [Security Architecture](../03-architecture/security-architecture.md#permission-model).
 
 ### ProblemDetails / errorCode
@@ -238,5 +239,5 @@ Domain object defined by value equality rather than identity.
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

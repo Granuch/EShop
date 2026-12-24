@@ -1,11 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
-using System.Security.Claims;
-using System.Text;
-using EShop.BuildingBlocks.Infrastructure.Authorization;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Notification.IntegrationTests.Fixtures;
 
@@ -58,30 +54,12 @@ public class NotificationApiFactory : WebApplicationFactory<Program>
     /// <summary>A token whose only claim to the journal is the permission itself — no role at all.</summary>
     public static string PermissionOnlyToken(string permission) => Token("operator-1", roles: [], permissions: [permission]);
 
+    /// <summary>
+    /// A token with a role no code knows, and optionally the permissions that role was given somewhere else.
+    /// </summary>
+    public static string CustomRoleToken(string role, params string[] permissions)
+        => Token("operator-2", roles: [role], permissions);
+
     private static string Token(string subject, string[] roles, string[]? permissions = null)
-    {
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Sub, subject),
-            new(ClaimTypes.NameIdentifier, subject),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
-        claims.AddRange((permissions ?? []).Select(p => new Claim(EShopPermissions.ClaimType, p)));
-
-        var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SecretKey)),
-            SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            issuer: Issuer,
-            audience: Audience,
-            claims: claims,
-            notBefore: DateTime.UtcNow.AddMinutes(-1),
-            expires: DateTime.UtcNow.AddMinutes(30),
-            signingCredentials: credentials);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
+        => TestAccessToken.Create(new TestTokenSettings(SecretKey, Issuer, Audience), subject, roles, permissions);
 }

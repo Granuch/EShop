@@ -13,7 +13,7 @@ E2E here means critical business workflow validation across services (API-level 
 - catalog -> basket -> checkout flow
 - order -> payment -> notification progression
 
-External UI/browser E2E tests are optional and typically maintained in client repositories.
+There are no browser tests: `ui/` is checked by lint, the type check and the build only.
 
 ---
 
@@ -82,5 +82,5 @@ When E2E fails:
 
 ---
 
-**Version**: 2.0  
-**Last Updated**: 2026-04-14
+**Version**: 2.1  
+**Last Updated**: 2026-12-23

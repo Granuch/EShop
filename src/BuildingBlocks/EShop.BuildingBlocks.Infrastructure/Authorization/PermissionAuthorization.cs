@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 
 namespace EShop.BuildingBlocks.Infrastructure.Authorization;
@@ -25,13 +24,9 @@ public sealed class PermissionRequirement : IAuthorizationRequirement
 }
 
 /// <summary>
-/// Grants a <see cref="PermissionRequirement"/> from either source, in this order:
-/// <list type="number">
-/// <item>a <c>permission</c> claim carrying the value directly — nothing issues one today, but
-/// honouring it from the start means a future per-user grant is an Identity-only change;</item>
-/// <item>any role the caller holds whose <see cref="RolePermissionBundles"/> entry contains it —
-/// which is how every administrator is authorized today.</item>
-/// </list>
+/// Grants a <see cref="PermissionRequirement"/> when
+/// <see cref="PermissionClaimsPrincipalExtensions.HasPermission"/> is true: by the <c>Admin</c> role's bundle, or by a
+/// <c>permission</c> claim, which is how an operator in any other role is authorized.
 ///
 /// <para>
 /// <b>Registered as a singleton and it must stay stateless.</b> Ordering audit H1 was a singleton
@@ -46,49 +41,11 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
         AuthorizationHandlerContext context,
         PermissionRequirement requirement)
     {
-        if (context.User?.Identity?.IsAuthenticated != true)
-        {
-            return Task.CompletedTask;
-        }
-
-        if (Holds(context.User, requirement.Permission))
+        if (context.User.HasPermission(requirement.Permission))
         {
             context.Succeed(requirement);
         }
 
         return Task.CompletedTask;
-    }
-
-    /// <summary>Whether <paramref name="user"/> holds <paramref name="permission"/>, by claim or by role bundle.</summary>
-    internal static bool Holds(ClaimsPrincipal user, string permission)
-        => HasDirectGrant(user, permission) || HasRoleGrant(user, permission);
-
-    // Ordinal: a permission is an identifier, not prose. "Catalog.Write" is not "catalog.write",
-    // and quietly treating them as the same would make the vocabulary's spelling unenforceable.
-    private static bool HasDirectGrant(ClaimsPrincipal user, string permission)
-        => user.HasClaim(EShopPermissions.ClaimType, permission);
-
-    private static bool HasRoleGrant(ClaimsPrincipal user, string permission)
-    {
-        foreach (var role in user.FindAll(ClaimTypes.Role))
-        {
-            if (RolePermissionBundles.Grants(role.Value, permission))
-            {
-                return true;
-            }
-        }
-
-        // A JWT may carry roles under the short "role" name rather than the long ClaimTypes.Role
-        // URI, depending on whether the handler mapped inbound claims. Checking both is what keeps
-        // this working regardless of MapInboundClaims.
-        foreach (var role in user.FindAll("role"))
-        {
-            if (RolePermissionBundles.Grants(role.Value, permission))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

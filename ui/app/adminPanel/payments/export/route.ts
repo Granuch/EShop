@@ -4,6 +4,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { PermissionDeniedError } from "@/lib/admin/auth";
 import { buildAdminHref } from "@/lib/admin/href";
 import { exportPayments } from "@/lib/admin/payment";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import { parsePaymentFilters, PAYMENTS_PATH, toLinkParams, toPaymentFilterQuery } from "../filters";
 
 /**
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
     unstable_rethrow(error);
     if (error instanceof PermissionDeniedError) return back(error.message);
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return back("This account may not export payments.");
+    if (failure?.kind === "forbidden") return back(`This account may not export payments. ${RECENT_CHANGE_HINT}`);
     // 400 EXPORT_TOO_LARGE carries the count in `detail`.
     if (failure?.kind === "invalid" || failure?.kind === "rateLimited") return back(`Export failed: ${failure.message}`);
     return back("Export failed: the payment service could not be reached. Try again in a moment.");

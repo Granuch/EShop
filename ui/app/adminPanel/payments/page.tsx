@@ -12,6 +12,7 @@ import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { endOfDayUtc, formatDateTime, formatMoney, startOfDayUtc } from "@/lib/admin/format";
 import { buildAdminHref } from "@/lib/admin/href";
 import { getPaymentStats, listPayments } from "@/lib/admin/payment";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { Payment, PaymentStats } from "@/lib/admin/types/payment";
 import { cn } from "@/lib/utils";
@@ -83,7 +84,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/adminPa
     page = listResult.value;
   } else {
     const failure = classifyFailure(listResult.reason);
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw listResult.reason;
     problem = failure.message;
   }

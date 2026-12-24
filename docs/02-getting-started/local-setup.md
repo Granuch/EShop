@@ -126,6 +126,20 @@ dotnet run --project src/ApiGateways/EShop.ApiGateway/EShop.ApiGateway.csproj
 
 ---
 
+## Step 7: Run the Storefront and Admin Panel (Optional)
+
+The web client in `ui/` needs Node 24 and a running gateway, which it looks for at `http://localhost:7000`:
+
+```bash
+cd ui
+npm ci
+npm run dev        # http://localhost:3000
+```
+
+Sign in with the seeded administrator to see the admin panel. The settings are in [ui/README.md](../../ui/README.md).
+
+---
+
 ## Troubleshooting
 
 ### Port already in use
@@ -179,5 +193,5 @@ docker compose logs -f api-gateway
 
 ---
 
-**Version**: 2.0  
-**Last Updated**: 2026-04-14
+**Version**: 2.1  
+**Last Updated**: 2026-12-23

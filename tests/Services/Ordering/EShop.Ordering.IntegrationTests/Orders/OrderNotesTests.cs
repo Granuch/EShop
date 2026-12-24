@@ -15,7 +15,7 @@ namespace EShop.Ordering.IntegrationTests.Orders;
 /// was nowhere at all to record what an operator did about an order before this stage.
 ///
 /// <para>
-/// Both are Admin-only rather than <c>OrderOwnerOrAdmin</c>, unlike their neighbours, and that is the
+/// Both ask for the permission alone, with no way in for the owner, unlike their neighbours, and that is the
 /// security decision of the stage: a note is written <b>about</b> a customer, so the customer must not
 /// be able to read it. The 403s live in <c>Security/NonAdminAuthorizationTests</c>.
 /// </para>

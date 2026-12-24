@@ -23,7 +23,7 @@ public sealed class GetPaymentByIdQueryHandler : IRequestHandler<GetPaymentByIdQ
         }
 
         // Not 403: a customer must not learn that someone else's payment exists.
-        if (!request.RequesterIsAdmin
+        if (!request.RequesterMayReadAny
             && !string.Equals(payment.UserId, request.RequesterId, StringComparison.OrdinalIgnoreCase))
         {
             return NotFound();

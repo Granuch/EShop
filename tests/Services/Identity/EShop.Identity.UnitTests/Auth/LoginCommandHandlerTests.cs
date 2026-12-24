@@ -2,7 +2,7 @@ using EShop.Identity.Application.Auth.Commands.Login;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using EShop.Identity.Domain.Security;
-using EShop.Identity.Infrastructure.Services;
+using EShop.Identity.UnitTests.Services;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -61,7 +61,7 @@ public class LoginCommandHandlerTests
             _tokenServiceMock.Object,
             _trackerMock.Object,
             _userRepositoryMock.Object,
-            new RolePermissionResolver(),
+            StoredRoles.None(),
             new Mock<ILogger<LoginCommandHandler>>().Object);
     }
 

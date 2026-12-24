@@ -84,4 +84,25 @@ public class PermissionPolicyRegistrationTests
             RolePermissionBundles.PermissionsFor(RolePermissionBundles.AdminRole),
             Is.EquivalentTo(EShopPermissions.All));
     }
+
+    /// <summary>
+    /// Every other role is stored in Identity. In both places it would keep a permission that was taken away there.
+    /// </summary>
+    [Test]
+    public void Admin_IsTheOnlyRoleInCode()
+    {
+        Assert.That(RolePermissionBundles.KnownRoles, Is.EqualTo(new[] { RolePermissionBundles.AdminRole }));
+    }
+
+    [Test]
+    public void EveryBundle_ThatActsOnData_CanAlsoReadIt()
+    {
+        foreach (var role in RolePermissionBundles.KnownRoles)
+        {
+            Assert.That(
+                EShopPermissions.MissingReads(RolePermissionBundles.PermissionsFor(role)),
+                Is.Empty,
+                $"'{role}' may change data it is not allowed to open");
+        }
+    }
 }

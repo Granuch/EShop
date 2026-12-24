@@ -48,7 +48,8 @@
 ## Component Summary
 
 ### Client Access Layer
-- API consumers communicate only through the **API Gateway**.
+- API consumers communicate only through the **API Gateway**. That includes the storefront and admin panel in `ui/`,
+  whose Next.js server makes the calls for the browser.
 - The gateway centralizes authentication, authorization, routing, rate limiting, and cross-cutting middleware.
 
 ### Gateway Layer
@@ -57,7 +58,7 @@
 - Enforces JWT-based policies (`Authenticated`, `AdminArea`) on protected routes; every admin
   route, Ordering's and Payment's included, requires `AdminArea` (the caller holds at least one
   permission), and each service additionally checks the exact permission (`EShopPermissions`,
-  e.g. `users.read`, `payments.write`) or the `Admin` role, whose bundle holds all 15 (see
+  e.g. `users.read`, `payments.write`); the `Admin` role holds all 15 (see
   [Security Architecture](../03-architecture/security-architecture.md)).
 - Applies rate limiting and correlation middleware.
 - Exposes health and metrics endpoints, plus four endpoints it serves itself: a merged admin
@@ -149,5 +150,5 @@
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

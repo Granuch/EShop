@@ -5,7 +5,7 @@ using EShop.Payment.Domain.Entities;
 namespace EShop.Payment.IntegrationTests.Payments;
 
 /// <summary>
-/// Ordering audit Stage 11: refunds are admin-only and full-only. The owner's 403 is in
+/// Ordering audit Stage 11: refunds are staff-only (<c>payments.refund</c>) and full-only. The owner's 403 is in
 /// <see cref="PaymentRefundAndSecurityTests"/>.
 /// </summary>
 [TestFixture]

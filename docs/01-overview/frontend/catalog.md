@@ -9,14 +9,15 @@ endpoint in this file was checked against the C# source and the service's OpenAP
 gateway on the compose `sandbox` stack. The 429 rows were re-verified at `5980146`, which fixed F-05, and `status`, `sortBy` and the export's `Status` at
 `30e1221`, which fixed F-01. The category endpoints, `PUT /products/{id}` and product restore were re-verified at
 `0132dcf`, which fixed F-37, F-38, F-39, F-40 and F-43. The gateway policies were re-verified at `3217d43`, which
-fixed F-08 and F-44. Shared rules
+fixed F-08 and F-44. The service permissions (`catalog.read`, `catalog.write`) replaced the `Admin` role on
+2026-12-23 and are checked by `NonAdminAuthorizationTests` and `DraftVisibilityByPermissionTests`. Shared rules
 (errors, paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated here.
 
 ## Base paths through the gateway
 
 | Path | Methods | Gateway policy | Audience |
 |---|---|---|---|
-| `/api/v1/products/**`, `/api/v1/categories/**` | GET, HEAD, OPTIONS | anonymous | Storefront (admins also see drafts) |
+| `/api/v1/products/**`, `/api/v1/categories/**` | GET, HEAD, OPTIONS | anonymous | Storefront (staff with `catalog.read` also see drafts) |
 | `/api/v1/products/**`, `/api/v1/categories/**` | POST, PUT, PATCH, DELETE | `AdminArea` | Admin panel |
 | `/api/v1/products/deleted`, `/api/v1/products/export`, `/api/v1/categories/{id}/stats` | GET | `AdminArea` | Admin panel |
 | `/api/v1/admin/catalog/**` | all | `AdminArea` | Admin panel |
@@ -59,21 +60,23 @@ Not routed through the gateway: Catalog's own `GET /api/v1/admin/audit` (see [ad
 ## Storefront / customer
 
 All six storefront reads are anonymous at both layers: gateway **anonymous** · service **anonymous**. A token is
-optional. It changes what an admin sees, and nothing for anyone else. An invalid or expired token is ignored and the
+optional. It changes what a holder of `catalog.read` sees, and nothing for anyone else. An invalid or expired token is ignored and the
 request runs as anonymous ([conventions.md §4](conventions.md#4-authentication)).
 
 ### Who sees what
 
-| Read | Anonymous or a customer | A caller with the `Admin` role |
+| Read | Anonymous or a customer | A caller with `catalog.read` |
 |---|---|---|
 | `GET /products`, `/products/newest`, `/categories/{id}/products` | Active products only | Active **and Draft** products |
 | `GET /products/{id}` | Active products; a draft is **404** `Product.NotFound` | Drafts too |
 | `GET /categories` | Live categories only | Live **and deleted** categories (`isActive: false`) |
-| `GET /categories/{id}` | Live categories only | Live categories only: a deleted one is 404 for admins too |
+| `GET /categories/{id}` | Live categories only | Live categories only: a deleted one is 404 for staff too |
 
-- **Deleted products are hidden from every read above**, including an admin's detail read. Only the admin
+- **Deleted products are hidden from every read above**, including a staff member's detail read. Only the admin
   [recycle bin](#get-apiv1productsdeleted) lists them.
-- **The decision comes from the token's role, never from a parameter.** `?includeUnpublished=true` (listed in the
+- **`catalog.write` alone is not enough.** A write permission never grants the read one, so a caller who holds only
+  `catalog.write` can create a product and then gets 404 for its draft. A role with the write should have both.
+- **The decision comes from the token's permissions, never from a parameter.** `?includeUnpublished=true` (listed in the
   OpenAPI document) is overwritten on the server, so it changes nothing (observed, F-36).
 - **Drafts are 404, not 403,** so the public API never confirms that an unpublished product exists.
 
@@ -192,12 +195,12 @@ One product with its gallery and attributes. **200** [`ProductDetails`](#product
   the product has images, and `mainImageUrl` is that image's URL. The main image is **not necessarily first** in the
   array.
 - **`attributes`** come in no guaranteed order. Sort them on the client if order matters.
-- **Cached for 5 minutes**, separately for admins and everyone else; every write to the product evicts both.
+- **Cached for 5 minutes**, separately for holders of `catalog.read` and everyone else; every write to the product evicts both.
 
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | The all-zero id `00000000-0000-0000-0000-000000000000` |
-| 404 | `Product.NotFound` | Unknown id; a draft, for a caller without the `Admin` role; a deleted product, for everyone |
+| 404 | `Product.NotFound` | Unknown id; a draft, for a caller without `catalog.read`; a deleted product, for everyone |
 | 404 | — (empty body) | The id is not a GUID (`/products/not-a-guid`): no route matches |
 
 ### Categories
@@ -221,9 +224,9 @@ children. Captured anonymously:
 - **Sorted** by `displayOrder`, then `name`, at every level.
 - **No depth limit and no root limit** (observed with a five-level chain). The tree is built from one read of every
   category, so it is as deep as the data.
-- **Admins also get deleted categories**, with `isActive: false`, at every level. Filter them out for the storefront
-  view if an admin browses the shop.
-- **No parameters.** An `includeInactive` query value is ignored; the role decides.
+- **Holders of `catalog.read` also get deleted categories**, with `isActive: false`, at every level. Filter them out
+  for the storefront view if a staff member browses the shop.
+- **No parameters.** An `includeInactive` query value is ignored; the permission decides.
 - **Cached for 10 minutes**, and every category write evicts it.
 
 #### `GET /api/v1/categories/{id}`
@@ -260,7 +263,7 @@ The products in one category **and all its subcategories**, at any depth, paged.
 **Query:** `pageNumber` (default `1`, ≥ 1) and `pageSize` (default `10`, 1–100). Nothing else: the order is always
 `name` ascending. For filters, search or another sort, call `GET /products?categoryId=…` instead.
 
-- **Admins also see drafts** here, the same rule as `GET /products` (observed: three products for the admin, two
+- **Holders of `catalog.read` also see drafts** here, the same rule as `GET /products` (observed: three products for the admin, two
   anonymously).
 - **Subcategories are included**, at any depth, exactly as with `GET /products?categoryId=…`. A leaf category lists only
   its own products.
@@ -278,9 +281,15 @@ The products in one category **and all its subcategories**, at any depth, paged.
 ## Admin panel
 
 **Auth, both layers:** every endpoint in this section needs gateway **`AdminArea`** (any permission,
-[conventions.md §5](conventions.md#5-permissions-and-admin-access)) · service **`Admin` role** (Catalog's `Admin`
-policy). One endpoint breaks that pattern: `POST /api/v1/admin/cache/invalidate` needs the permission
-**`system.manage`** at the service, not the `Admin` policy.
+[conventions.md §5](conventions.md#5-permissions-and-admin-access)) · one service **permission**:
+
+| Service permission | Endpoints |
+|---|---|
+| **`catalog.read`** | `GET /products/deleted`, `GET /products/export`, `GET /categories/{id}/stats`, `GET /admin/catalog/low-stock` |
+| **`catalog.write`** | every other endpoint here: product and category writes, bulk actions, import |
+| **`system.manage`** | `POST /admin/cache/invalidate`, an operation on the platform rather than a catalog edit |
+
+The `Admin` role holds all three.
 
 The three admin-only reads under the anonymous read prefixes, `GET /products/deleted`, `GET /products/export` and
 `GET /categories/{id}/stats`, each have their own gateway route that takes precedence over the anonymous one.
@@ -785,7 +794,7 @@ every row back, so the report is never a mix of real writes and fictitious ones.
 #### Bulk product actions
 
 `POST /api/v1/products/bulk/{publish, unpublish, delete, category, price}`. Gateway **`AdminArea`** (the ordinary
-products write route) · service **`Admin` role**, rate limit **`bulk`**, gateway body cap the general **1 MiB**
+products write route) · service **`catalog.write`**, rate limit **`bulk`**, gateway body cap the general **1 MiB**
 (1 000 GUIDs is well under it; only the import gets the larger cap).
 
 Every id in `productIds` (or `items[].productId` for the price action) is looked up once; each row's outcome is
@@ -847,8 +856,8 @@ same rule (`bulk/price`, a price at or below the product's own active discount):
 
 #### Product import
 
-`POST /api/v1/products/import`. Gateway **`AdminArea`** (the ordinary products write route) · service **`Admin`
-role**, rate limit **`bulk`**, gateway body cap **8 MiB** (the general 1 MiB cap does not apply here — large enough
+`POST /api/v1/products/import`. Gateway **`AdminArea`** (the ordinary products write route) · service
+**`catalog.write`**, rate limit **`bulk`**, gateway body cap **8 MiB** (the general 1 MiB cap does not apply here — large enough
 for 1 000 rows).
 
 **Create-only, never update.** Every row is checked exactly as `POST /api/v1/products` would check it — the same
@@ -906,8 +915,8 @@ Two rows sharing a SKU (both refused, "rows 0, 1" listed in each):
 #### Product export
 
 `GET /api/v1/products/export`. Gateway **`AdminArea`** — its **own** gateway route, at a lower `Order` than the
-anonymous products-read route, the same pattern as `GET /products/deleted` — · service **`Admin` role**, rate limit
-**`bulk`**.
+anonymous products-read route, the same pattern as `GET /products/deleted` — · service **`catalog.read`**, not the
+`catalog.write` of the bulk actions, rate limit **`bulk`**.
 
 Every product matching the admin list's filters, **as a CSV file**, drafts included. The filter surface is exactly
 [`GET /products`](#get-apiv1products)'s (`categoryId`, `searchTerm`, `minPrice`, `maxPrice`, `sortBy`,
@@ -950,8 +959,8 @@ Id,Sku,Name,Description,CategoryId,Status,Price,DiscountPrice,StockQuantity,Main
 
 #### Low stock
 
-`GET /api/v1/admin/catalog/low-stock`. Gateway **`AdminArea`** (`/api/v1/admin/catalog/**`) · service **`Admin`
-role**. No named rate limit — only the global one.
+`GET /api/v1/admin/catalog/low-stock`. Gateway **`AdminArea`** (`/api/v1/admin/catalog/**`) · service
+**`catalog.read`**. No named rate limit — only the global one.
 
 The admin dashboard's "what is running out" widget: `?StockBelow=` with an opinionated default and a fixed sort,
 through the **same** query service as `GET /products`, so it cannot drift from the list's projection or its
@@ -980,7 +989,7 @@ product that is out of stock is exactly what needs seeing before it is published
 #### Category statistics
 
 `GET /api/v1/categories/{id}/stats`. Gateway **`AdminArea`** — its **own** gateway route, ahead of the anonymous
-categories-read route, the same pattern as `GET /products/export` — · service **`Admin` role**.
+categories-read route, the same pattern as `GET /products/export` — · service **`catalog.read`**.
 
 Per-category counts for the admin panel. **Product counts cover the whole subtree**, at any depth, so the number shown
 matches what clicking into the category lists; `childCategoryCount` is one level only (live direct children).
@@ -1003,8 +1012,8 @@ Deleted products and categories are excluded throughout, matching every other re
 #### Cache
 
 `POST /api/v1/admin/cache/invalidate?family=<name>`. Gateway **`AdminArea`** (`/api/v1/admin/cache/**`) · service
-permission **`system.manage`** — the one endpoint in this file that needs a permission rather than the `Admin`
-policy.
+permission **`system.manage`** — the one endpoint in this file that needs neither `catalog.read` nor
+`catalog.write`.
 
 The manual lever: bump one of Catalog's versioned cache families, or all of them, after data changed behind the
 application's back or when a list looks stale during an incident. It does not delete any key — `IDistributedCache`
@@ -1648,9 +1657,9 @@ export interface CacheInvalidationReport {
 
 ## Frontend notes
 
-> ⚠ **The storefront and an admin see different catalogs through the same URLs.** With an admin token, the lists and
-> the detail read include drafts, and the tree includes deleted categories. An admin previewing the shop needs its
-> own filtering, or an anonymous request.
+> ⚠ **The storefront and staff see different catalogs through the same URLs.** With a token that holds `catalog.read`,
+> the lists and the detail read include drafts, and the tree includes deleted categories. A staff member previewing the
+> shop needs client-side filtering, or an anonymous request.
 
 > **A category slug conflict is recoverable.** Move and restore answer 409 `Category.SlugConflict` when a live sibling
 > holds the slug; change one of the two slugs with `PUT /categories/{id}` (or move or delete the other category) and

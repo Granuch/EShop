@@ -19,7 +19,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { flattenCategories, getCategoryTree, getProduct, toCategoryChoices } from "@/lib/admin/catalog";
 import { formatDateTime, formatMoney } from "@/lib/admin/format";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { ProductDetails } from "@/lib/admin/types/catalog";
 import {
   adjustStockAction,
@@ -64,7 +64,7 @@ export default async function ProductDetailsPage({ params }: PageProps<"/adminPa
   if (productResult.status === "rejected") {
     const failure = classifyFailure(productResult.reason);
     if (failure?.kind === "notFound") notFound();
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.catalog} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind === "rateLimited") {
       return (
         <Alert variant="destructive" role="alert">

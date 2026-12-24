@@ -1,12 +1,14 @@
 using EShop.BuildingBlocks.Application.Abstractions;
 using EShop.BuildingBlocks.Application.Caching;
 using EShop.BuildingBlocks.Domain;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.BackgroundServices;
 using EShop.BuildingBlocks.Infrastructure.Behaviors;
 using EShop.BuildingBlocks.Infrastructure.Caching;
 using EShop.BuildingBlocks.Infrastructure.Extensions;
 using EShop.BuildingBlocks.Infrastructure.HealthChecks;
 using EShop.BuildingBlocks.Infrastructure.Services;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using EShop.Identity.Domain.Security;
@@ -112,6 +114,7 @@ public static class ServiceCollectionExtensions
         // Add repositories
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
 
         // Read-side projections for the admin user screens (Admin panel S6). Separate from
         // IUserRepository on purpose: that is the write-side boundary and returns tracked
@@ -160,13 +163,28 @@ public static class ServiceCollectionExtensions
         // Add cached services for performance optimization
         services.AddScoped<ICachedUserRolesService, CachedUserRolesService>();
         services.AddSingleton<IRevokedTokenCache, RevokedTokenCache>();
-        services.AddSingleton<IRolePermissionResolver, RolePermissionResolver>();
+        services.AddScoped<IRolePermissionResolver, RolePermissionResolver>();
 
         // Add security services
+        services.AddScoped<IAccountChangeGuard, AccountChangeGuard>();
+        services.AddSingleton<IPermissionVocabulary, PermissionVocabulary>();
         services.AddScoped<ILoginAttemptTracker, LoginAttemptTracker>();
         services.AddScoped<IEmailConfirmationResendThrottle, EmailConfirmationResendThrottle>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Adds the key new access tokens are signed with, read here and now: call it while composing the host, so that a
+    /// missing or malformed key stops the start.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The signing settings cannot be used; the message names which.</exception>
+    public static IServiceCollection AddAccessTokenSigning(this IServiceCollection services, IConfiguration configuration)
+    {
+        var settings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
+
+        return services.AddSingleton(
+            AccessTokenSigning.Create(settings, EShopJwtAuthentication.ReadPublicKeys(configuration)));
     }
 
     /// <summary>

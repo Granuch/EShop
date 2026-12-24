@@ -42,6 +42,7 @@ public class GetProfileQueryHandler : IRequestHandler<GetProfileQuery, Result<Us
         }
 
         var roles = await _userManager.GetRolesAsync(user);
+        var permissions = await _permissionResolver.GetPermissionsAsync(roles, cancellationToken);
 
         return Result<UserProfileResponse>.Success(new UserProfileResponse
         {
@@ -56,7 +57,7 @@ public class GetProfileQueryHandler : IRequestHandler<GetProfileQuery, Result<Us
             CreatedAt = user.CreatedAt,
             LastLoginAt = user.LastLoginAt,
             Roles = roles.ToList(),
-            Permissions = _permissionResolver.PermissionsFor(roles).ToList()
+            Permissions = permissions.ToList()
         });
     }
 }

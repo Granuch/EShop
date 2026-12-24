@@ -99,7 +99,7 @@ This document provides C4-style architecture views for the current EShop backend
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │ AuthN/AuthZ                                                  │  │
 │  │ - JWT validation                                             │  │
-│  │ - Route policies (Authenticated/Admin)                       │  │
+│  │ - Route policies (Authenticated/AdminArea)                   │  │
 │  └──────────────────────────────────────────────────────────────┘  │
 │                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
@@ -152,7 +152,7 @@ API Gateway
          │
          ▼
 Target Service API
-   ├─ Auth validation (where required)
+   ├─ Authentication + authorization (permission or owner)
    ├─ Endpoint handler/controller
    ├─ Application pipeline behaviors (validation, etc.)
    ├─ Domain/application logic
@@ -210,5 +210,5 @@ Notification API <- RabbitMQ   : consume notification events
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

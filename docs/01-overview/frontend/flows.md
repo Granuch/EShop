@@ -44,7 +44,7 @@ sequenceDiagram
         ID-->>U: 200 { accessToken, refreshToken, expiresIn, requires2FA:false, user }
     end
 
-    Note over U: Use accessToken for 60 min. Store user.permissions and user.roles —<br/>do not decode the JWT for authorization.<br/>user.emailConfirmed is false until the link is used.
+    Note over U: Use accessToken for 15 min. Store user.permissions and user.roles —<br/>do not decode the JWT for authorization.<br/>user.emailConfirmed is false until the link is used.
 
     U->>GW: POST /api/v1/auth/confirm-email { userId, token } (from the link)
     GW->>ID: (proxied)
@@ -54,7 +54,7 @@ sequenceDiagram
     ID-->>U: 200 { accessToken, refreshToken, expiresIn }
     Note over U: The new accessToken says email_verified=true,<br/>so this user can now place an order.
 
-    loop Every ~55 min, or on a 401
+    loop Every ~14 min, or on a 401
         U->>GW: POST /api/v1/auth/refresh-token { refreshToken }
         GW->>ID: (proxied)
         ID-->>U: 200 { accessToken, refreshToken, expiresIn }
@@ -64,7 +64,7 @@ sequenceDiagram
     U->>GW: POST /api/v1/auth/revoke-token { refreshToken }
     GW->>ID: (proxied)
     ID-->>U: 204
-    Note over U: Access token still works until it expires (up to 60 min).<br/>Drop it client-side too.
+    Note over U: Access token still works until it expires (up to 15 min).<br/>Drop it client-side too.
 ```
 
 - **Sign in at once, confirm before ordering.** [`POST /auth/register`](identity.md#post-apiv1authregister) is
@@ -86,8 +86,9 @@ sequenceDiagram
 - **Refresh rotates the token, one at a time.** [`POST /refresh-token`](identity.md#post-apiv1authrefresh-token)
   invalidates the old refresh token as soon as it is used; run one refresh at a time (a parallel second refresh with
   the same token gets `Auth.InvalidToken` or, rarely, `Auth.TokenAlreadyUsed`) and store the new pair before any other
-  request that might itself trigger a refresh.
-- **A `password` field can also lock the account for 15 minutes** ([Failed logins and
+  request that might itself trigger a refresh. How the shop's UI does this:
+  [ui/README.md, "Sessions"](../../../ui/README.md#sessions).
+- **Wrong passwords throttle and then lock the account** ([Failed logins and
   lockout](identity.md#failed-logins-and-lockout)): three wrong attempts throttle the account with an
   exponentially-growing delay (the reported wait itself is meaningful since the `bb8c148` fix), and a fifth locks it
   for 10 minutes. Any 401 `Auth.TooManyAttempts` should show the server's `detail`, not a generic "wrong password".
@@ -159,7 +160,7 @@ sequenceDiagram
         loop poll with back-off
             U->>GW: GET /api/v1/orders/{id}
             GW->>ORD: (proxied)
-            ORD-->>U: 200 — status becomes Paid (1)
+            ORD-->>U: 200 — status becomes "Paid"
         end
     else card declined
         STR-->>U: declined, reported by Stripe.js in the browser
@@ -210,7 +211,7 @@ sequenceDiagram
     U->>GW: POST /api/v1/orders/{id}/cancel { reason }
     GW->>ORD: (proxied)
     alt order is Pending
-        ORD-->>U: 204 — status becomes Cancelled (4)
+        ORD-->>U: 204 — status becomes "Cancelled"
         ORD--)PAY: order-cancelled message (async)
         PAY-->>PAY: payment turns Cancelled (no money was ever taken)
     else order is Paid or later
@@ -220,15 +221,15 @@ sequenceDiagram
     end
 
     rect rgb(255, 245, 235)
-    Note over U,PAY: Refund — admin only, on a captured (Success) payment
+    Note over U,PAY: Refund — staff with payments.refund, on a captured (Success) payment
     actor A as Admin
     A->>GW: POST /api/v1/payments/{id}/refund { reason? }
-    GW->>PAY: (proxied, Admin role)
+    GW->>PAY: (proxied, payments.refund)
     alt payment is Success
         PAY-->>A: 200 Payment { status: "Refunded" }
         PAY--)ORD: refund message (async)
         Note over PAY,ORD: ~9 s later (observed)
-        ORD-->>ORD: order becomes Refunded (5)
+        ORD-->>ORD: order becomes "Refunded"
     else payment already refunded / not captured
         PAY-->>A: 409 PAYMENT_ALREADY_REFUNDED / PAYMENT_NOT_CAPTURED
     end
@@ -261,12 +262,12 @@ sequenceDiagram
     participant CACHE as Redis
 
     A->>GW: PUT /api/v1/products/{id} { …fields }
-    GW->>CAT: (proxied, Admin role)
+    GW->>CAT: (proxied, catalog.write)
     CAT->>CACHE: evict products:list family, this product's detail key
     CAT-->>A: 204
 
     A->>GW: PATCH /api/v1/products/{id}/stock { delta | absolute }
-    GW->>CAT: (proxied, Admin role)
+    GW->>CAT: (proxied, catalog.write)
     CAT-->>A: 200 ProductStockResponse
 
     Note over A,CAT: The storefront's own next read is never stale —<br/>the write evicts the cache before answering.
@@ -308,17 +309,17 @@ sequenceDiagram
     participant CAT as Catalog
 
     A->>GW: POST /api/v1/products/bulk/{publish|unpublish|delete|category|price}
-    GW->>CAT: (proxied, Admin role, rate limit "bulk")
+    GW->>CAT: (proxied, catalog.write, rate limit "bulk")
     CAT-->>A: 200 BulkProductReport { requested, succeeded, failed, items[] }
     Note over A: Each id's outcome is independent —<br/>read items[] rather than trusting the overall 200
 
-    A->>GW: POST /api/v1/products/import (CSV or rows)
-    GW->>CAT: (proxied, 8 MiB body cap)
+    A->>GW: POST /api/v1/products/import { products:[...] }
+    GW->>CAT: (proxied, catalog.write, 8 MiB body cap)
     CAT-->>A: 200 ProductImportReport { one result per row }
     Note over CAT: Create-only. A row for an existing SKU<br/>is a per-row failure, not an update
 
     A->>GW: GET /api/v1/products/export?…filters
-    GW->>CAT: (proxied, same filters as the product list)
+    GW->>CAT: (proxied, catalog.read, same filters as the product list)
     CAT-->>A: 200 text/csv (BOM, CRLF, PascalCase headers, 10 000-row cap)
 ```
 
@@ -351,21 +352,21 @@ sequenceDiagram
 
     alt admin sets a password
         A->>GW: POST /api/v1/admin/users { email, …, password }
-        GW->>ID: (proxied, Admin role)
+        GW->>ID: (proxied, users.manage)
         ID-->>A: 201 { userId, inviteSent:false }
         Note over A: The user can sign in immediately with that password
     else admin leaves password unset
         A->>GW: POST /api/v1/admin/users { email, … }
-        GW->>ID: (proxied, Admin role)
+        GW->>ID: (proxied, users.manage)
         ID-->>A: 201 { userId, inviteSent:true }
         ID--)MAIL: "Reset your EShop password" email
         Note over MAIL: Same link and same landing page as<br/>a self-service forgot-password (see §1)
     end
 
     A->>GW: PUT /api/v1/admin/users/{id}/roles { roles:[...] }
-    GW->>ID: (proxied, Admin role, roles.manage)
+    GW->>ID: (proxied, roles.manage)
     ID-->>A: 204
-    Note over ID: Takes effect on the user's NEXT login.<br/>Their current access token keeps its old roles for up to 60 min
+    Note over ID: Takes effect with the user's NEXT token<br/>(a refresh or a login). Their current access token keeps its old roles for up to 15 min
 
     A->>GW: POST /api/v1/admin/users/{id}/lock { until, reason }
     GW->>ID: (proxied)
@@ -387,14 +388,18 @@ sequenceDiagram
   [`forgot-password`](identity.md#post-apiv1authforgot-password), landing on the same
   `/reset-password` page ([`POST /admin/users`](identity.md#post-apiv1adminusers)). Build one reset-password page,
   not two.
-- **A role change is not retroactive on an issued token.** `PUT /{id}/roles` changes what the *next* login's token
-  contains; a session already open keeps its old `roles` claim for up to 60 minutes. Don't promise "permissions
-  applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
+- **A role change is not retroactive on an issued token.** `PUT /{id}/roles` changes what the *next* token
+  contains, whether from a refresh or a login; a session already open keeps its old roles and permissions for up to 15
+  minutes. Don't promise "permissions applied immediately" in the UI copy. The user's `GET /account/profile` does show the new `roles` and `permissions` at
   once, so a client that refreshes its menu from the profile can show a screen the old token cannot yet open (403)
-  until the user logs in again.
-- **Deleting a role does not evict members' cached role claim either** (F-33): for up to 5 minutes after
-  `DELETE /roles/{id}`, a member's freshly issued token can still carry the deleted role name, even though the same
-  response's `user.roles` (from `/auth/login`) already omits it.
+  until the token is refreshed or the user logs in again. The shop's admin panel says so on that 403.
+- **Deleting a role, or changing what it may do, works the same way for its members**: the next token and the next
+  profile read have the change, and tokens already issued keep the old state until they expire.
+- **An operator can be refused for one account and not another.** Someone who holds more than they do answers 403
+  `User.HigherAccess`, a role that carries more answers 403 `Role.GrantNotAllowed`, and removing the last administrator
+  answers 409 `User.LastAdministrator`. The same goes for a role: 403 `Role.HigherAccess` or `Role.PermissionNotHeld`
+  ([Who may change whom](identity.md#who-may-change-whom)). These have a body: show
+  its `detail`.
 - **Locked, deactivated and deleted accounts are indistinguishable to the end user** — all three answer 401
   `Auth.InvalidCredentials` at login, deliberately, to avoid leaking account state. The admin screen is the only
   place that can tell them apart (`GET /admin/users/{id}`'s own status field).
@@ -403,7 +408,7 @@ sequenceDiagram
   login after unlocking is the throttle, not the lock, reasserting itself — advise re-running unlock, which is
   idempotent.
 - **Deactivate/delete/revoke-tokens all revoke refresh tokens**, but not the access token already in the user's
-  browser — it keeps working for up to 60 minutes ([identity.md, "When the account is no longer
+  browser — it keeps working for up to 15 minutes ([identity.md, "When the account is no longer
   usable"](identity.md#when-the-account-is-no-longer-usable)). Where an admin needs an *immediate* cutoff (a
   compromised account), there is no faster mechanism than that window.
 
@@ -418,5 +423,5 @@ sequenceDiagram
 
 ---
 
-**Version**: 1.0  
-**Last Updated**: 2026-09-27
+**Version**: 1.1  
+**Last Updated**: 2026-12-23

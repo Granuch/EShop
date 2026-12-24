@@ -143,7 +143,7 @@ export interface OrderStatusHistoryEntry {
   occurredAt: string;
 }
 
-// ---- Owner-or-admin writes (OrderOwnerOrAdmin: the order's owner, or the Admin role) ----
+// ---- Writes open to the order's owner and to orders.write ----
 
 export interface AddOrderItemRequest {
   /** An Active product not already on the order. */

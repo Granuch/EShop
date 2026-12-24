@@ -21,6 +21,16 @@
 
 ---
 
+## User Interface
+
+| Component | Technology | Purpose |
+|-----------|------------|---------|
+| Storefront and admin panel (`ui/`) | Next.js 16 (App Router), React 19, TypeScript | Server-rendered pages; only the Next.js server calls the API Gateway |
+| Styling and components | Tailwind CSS 4, shadcn on Base UI | Shared component set |
+| Card payments | Stripe.js, React Stripe.js | Payment form in the browser |
+
+---
+
 ## Data and Persistence
 
 | Component | Technology | Version | Purpose |
@@ -45,7 +55,7 @@ This keeps ownership boundaries explicit and avoids shared write access across d
 | Component | Technology | Purpose |
 |-----------|------------|---------|
 | Authentication | JWT (ASP.NET auth stack) | Token-based identity validation |
-| Authorization | Policy + role-based authorization, plus a fine-grained permission layer (`EShopPermissions`, 15 permissions; `Admin` role bundles all of them) | Route-level access control for storefront and admin-panel endpoints |
+| Authorization | Policy-based authorization over fine-grained permissions (`EShopPermissions`, 15 permissions; the `Admin` role holds all of them, other roles hold what Identity has stored for them) | Route-level access control for storefront and admin-panel endpoints |
 | Gateway Protections | Rate limiting + proxy guards | Abuse control and downstream protection |
 | Internal Service Access | API key header convention | Controlled service-to-service sensitive calls |
 
@@ -108,11 +118,10 @@ For local development, password-based values in environment files are intentiona
 
 ## Tooling Notes
 
-- The repository is backend-focused; frontend source code is not part of current `src` structure.
-  `ui/` (tracked, 35 files) holds a Next.js 16 / React 19 / Tailwind 4 scaffold — it is not wired
-  to the backend (no `fetch`, no API client, no token storage), and `src/ClientApp/eshop-web` is a
-  dead, untracked directory. The code-verified contracts a real integration would build against
-  are in [`docs/01-overview/frontend/`](frontend/README.md).
+- The web client is in `ui/`, outside `src/` and the .NET solution, with its own Dockerfile and its own CI job (lint, type
+  check, build). It keeps the tokens in `httpOnly` cookies and calls the gateway from its server
+  ([ui/README.md](../../ui/README.md)). The code-verified contracts it builds against are in
+  [`docs/01-overview/frontend/`](frontend/README.md).
 - Versions and component choices should be treated as code-driven truth from solution projects and runtime configuration.
 
 ---
@@ -127,5 +136,5 @@ For local development, password-based values in environment files are intentiona
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

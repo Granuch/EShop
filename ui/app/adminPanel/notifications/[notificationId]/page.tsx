@@ -19,6 +19,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { formatDateTime } from "@/lib/admin/format";
 import { getNotification } from "@/lib/admin/notification";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { NotificationDetail } from "@/lib/admin/types/notification";
 import { cn } from "@/lib/utils";
 import { markUndeliverableAction, resendAction } from "../actions";
@@ -64,7 +65,7 @@ export default async function NotificationPage({ params, searchParams }: PagePro
   } catch (error) {
     const failure = classifyFailure(error);
     if (failure?.kind === "notFound") notFound();
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw error;
   }
 

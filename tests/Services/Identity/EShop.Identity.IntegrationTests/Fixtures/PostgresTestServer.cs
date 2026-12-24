@@ -60,7 +60,17 @@ public static class PostgresTestServer
     /// Creates a fresh database cloned from the migrated template and returns its connection
     /// string. Each caller gets its own database, so tests cannot see each other's rows.
     /// </summary>
-    public static async Task<string> CreateDatabaseAsync(CancellationToken cancellationToken = default)
+    public static Task<string> CreateDatabaseAsync(CancellationToken cancellationToken = default)
+        => CreateDatabaseAsync(TemplateDatabase, cancellationToken);
+
+    /// <summary>
+    /// Creates a database with nothing in it, not even the schema, for a test about migrations. <c>template0</c> is
+    /// PostgreSQL's own empty template.
+    /// </summary>
+    public static Task<string> CreateEmptyDatabaseAsync(CancellationToken cancellationToken = default)
+        => CreateDatabaseAsync("template0", cancellationToken);
+
+    private static async Task<string> CreateDatabaseAsync(string template, CancellationToken cancellationToken)
     {
         var container = await EnsureTemplateAsync(cancellationToken);
 
@@ -70,8 +80,8 @@ public static class PostgresTestServer
         {
             await connection.OpenAsync(cancellationToken);
             await using var command = connection.CreateCommand();
-            // Names are generated GUIDs and a constant, never external input.
-            command.CommandText = $"CREATE DATABASE \"{databaseName}\" TEMPLATE \"{TemplateDatabase}\";";
+            // Names are generated GUIDs and constants, never external input.
+            command.CommandText = $"CREATE DATABASE \"{databaseName}\" TEMPLATE \"{template}\";";
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 

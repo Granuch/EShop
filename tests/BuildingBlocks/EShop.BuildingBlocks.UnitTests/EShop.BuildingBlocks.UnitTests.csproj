@@ -37,4 +37,8 @@
     <ProjectReference Include="..\..\..\src\BuildingBlocks\EShop.BuildingBlocks.Messaging\EShop.BuildingBlocks.Messaging.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\Shared\TestJwtKeyPair.cs" Link="Shared\TestJwtKeyPair.cs" />
+  </ItemGroup>
+
 </Project>

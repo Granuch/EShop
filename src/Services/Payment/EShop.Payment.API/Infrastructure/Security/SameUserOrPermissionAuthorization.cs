@@ -1,26 +1,28 @@
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 
-namespace EShop.Ordering.API.Infrastructure.Security;
+namespace EShop.Payment.API.Infrastructure.Security;
 
-public sealed class SameUserOrAdminRequirement : IAuthorizationRequirement;
+/// <summary>The caller is the user the route names, or holds <paramref name="Permission"/>.</summary>
+public sealed record SameUserOrPermissionRequirement(string Permission) : IAuthorizationRequirement;
 
-public sealed class SameUserOrAdminHandler : AuthorizationHandler<SameUserOrAdminRequirement>
+public sealed class SameUserOrPermissionHandler : AuthorizationHandler<SameUserOrPermissionRequirement>
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public SameUserOrAdminHandler(IHttpContextAccessor httpContextAccessor)
+    public SameUserOrPermissionHandler(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
     }
 
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, SameUserOrAdminRequirement requirement)
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, SameUserOrPermissionRequirement requirement)
     {
         if (context.User?.Identity?.IsAuthenticated != true)
         {
             return Task.CompletedTask;
         }
 
-        if (context.User.IsAdmin())
+        if (context.User.HasPermission(requirement.Permission))
         {
             context.Succeed(requirement);
             return Task.CompletedTask;

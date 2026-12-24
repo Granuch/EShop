@@ -54,7 +54,8 @@ Service applies migrations at startup with retry behavior for delayed database r
 
 ### Authorization
 
-Includes role and user-scoped policy support for protected operations.
+Asks for permissions, never for a role: `payments.read`, `payments.write` and, for refunds alone, `payments.refund`. A
+customer needs none of them for their own payments.
 
 ---
 
@@ -97,13 +98,14 @@ is a summary, not a duplicate.**
   order **resumes** the existing intent rather than erroring, fixed after the frontend-contracts
   audit — see [frontend/payment.md](../01-overview/frontend/payment.md#post-apiv1paymentscreate-intent));
   get by id (another user's payment is 404, not 403); `GET /api/v1/users/{userId}/payments`.
+  The owner needs no permission. Staff need `payments.read` to read someone else's payment and
+  `payments.write` to start one.
   `status` and `paymentMethod` are sent as PascalCase names (`"Success"`, `"Stripe"`), like every
   service's enums. USD only.
-- **Admin**: list, stats, CSV export (all `payments.read`), offline settle and failed-webhook
-  replay (`payments.write`), `POST /payments` settle, refund and the simulation diagnostics
-  (`Admin` role — one of two authorization styles Payment mixes, see
-  [frontend/payment.md](../01-overview/frontend/payment.md#frontend-notes)), and the
-  per-payment event timeline with its actor.
+- **Admin**: list, stats, CSV export, the per-payment event timeline with its actor and the
+  simulation diagnostics need `payments.read`; `POST /payments` settle, offline settle and
+  failed-webhook replay need `payments.write`; refund needs `payments.refund`, which `payments.write`
+  does not include (see [frontend/payment.md](../01-overview/frontend/payment.md#admin-panel)).
 - **Not routed through the gateway**: `POST /webhooks/stripe` (Stripe's own signature, no JWT).
 
 After Stripe confirms a payment, the order moves to `Paid` asynchronously through the webhook —
@@ -111,7 +113,7 @@ the client polls the order, not the payment.
 
 Gateway and service policies control route protection. Like Ordering's, each Payment admin
 endpoint has its own gateway route with the `AdminArea` policy, ahead of the storefront's
-`/api/v1/payments/**` route, and Payment checks the exact permission or the `Admin` role behind it
+`/api/v1/payments/**` route, and Payment checks the exact permission behind it, never a role
 (see [frontend/payment.md](../01-overview/frontend/payment.md#base-paths-through-the-gateway)).
 
 Admin-reachable commands are recorded in this service's `audit_log` and served on `GET /api/v1/admin/audit`
@@ -120,7 +122,7 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
 `GET /api/v1/admin/settings` and `GET /api/v1/admin/feature-flags` (`system.manage`, admin panel S19) are this service's
 slices of the System page: the provider (`Stripe` when `Stripe:Enabled`, otherwise `Simulator`), and the simulator's
 configured values plus the webhook-signature bypass. Both are read-only and carry no key. The gateway serves the composed
-pages on the same paths and does not route them here. The older `GET /api/v1/payments/simulation` is unchanged.
+pages on the same paths and does not route them here. The older `GET /api/v1/payments/simulation` (`payments.read`) stays beside them.
 
 ---
 
@@ -175,5 +177,5 @@ An order edited a moment ago can appear for a few seconds. What to do with one t
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

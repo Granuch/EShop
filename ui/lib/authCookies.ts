@@ -5,8 +5,10 @@ export const REFRESH_COOKIE = "refresh_token"
 
 const base = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" }
 
-export function accessCookieOptions(expiresIn: number) {
-    return { ...base, maxAge: expiresIn }
-}
+type CookieJar = { set(name: string, value: string, options: typeof base & { maxAge: number }): unknown }
 
-export const refreshCookieOptions = { ...base, maxAge: 60 * 60 * 24 * 30 }
+/** Stores a token pair, on a response's cookies or on cookies() inside a server action. */
+export function setAuthCookies(jar: CookieJar, tokens: { accessToken: string; refreshToken: string; expiresIn: number }) {
+    jar.set(ACCESS_COOKIE, tokens.accessToken, { ...base, maxAge: tokens.expiresIn })
+    jar.set(REFRESH_COOKIE, tokens.refreshToken, { ...base, maxAge: 60 * 60 * 24 * 30 })
+}

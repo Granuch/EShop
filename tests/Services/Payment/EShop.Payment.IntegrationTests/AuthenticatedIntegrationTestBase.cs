@@ -1,8 +1,6 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using EShop.Payment.IntegrationTests.Fixtures;
-using Microsoft.IdentityModel.Tokens;
+using EShop.Tests.Shared;
 
 namespace EShop.Payment.IntegrationTests;
 
@@ -33,26 +31,9 @@ public abstract class AuthenticatedIntegrationTestBase : IntegrationTestBase
     }
 
     private string GenerateTestJwtToken()
-    {
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(PaymentApiFactory.TestJwtSecretKey));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, TestUserId),
-            new Claim(ClaimTypes.Email, TestUserEmail),
-            new Claim(ClaimTypes.Role, TestUserRole),
-            new Claim(JwtRegisteredClaimNames.Sub, TestUserId),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-
-        var token = new JwtSecurityToken(
-            issuer: PaymentApiFactory.TestJwtIssuer,
-            audience: PaymentApiFactory.TestJwtAudience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: credentials);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
+        => TestAccessToken.Create(
+            PaymentApiFactory.TokenSettings,
+            TestUserId,
+            roles: [TestUserRole],
+            extraClaims: [new Claim(ClaimTypes.Email, TestUserEmail)]);
 }

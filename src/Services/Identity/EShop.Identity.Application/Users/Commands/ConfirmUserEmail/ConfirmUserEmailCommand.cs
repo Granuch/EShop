@@ -4,6 +4,7 @@ using EShop.BuildingBlocks.Application.Abstractions;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
 using EShop.BuildingBlocks.Messaging.Events;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -49,22 +50,30 @@ public class ConfirmUserEmailCommandHandler : IRequestHandler<ConfirmUserEmailCo
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IIntegrationEventOutbox _outbox;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<ConfirmUserEmailCommandHandler> _logger;
 
     public ConfirmUserEmailCommandHandler(
         UserManager<ApplicationUser> userManager,
         IIntegrationEventOutbox outbox,
         ICurrentUserContext currentUserContext,
+        IAccountChangeGuard guard,
         ILogger<ConfirmUserEmailCommandHandler> logger)
     {
         _userManager = userManager;
         _outbox = outbox;
         _currentUserContext = currentUserContext;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(ConfirmUserEmailCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {

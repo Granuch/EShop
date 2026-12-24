@@ -79,6 +79,15 @@ For every behavior change:
 
 ---
 
+## Tests over the Source
+
+Some rules cannot be seen from a running service. `RoleCheckGuardTests` in `EShop.BuildingBlocks.UnitTests` reads
+`src` and fails when an access decision is made by role instead of by permission. If it fails on your change, ask for a
+permission (`RequireAuthorization(EShopPermissions.X)`, `[Authorize(Policy = EShopPermissions.X)]` or
+`user.HasPermission(EShopPermissions.X)`). `RoleCheckBaseline.Remaining` is empty; do not add to it.
+
+---
+
 ## Execution
 
 Run service-specific or solution-wide unit tests as part of local validation and CI.
@@ -93,4 +102,4 @@ Run service-specific or solution-wide unit tests as part of local validation and
 ---
 
 **Version**: 2.0  
-**Last Updated**: 2026-04-14
+**Last Updated**: 2026-12-23

@@ -73,7 +73,7 @@ public class ProductVisibilityTests : IntegrationTestBase
     /// <summary>
     /// The bypass this design has to withstand. <c>GetProductsQuery</c> is bound with
     /// <c>[AsParameters]</c>, so every public property is a query-string parameter — the endpoint
-    /// overwrites <c>IncludeUnpublished</c> from the caller's role after binding, and without that
+    /// overwrites <c>IncludeUnpublished</c> from the caller's permissions after binding, and without that
     /// single line any anonymous caller could read the unpublished catalog by asking for it.
     /// </summary>
     [Test]
@@ -87,7 +87,7 @@ public class ProductVisibilityTests : IntegrationTestBase
 
         var page = await response.Content.ReadFromJsonAsync<PagedResponse<ProductResponse>>();
         page!.Items.Should().NotContain(p => p.Sku == sku,
-            "the flag is set server-side from the caller's role and must ignore anything bound "
+            "the flag is set server-side from the caller's permissions and must ignore anything bound "
             + "from the query string");
     }
 

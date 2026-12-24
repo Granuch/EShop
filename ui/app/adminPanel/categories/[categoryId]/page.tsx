@@ -28,7 +28,7 @@ import {
   toCategoryChoices,
 } from "@/lib/admin/catalog";
 import { formatMoney } from "@/lib/admin/format";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Category } from "@/lib/admin/types/catalog";
 import { cn } from "@/lib/utils";
 import { deleteCategoryAction, moveCategoryParentAction, restoreCategoryAction, updateCategoryAction } from "../actions";
@@ -68,7 +68,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function failureText(reason: unknown): string {
   const failure = classifyFailure(reason);
-  if (failure?.kind === "forbidden") return ADMIN_ROLE_HINTS.catalog;
+  if (failure?.kind === "forbidden") return RECENT_CHANGE_HINT;
   if (failure?.kind === "rateLimited" || failure?.kind === "invalid") return failure.message;
   return "The catalog service could not be reached.";
 }
@@ -84,7 +84,7 @@ export default async function CategoryPage({ params }: PageProps<"/adminPanel/ca
   try {
     tree = await getCategoryTree();
   } catch (error) {
-    if (classifyFailure(error)?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.catalog} />;
+    if (classifyFailure(error)?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw error;
   }
   const trail = locate(tree, categoryId);

@@ -6,8 +6,8 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// <para>
 /// A permission names <b>what may be done</b>, not <b>who may do it</b>. That separation is the
 /// whole point: <c>RequireRole("Admin")</c> spread across six components means introducing a
-/// second operator class later is a change to every endpoint, whereas a permission is a change to
-/// <see cref="RolePermissionBundles"/> alone.
+/// second operator class later is a change to every endpoint, whereas with permissions it is a
+/// change to what Identity stores for a role, and to no code at all.
 /// </para>
 ///
 /// <para>
@@ -15,18 +15,17 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// resolves the policy that <c>AddEShopPermissionPolicies()</c> registered under the same string,
 /// so there is no second table mapping one to the other and nothing to keep in sync. A typo
 /// therefore fails loudly at request time with "The AuthorizationPolicy named ... was not found"
-/// rather than silently authorizing — but see <c>PermissionPolicyTests</c>, which asserts every
+/// rather than silently authorizing — but see <c>PermissionPolicyRegistrationTests</c>, which asserts every
 /// constant here is registered, so a typo fails at build time instead.
 /// </para>
 /// </summary>
 public static class EShopPermissions
 {
-    /// <summary>The claim type carrying a permission directly, for a future per-user grant.</summary>
+    /// <summary>The claim type that carries a permission, one claim for each.</summary>
     /// <remarks>
-    /// Nothing issues this claim today — permissions are resolved from the caller's roles through
-    /// <see cref="RolePermissionBundles"/>. It is honoured from the start so that granting a
-    /// permission to one user later is an Identity-only change and touches no endpoint and no
-    /// policy.
+    /// Identity's <c>TokenService</c> writes it into the access token for every permission of the caller's roles that
+    /// <see cref="RolePermissionBundles"/> does not already grant, so an administrator's token has none. The same string
+    /// is the type of the rows in Identity's <c>role_claims</c> table: changing it would silently empty every stored role.
     /// </remarks>
     public const string ClaimType = "permission";
 
@@ -41,14 +40,20 @@ public static class EShopPermissions
     /// <summary>List and read any order, not only one's own.</summary>
     public const string OrdersRead = "orders.read";
 
-    /// <summary>Drive an order's lifecycle: ship, deliver, edit lines, edit the shipping address, add notes.</summary>
+    /// <summary>
+    /// Change any order: ship, deliver, cancel, edit lines and the shipping address, add notes, and create an order for
+    /// another user.
+    /// </summary>
     public const string OrdersWrite = "orders.write";
 
     // Payment
-    /// <summary>List and read any payment, and its event history.</summary>
+    /// <summary>List, export and read any payment and its event history, and read the simulator's settings.</summary>
     public const string PaymentsRead = "payments.read";
 
-    /// <summary>Record a payment, including an offline one (decision Q6a).</summary>
+    /// <summary>
+    /// Record a payment, including an offline one (decision Q6a), settle one through the simulator, replay failed webhooks
+    /// and start the payment of another user's order. It does not allow a refund.
+    /// </summary>
     public const string PaymentsWrite = "payments.write";
 
     /// <summary>
@@ -64,7 +69,7 @@ public static class EShopPermissions
     /// <summary>Create, edit, lock, deactivate, delete and restore user accounts.</summary>
     public const string UsersManage = "users.manage";
 
-    /// <summary>Create and delete roles, and change who is in them.</summary>
+    /// <summary>Create and delete roles, and change what they may do and who is in them.</summary>
     public const string RolesManage = "roles.manage";
 
     // Notification
@@ -91,7 +96,8 @@ public static class EShopPermissions
     /// <summary>
     /// Every permission. The registration source for <c>AddEShopPermissionPolicies()</c> and the
     /// definition of the <c>Admin</c> bundle, so a permission added above cannot be forgotten in
-    /// either place.
+    /// either place. The admin panel keeps its own copy, with a text for each, in <c>ui/lib/admin/permissions.ts</c>;
+    /// <c>AdminPanelPermissionsTests</c> fails until a new one is there too.
     /// </summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -111,4 +117,43 @@ public static class EShopPermissions
         AuditRead,
         SystemManage
     ];
+
+    /// <summary>
+    /// For each permission that acts on data, the read permission it is useless without: whoever may ship an order has
+    /// to be able to open it. A permission that is itself a read, or that names no data to read
+    /// (<see cref="SystemManage"/>), has no entry.
+    /// </summary>
+    /// <remarks>
+    /// This is a rule about composing a role, not about authorizing a request. Holding a write permission does
+    /// <b>not</b> grant the read one, so a role that has the first without the second is locked out of its own screens.
+    /// <see cref="MissingReads"/> finds that before the role is used.
+    /// </remarks>
+    public static readonly IReadOnlyDictionary<string, string> RequiredRead =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [CatalogWrite] = CatalogRead,
+            [OrdersWrite] = OrdersRead,
+            [PaymentsWrite] = PaymentsRead,
+            [PaymentsRefund] = PaymentsRead,
+            [UsersManage] = UsersRead,
+            [RolesManage] = UsersRead,
+            [NotificationsManage] = NotificationsRead
+        };
+
+    /// <summary>
+    /// The read permissions that <paramref name="permissions"/> needs and does not contain, in the order of
+    /// <see cref="All"/> and without duplicates. Empty means the set is complete.
+    /// </summary>
+    public static IReadOnlyList<string> MissingReads(IEnumerable<string> permissions)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+
+        var held = permissions.ToHashSet(StringComparer.Ordinal);
+        var needed = held
+            .Where(RequiredRead.ContainsKey)
+            .Select(permission => RequiredRead[permission])
+            .ToHashSet(StringComparer.Ordinal);
+
+        return All.Where(permission => needed.Contains(permission) && !held.Contains(permission)).ToList();
+    }
 }

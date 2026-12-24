@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using EShop.BuildingBlocks.Domain;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Identity.Domain.Entities;
@@ -11,7 +10,6 @@ using EShop.Identity.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Identity.Infrastructure.Services;
 
@@ -24,10 +22,12 @@ namespace EShop.Identity.Infrastructure.Services;
 public class TokenService : ITokenService
 {
     private readonly JwtSettings _jwtSettings;
+    private readonly AccessTokenSigning _signing;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICachedUserRolesService _cachedUserRolesService;
+    private readonly IRolePermissionResolver _permissionResolver;
     private readonly IRevokedTokenCache _revokedTokenCache;
     private readonly ILogger<TokenService>? _logger;
 
@@ -41,18 +41,22 @@ public class TokenService : ITokenService
     /// </summary>
     public TokenService(
         IOptions<JwtSettings> jwtSettings,
+        AccessTokenSigning signing,
         UserManager<ApplicationUser> userManager,
         IRefreshTokenRepository refreshTokenRepository,
         IUnitOfWork unitOfWork,
         ICachedUserRolesService cachedUserRolesService,
+        IRolePermissionResolver permissionResolver,
         IRevokedTokenCache revokedTokenCache,
         ILogger<TokenService>? logger = null)
     {
         _jwtSettings = jwtSettings.Value;
+        _signing = signing ?? throw new ArgumentNullException(nameof(signing));
         _userManager = userManager;
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
         _cachedUserRolesService = cachedUserRolesService ?? throw new ArgumentNullException(nameof(cachedUserRolesService));
+        _permissionResolver = permissionResolver ?? throw new ArgumentNullException(nameof(permissionResolver));
         _revokedTokenCache = revokedTokenCache ?? throw new ArgumentNullException(nameof(revokedTokenCache));
         _logger = logger;
     }
@@ -82,15 +86,17 @@ public class TokenService : ITokenService
 
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SecretKey));
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        // The services know what Admin may do and nothing about any other role, so the token tells them the rest. That
+        // keeps them from asking Identity, and it is why a change to a role reaches its members with their next token.
+        var permissions = await _permissionResolver.GetTokenPermissionsAsync(roles, cancellationToken);
+        claims.AddRange(permissions.Select(permission => new Claim(EShopPermissions.ClaimType, permission)));
 
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,
             audience: _jwtSettings.Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpirationMinutes),
-            signingCredentials: credentials);
+            signingCredentials: _signing.Credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

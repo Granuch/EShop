@@ -16,7 +16,7 @@ public class SecurityTests : IntegrationTestBase
     private const string ProductsEndpoint = "/api/v1/products";
     private const string CategoriesEndpoint = "/api/v1/categories";
 
-    #region Product Write Endpoints — Require Admin Auth
+    #region Product Write Endpoints — Refuse an Anonymous Caller
 
     [Test]
     public async Task CreateProduct_WithoutAuth_ShouldReturnUnauthorized()
@@ -94,7 +94,7 @@ public class SecurityTests : IntegrationTestBase
 
     #endregion
 
-    #region Category Write Endpoints — Require Admin Auth
+    #region Category Write Endpoints — Refuse an Anonymous Caller
 
     [Test]
     public async Task CreateCategory_WithoutAuth_ShouldReturnUnauthorized()

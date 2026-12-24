@@ -1,9 +1,10 @@
 'use server'
 
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { gatewayFetch } from "./api"
-import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, refreshCookieOptions } from "./authCookies"
+import { REFRESH_COOKIE, setAuthCookies } from "./authCookies"
 import { problemMessages, readProblem } from "./problem"
+import { currentRefreshToken, refreshTokens } from "./tokenRefresh"
 
 // The email flows behind the links Notification sends (<domain>/confirm-email, /reset-password) and the forms that
 // start them. Server actions, so the gateway is reached through API_BASE_URL with the visitor's address.
@@ -35,26 +36,14 @@ function field(formData: FormData, name: string): string {
 
 // After a confirmation the access token still says email_verified=false, and ordering reads that claim, so a
 // signed-in user gets a fresh pair. A refused refresh only means they sign in again later; the confirmation stands.
-async function refreshSignedInSession(): Promise<boolean> {
+async function refreshSignedInSession(): Promise<void> {
     const jar = await cookies()
     const refreshToken = jar.get(REFRESH_COOKIE)?.value
-    if (!refreshToken) return false
+    if (!refreshToken) return
 
-    try {
-        const res = await gatewayFetch("/api/v1/auth/refresh-token", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ refreshToken })
-        })
-        if (!res.ok) return false
-        const data = await res.json()
-        jar.set(ACCESS_COOKIE, data.accessToken, accessCookieOptions(data.expiresIn))
-        jar.set(REFRESH_COOKIE, data.refreshToken, refreshCookieOptions)
-        return true
-    }
-    catch {
-        return false
-    }
+    // From the newest token on, so this is a new exchange and not a pair issued before the confirmation.
+    const result = await refreshTokens(await currentRefreshToken(refreshToken), await headers())
+    if (result.status === "refreshed") setAuthCookies(jar, result.tokens)
 }
 
 export async function confirmEmail(_: FlowState, formData: FormData): Promise<FlowState> {

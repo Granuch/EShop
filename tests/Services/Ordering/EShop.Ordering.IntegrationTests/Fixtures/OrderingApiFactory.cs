@@ -1,8 +1,6 @@
 using EShop.BuildingBlocks.Domain;
 using EShop.Ordering.Domain.Interfaces;
 using EShop.Ordering.Infrastructure.Data;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Ordering.IntegrationTests.Fixtures;
 
@@ -80,23 +77,6 @@ public class OrderingApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IProductCatalogReader>();
             services.AddSingleton<IProductCatalogReader>(Catalog);
 
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = TestJwtIssuer,
-                    ValidAudience = TestJwtAudience,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestJwtSecretKey)),
-                    ClockSkew = TimeSpan.Zero,
-                    NameClaimType = System.Security.Claims.ClaimTypes.NameIdentifier,
-                    RoleClaimType = System.Security.Claims.ClaimTypes.Role
-                };
-            });
-
             ConfigureTestServices(services);
         });
     }
@@ -105,7 +85,7 @@ public class OrderingApiFactory : WebApplicationFactory<Program>
     /// Scope validation on, as <c>WebApplicationBuilder</c> does only in Development. The test host
     /// runs as "Testing", where it is off by default, so a Singleton holding a scoped service was
     /// resolved from the root provider here exactly as in Sandbox and Production — and every test
-    /// stayed green while <c>OrderOwnerOrAdminHandler</c> shared one <c>OrderingDbContext</c> across
+    /// stayed green while the order-owner handler shared one <c>OrderingDbContext</c> across
     /// all requests (Ordering audit H1). With this, any captive dependency fails host build, and so
     /// fails every test in the assembly.
     /// </summary>

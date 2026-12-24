@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Catalog.Infrastructure.Data;
 using EShop.Catalog.IntegrationTests.Helpers;
@@ -14,20 +16,26 @@ using EShop.Tests.Shared;
 namespace EShop.Catalog.IntegrationTests.Security;
 
 /// <summary>
-/// M13 (Catalog audit Stage 9). A signed-in caller who is <b>not</b> an admin.
+/// Who may call which Catalog endpoint. The fixture's own caller is a signed-in customer (M13, Catalog audit Stage 9);
+/// the tests that need another caller sign one in for themselves.
 ///
 /// <para>
-/// Until this fixture existed nothing in the suite could fail on authorization: every authenticated
-/// test ran as <c>Admin</c> and <see cref="SecurityTests"/> covers only anonymous → 401. Downgrading
-/// every <c>RequireAuthorization("Admin")</c> to <c>RequireAuthorization()</c> — any valid token
-/// will do — left the whole suite green, because an admin passes both and an anonymous caller fails
-/// both. Only a valid non-admin token tells them apart.
+/// Until this fixture existed nothing in the suite could fail on authorization: every authenticated test ran as
+/// <c>Admin</c> and <see cref="SecurityTests"/> covers only anonymous → 401. Downgrading every policy to
+/// <c>RequireAuthorization()</c>, so that any valid token will do, left the whole suite green, because an admin passes
+/// both and an anonymous caller fails both.
 /// </para>
 ///
 /// <para>
-/// <see cref="AdminOnlyRoutes"/> is the single list both halves use: the behavioural test sends each
-/// route and expects 403, and the structural test checks it against the endpoints the app actually
-/// registered — so a new write endpoint cannot ship without either the Admin policy or a line here.
+/// A customer alone still cannot tell a permission from the <c>Admin</c> role, nor <c>catalog.read</c> from
+/// <c>catalog.write</c>: it holds none of them. That takes a caller who holds exactly the named permission and no role,
+/// and one who holds every permission <b>except</b> it.
+/// </para>
+///
+/// <para>
+/// <see cref="ProtectedRoutes"/> is the single list everything here uses: the behavioural tests send each route, and the
+/// structural tests check the list against the endpoints the app actually registered, so an endpoint cannot ship without
+/// a line here naming its permission.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -38,75 +46,65 @@ public class NonAdminAuthorizationTests : AuthenticatedIntegrationTestBase
     protected override string TestUserRole => "Customer";
     protected override string TestUserEmail => "customer@test.com";
 
-    /// <summary>Every non-GET route under <c>/api/</c>, in <c>"METHOD pattern"</c> form as registered.</summary>
-    private static readonly string[] AdminOnlyRoutes =
-    [
-        "POST /api/v1/products",
-        "PUT /api/v1/products/{id:guid}",
-        "DELETE /api/v1/products/{id:guid}",
-        "POST /api/v1/products/{id:guid}/restore",
-        "PATCH /api/v1/products/{id:guid}/stock",
-        "POST /api/v1/products/{id:guid}/publish",
-        "POST /api/v1/products/{id:guid}/unpublish",
-        "PUT /api/v1/products/{id:guid}/discount",
-        "DELETE /api/v1/products/{id:guid}/discount",
-        "POST /api/v1/products/{id:guid}/images",
-        "PUT /api/v1/products/{id:guid}/images/reorder",
-        "PUT /api/v1/products/{id:guid}/images/{imageId:guid}",
-        "DELETE /api/v1/products/{id:guid}/images/{imageId:guid}",
-        "PUT /api/v1/products/{id:guid}/images/{imageId:guid}/main",
-        "POST /api/v1/products/{id:guid}/attributes",
-        "PUT /api/v1/products/{id:guid}/attributes",
-        "PUT /api/v1/products/{id:guid}/attributes/{attributeId:guid}",
-        "DELETE /api/v1/products/{id:guid}/attributes/{attributeId:guid}",
+    /// <summary>
+    /// Every route under <c>/api/</c> that is not public, in <c>"METHOD pattern"</c> form as registered, with the one
+    /// permission it requires.
+    /// </summary>
+    private static readonly Dictionary<string, string> ProtectedRoutes = new(StringComparer.Ordinal)
+    {
+        ["POST /api/v1/products"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}"] = EShopPermissions.CatalogWrite,
+        ["DELETE /api/v1/products/{id:guid}"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/{id:guid}/restore"] = EShopPermissions.CatalogWrite,
+        ["PATCH /api/v1/products/{id:guid}/stock"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/{id:guid}/publish"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/{id:guid}/unpublish"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}/discount"] = EShopPermissions.CatalogWrite,
+        ["DELETE /api/v1/products/{id:guid}/discount"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/{id:guid}/images"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}/images/reorder"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}/images/{imageId:guid}"] = EShopPermissions.CatalogWrite,
+        ["DELETE /api/v1/products/{id:guid}/images/{imageId:guid}"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}/images/{imageId:guid}/main"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/{id:guid}/attributes"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}/attributes"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/products/{id:guid}/attributes/{attributeId:guid}"] = EShopPermissions.CatalogWrite,
+        ["DELETE /api/v1/products/{id:guid}/attributes/{attributeId:guid}"] = EShopPermissions.CatalogWrite,
         // Admin panel S16.
-        "POST /api/v1/products/bulk/publish",
-        "POST /api/v1/products/bulk/unpublish",
-        "POST /api/v1/products/bulk/delete",
-        "POST /api/v1/products/bulk/category",
-        "POST /api/v1/products/bulk/price",
-        "POST /api/v1/products/import",
-        "POST /api/v1/categories",
-        "PUT /api/v1/categories/{id:guid}",
-        "DELETE /api/v1/categories/{id:guid}",
-        "PUT /api/v1/categories/reorder",
-        "PUT /api/v1/categories/{id:guid}/parent",
-        "POST /api/v1/categories/{id:guid}/restore",
+        ["POST /api/v1/products/bulk/publish"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/bulk/unpublish"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/bulk/delete"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/bulk/category"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/bulk/price"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/products/import"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/categories"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/categories/{id:guid}"] = EShopPermissions.CatalogWrite,
+        ["DELETE /api/v1/categories/{id:guid}"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/categories/reorder"] = EShopPermissions.CatalogWrite,
+        ["PUT /api/v1/categories/{id:guid}/parent"] = EShopPermissions.CatalogWrite,
+        ["POST /api/v1/categories/{id:guid}/restore"] = EShopPermissions.CatalogWrite,
+        // Reads of what the public cannot see. Three of them sit under a prefix whose other reads are anonymous.
+        ["GET /api/v1/products/deleted"] = EShopPermissions.CatalogRead,
+        ["GET /api/v1/products/export"] = EShopPermissions.CatalogRead,
+        ["GET /api/v1/categories/{id:guid}/stats"] = EShopPermissions.CatalogRead,
+        ["GET /api/v1/admin/catalog/low-stock"] = EShopPermissions.CatalogRead,
+        // Admin panel S19. The cache lever is an operation on the platform rather than a catalog edit.
+        ["POST /api/v1/admin/cache/invalidate"] = EShopPermissions.SystemManage,
+        ["GET /api/v1/admin/audit"] = EShopPermissions.AuditRead,
+    };
+
+    /// <summary>The deliberately anonymous reads. What they show does depend on the caller: see <c>DraftVisibilityByPermissionTests</c>.</summary>
+    private static readonly string[] PublicReads =
+    [
+        "GET /api/v1/products",
+        "GET /api/v1/products/newest",
+        "GET /api/v1/products/{id:guid}",
+        "GET /api/v1/categories",
+        "GET /api/v1/categories/{id:guid}",
+        "GET /api/v1/categories/{id:guid}/products",
     ];
 
-    /// <summary>
-    /// Admin panel S19. Writes that carry a permission policy instead of the Admin role, with that permission. The cache
-    /// lever is an operation on the platform rather than a catalog edit, so it asks for <c>system.manage</c>; a customer
-    /// holds neither, so it is sent below with the rest.
-    /// </summary>
-    private static readonly Dictionary<string, string> PermissionWrites = new(StringComparer.Ordinal)
-    {
-        ["POST /api/v1/admin/cache/invalidate"] = EShopPermissions.SystemManage,
-    };
-
-    private static IEnumerable<string> ForbiddenWrites => AdminOnlyRoutes.Concat(PermissionWrites.Keys);
-
-    /// <summary>
-    /// Admin panel S16. Every GET under <c>/api/</c>, with the policy it carries — <c>null</c> for a deliberately anonymous
-    /// read. The write list above could not see an admin-only GET, and S16 added one under a prefix whose other reads are
-    /// public (<c>/products/export</c>, beside S4's <c>/products/deleted</c>): downgrading either to anonymous would have
-    /// left every structural check green. Ordering's, Payment's and Notification's structural tests already cover GETs;
-    /// this brings Catalog's level with them.
-    /// </summary>
-    private static readonly Dictionary<string, string?> ReadPolicies = new(StringComparer.Ordinal)
-    {
-        ["GET /api/v1/products"] = null,
-        ["GET /api/v1/products/newest"] = null,
-        ["GET /api/v1/products/{id:guid}"] = null,
-        ["GET /api/v1/products/deleted"] = "Admin",
-        ["GET /api/v1/products/export"] = "Admin",
-        ["GET /api/v1/categories"] = null,
-        ["GET /api/v1/categories/{id:guid}"] = null,
-        ["GET /api/v1/categories/{id:guid}/products"] = null,
-        ["GET /api/v1/categories/{id:guid}/stats"] = "Admin",
-        ["GET /api/v1/admin/catalog/low-stock"] = "Admin",
-        ["GET /api/v1/admin/audit"] = "audit.read",
-    };
+    private static IEnumerable<string> Routes => ProtectedRoutes.Keys;
 
     private Guid _categoryId;
     private Guid _productId;
@@ -126,85 +124,142 @@ public class NonAdminAuthorizationTests : AuthenticatedIntegrationTestBase
             scope.ServiceProvider, "Forbidden Target", CatalogDataHelper.GenerateUniqueSku("FORB"), 42m, 5, _categoryId);
     }
 
-    [TestCaseSource(nameof(ForbiddenWrites))]
-    public async Task ASignedInNonAdmin_IsForbidden(string route)
+    [TestCaseSource(nameof(Routes))]
+    public async Task AnAnonymousCaller_IsUnauthorized(string route)
+    {
+        using var anonymous = Factory.CreateClient();
+
+        using var response = await SendAsync(anonymous, route, _productId, _categoryId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"{route} must not be anonymous");
+    }
+
+    [TestCaseSource(nameof(Routes))]
+    public async Task ASignedInCustomer_IsForbidden(string route)
+    {
+        using var response = await SendAsync(Client, route, _productId, _categoryId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
+            $"{route} must require {ProtectedRoutes[route]}, not merely a signed-in caller; "
+            + $"body: {await response.Content.ReadAsStringAsync()}");
+    }
+
+    /// <summary>
+    /// Everything but the one permission the route names. For a write this caller holds <c>catalog.read</c>, and for a
+    /// read it holds <c>catalog.write</c>, so a route that asks for the wrong one of the two admits it.
+    /// </summary>
+    [TestCaseSource(nameof(Routes))]
+    public async Task ACallerWithEveryOtherPermission_IsForbidden(string route)
+    {
+        using var client = SignIn(role: null, [.. EShopPermissions.All.Where(p => p != ProtectedRoutes[route])]);
+
+        using var response = await SendAsync(client, route, _productId, _categoryId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{route} must require {ProtectedRoutes[route]}");
+    }
+
+    /// <summary>
+    /// The caller the role check refused: no <c>Admin</c>, only the permission. The role name has no bundle in the code,
+    /// which is how a role made in the admin panel reaches a service.
+    /// </summary>
+    [TestCaseSource(nameof(Routes))]
+    public async Task ACallerWithOnlyTheNamedPermission_IsAdmitted(string route)
+    {
+        using var client = SignIn("RegionalCatalogClerk", ProtectedRoutes[route]);
+
+        await AssertAdmittedAsync(client, route);
+    }
+
+    [TestCaseSource(nameof(Routes))]
+    public async Task AnAdministrator_IsAdmitted(string route)
+    {
+        using var client = SignIn(RolePermissionBundles.AdminRole);
+
+        await AssertAdmittedAsync(client, route);
+    }
+
+    /// <summary>
+    /// Sends the route at a product and category of its own, so that one route's delete is not the next one's 404. The
+    /// handler may still refuse the request (a random image id is a 404), but it has to be the handler that does.
+    /// </summary>
+    private async Task AssertAdmittedAsync(HttpClient client, string route)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var category = await CatalogDataHelper.CreateCategoryAsync(
+            scope.ServiceProvider, "Admitted Target", $"admitted-{Guid.NewGuid():N}");
+        var product = await CatalogDataHelper.CreateProductAsync(
+            scope.ServiceProvider, "Admitted Target", CatalogDataHelper.GenerateUniqueSku("ADMIT"), 42m, 5, category);
+
+        using var response = await SendAsync(client, route, product, category);
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized, $"{route} refused the caller; body: {body}");
+        response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden, $"{route} refused the caller; body: {body}");
+        ((int)response.StatusCode).Should().BeLessThan(500, $"{route} must be handled; body: {body}");
+    }
+
+    private HttpClient SignIn(string? role, params string[] permissions)
+    {
+        var client = Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", CreateToken(role, [.. permissions.Select(p => new Claim(EShopPermissions.ClaimType, p))]));
+        return client;
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string route, Guid productId, Guid categoryId)
     {
         var method = route[..route.IndexOf(' ')];
-        var target = route.Contains("/categories") ? _categoryId : _productId;
+        var target = route.Contains("/categories") ? categoryId : productId;
         var path = route[(method.Length + 1)..]
             .Replace("{id:guid}", target.ToString())
             .Replace("{imageId:guid}", Guid.NewGuid().ToString())
             .Replace("{attributeId:guid}", Guid.NewGuid().ToString());
 
-        var body = BodyFor(route);
+        var body = BodyFor(route, productId, categoryId);
         using var request = new HttpRequestMessage(new HttpMethod(method), path)
         {
             Content = body is null ? null : JsonContent.Create(body, body.GetType())
         };
 
-        using var response = await Client.SendAsync(request);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
-            $"{route} must require the Admin role, not merely a signed-in caller; "
-            + $"body: {await response.Content.ReadAsStringAsync()}");
+        return await client.SendAsync(request);
     }
 
+    /// <summary>
+    /// frontend-contracts R5. Reads as well as writes: a list of writes alone could not see an admin-only GET, and
+    /// S16 added one under a prefix whose other reads are public.
+    /// </summary>
     [Test]
-    public void EveryWriteEndpoint_RequiresItsPolicy_AndIsListedHere()
+    public void EveryEndpoint_IsListedHere_WithItsPolicy()
     {
-        var writes = Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+        var endpoints = Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true)
             .SelectMany(e => (e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
-                .Where(m => m is not ("GET" or "HEAD"))
-                .Select(m => (Route: $"{m} {e.RoutePattern.RawText!.TrimEnd('/')}", Endpoint: e)))
+                .Where(m => m != "HEAD")
+                .Select(m => (Route: $"{m} {e.RoutePattern.RawText!.TrimEnd('/')}", e.Metadata)))
             .ToList();
 
-        writes.Select(w => w.Route).Should().BeEquivalentTo(ForbiddenWrites,
-            "a write endpoint added or removed must be reflected in AdminOnlyRoutes or PermissionWrites, so it is sent above");
+        endpoints.Select(e => e.Route).Should().BeEquivalentTo(ProtectedRoutes.Keys.Concat(PublicReads),
+            "an endpoint added or removed must be listed in ProtectedRoutes with its permission, or in PublicReads");
 
-        foreach (var (route, endpoint) in writes)
+        foreach (var (route, metadata) in endpoints)
         {
-            var policy = PermissionWrites.GetValueOrDefault(route, "Admin");
-            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
-                .Should().Contain(a => a.Policy == policy, $"{route} must carry the {policy} policy");
-            endpoint.Metadata.GetMetadata<IAllowAnonymous>()
-                .Should().BeNull($"{route} must not be anonymous");
-        }
-    }
+            // The whole list, not "contains": policies add up, so a second one would refuse a caller the first admits.
+            var policies = metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy);
 
-    [Test]
-    public void EveryReadEndpoint_IsListedHere_WithItsPolicy()
-    {
-        var reads = Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .OfType<RouteEndpoint>()
-            .Where(e => e.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true)
-            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
-            .ToDictionary(e => $"GET {e.RoutePattern.RawText!.TrimEnd('/')}", e => e);
+            if (ProtectedRoutes.TryGetValue(route, out var permission))
+            {
+                policies.Should().Equal([permission], $"{route} must carry exactly this policy");
 
-        reads.Keys.Should().BeEquivalentTo(ReadPolicies.Keys,
-            "a read endpoint added or removed must be listed in ReadPolicies with the policy it must carry");
-
-        foreach (var (route, expected) in ReadPolicies)
-        {
-            var metadata = reads[route].Metadata;
-            metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy).SingleOrDefault(p => p is not null)
-                .Should().Be(expected, $"{route} carries the wrong policy");
-
-            // A policy with AllowAnonymous beside it guards nothing, and on a group-mapped endpoint the policy comes
-            // from the group, so an .AllowAnonymous() on the one endpoint would leave the policy check above green.
-            if (expected is not null)
+                // A policy with AllowAnonymous beside it guards nothing, and on a group-mapped endpoint the policy
+                // comes from the group, so an .AllowAnonymous() on the one endpoint would leave the check above green.
                 metadata.GetMetadata<IAllowAnonymous>().Should().BeNull($"{route} must not be anonymous");
+            }
+            else
+            {
+                policies.Should().BeEmpty($"{route} is a public read");
+            }
         }
-    }
-
-    [TestCase("/api/v1/products/export")]
-    [TestCase("/api/v1/products/deleted")]
-    public async Task ASignedInNonAdmin_CannotReadAnAdminOnlyProductList(string path)
-    {
-        using var response = await Client.GetAsync(path);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{path} must require the Admin role");
     }
 
     /// <summary>
@@ -232,9 +287,8 @@ public class NonAdminAuthorizationTests : AuthenticatedIntegrationTestBase
     }
 
     /// <summary>
-    /// D1. Draft visibility is decided by role, not by being signed in. The anonymous half is pinned by
-    /// <c>ProductVisibilityTests</c>; this is the half that distinguishes "admin" from "any token" —
-    /// the same distinction the write policy makes.
+    /// D1. Draft visibility is decided by permission, not by being signed in. The anonymous half is pinned by
+    /// <c>ProductVisibilityTests</c>; this is the half that distinguishes staff from "any token".
     /// </summary>
     [Test]
     public async Task ASignedInNonAdmin_CannotSeeDrafts()
@@ -251,7 +305,7 @@ public class NonAdminAuthorizationTests : AuthenticatedIntegrationTestBase
         list!.Items.Should().NotContain(p => p.Id == id);
     }
 
-    private object? BodyFor(string route) => route switch
+    private static object? BodyFor(string route, Guid productId, Guid categoryId) => route switch
     {
         "POST /api/v1/products" => new CreateProductRequest
         {
@@ -259,9 +313,9 @@ public class NonAdminAuthorizationTests : AuthenticatedIntegrationTestBase
             Sku = CatalogDataHelper.GenerateUniqueSku("FORBC"),
             Price = 10m,
             StockQuantity = 1,
-            CategoryId = _categoryId
+            CategoryId = categoryId
         },
-        "PUT /api/v1/products/{id:guid}" => new UpdateProductRequest { ProductId = _productId, Price = 99m, StockQuantity = 1 },
+        "PUT /api/v1/products/{id:guid}" => new UpdateProductRequest { ProductId = productId, Price = 99m, StockQuantity = 1 },
         "PUT /api/v1/products/{id:guid}/discount" => new SetProductDiscountRequest { DiscountPrice = 1m },
         "POST /api/v1/products/{id:guid}/images" => new AddProductImageRequest { Url = "https://cdn.example.com/forbidden.jpg" },
         "POST /api/v1/products/{id:guid}/attributes" => new AddProductAttributeRequest { Name = "Color", Value = "Red" },
@@ -273,18 +327,18 @@ public class NonAdminAuthorizationTests : AuthenticatedIntegrationTestBase
         },
         "PUT /api/v1/products/{id:guid}/attributes/{attributeId:guid}" => new UpdateProductAttributeRequest { Name = "Color", Value = "Forbidden" },
         "PATCH /api/v1/products/{id:guid}/stock" => new AdjustProductStockRequest { Delta = 100 },
-        "PUT /api/v1/categories/reorder" => new ReorderCategoriesRequest { CategoryIds = [_categoryId] },
+        "PUT /api/v1/categories/reorder" => new ReorderCategoriesRequest { CategoryIds = [categoryId] },
         "POST /api/v1/products/bulk/publish" or "POST /api/v1/products/bulk/unpublish" or "POST /api/v1/products/bulk/delete"
-            => new BulkProductIdsRequest { ProductIds = [_productId] },
-        "POST /api/v1/products/bulk/category" => new BulkChangeCategoryRequest { ProductIds = [_productId], CategoryId = _categoryId },
-        "POST /api/v1/products/bulk/price" => new BulkPriceRequest { Items = [new BulkPriceItem { ProductId = _productId, Price = 1m }] },
+            => new BulkProductIdsRequest { ProductIds = [productId] },
+        "POST /api/v1/products/bulk/category" => new BulkChangeCategoryRequest { ProductIds = [productId], CategoryId = categoryId },
+        "POST /api/v1/products/bulk/price" => new BulkPriceRequest { Items = [new BulkPriceItem { ProductId = productId, Price = 1m }] },
         "POST /api/v1/products/import" => new ImportProductsRequest
         {
-            Products = [new ImportProductRowRequest { Name = "Forbidden Import", Sku = CatalogDataHelper.GenerateUniqueSku("FORBI"), Price = 1m, CategoryId = _categoryId }]
+            Products = [new ImportProductRowRequest { Name = "Forbidden Import", Sku = CatalogDataHelper.GenerateUniqueSku("FORBI"), Price = 1m, CategoryId = categoryId }]
         },
         "PUT /api/v1/categories/{id:guid}/parent" => new MoveCategoryRequest { NewParentCategoryId = null },
         "POST /api/v1/categories" => new CreateCategoryRequest { Name = "Forbidden Category" },
-        "PUT /api/v1/categories/{id:guid}" => new UpdateCategoryRequest { Id = _categoryId, Name = "Renamed" },
+        "PUT /api/v1/categories/{id:guid}" => new UpdateCategoryRequest { Id = categoryId, Name = "Renamed" },
         _ => null
     };
 

@@ -70,8 +70,9 @@ that the admin panel's notification page is built on, and the operator actions o
 
 The three journal reads require the `notifications.read` **permission** policy, not the `Admin` role.
 Notification has never declared an `"Admin"` policy of its own, which is the case the permission
-model exists for; `RolePermissionBundles` maps `Admin` to every permission, so an existing
-administrator's token works unchanged, and a future operator role is a change to that one map.
+model exists for: the `Admin` role holds every permission, so an administrator's token works
+unchanged, and an operator role reaches the journal when its stored permissions include this one
+(`OrderManager` and `Support` do from the start).
 
 | Method | Path | Returns |
 |--------|------|---------|
@@ -155,8 +156,9 @@ every 502.
 
 Gaining a web surface meant gaining the rest of the stack every other service already had:
 
-- **JWT bearer authentication** against `JwtSettings:SecretKey` / `Issuer` / `Audience`, with
-  `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime` and zero clock skew.
+- **JWT bearer authentication** against `JwtSettings:SecretKey` / `PublicKeys` / `Issuer` / `Audience`, through the
+  shared `AddEShopJwtAuthentication`: issuer, audience and lifetime are checked with zero clock skew, and
+  only HS256 signatures made with the secret and ES256 signatures of a listed public key are accepted.
 - **CORS** through the shared `CorsOriginGuard`, validated while the host is composed rather than
   inside the `AddPolicy` lambda that CORS builds lazily.
 - **A global rate limiter** partitioned per client address, off under `Testing` unless
@@ -169,8 +171,8 @@ Gaining a web surface meant gaining the rest of the stack every other service al
   endpoint, as Basket's are. `AddEfConcurrency()` and `AddMalformedJsonBody()` arrived with the
   operator actions, which save a row under its row version and take JSON bodies.
 - **OpenAPI and Scalar** (`/openapi/v1.json`, `/scalar/v1`) in every environment except Production,
-  through the shared `EShopApiDocs` rule. With no first-party admin client, this document is the
-  contract surface for whoever builds one.
+  through the shared `EShopApiDocs` rule. The authoritative contract for a client, the admin panel
+  in `ui/` included, is [frontend/notification.md](../01-overview/frontend/notification.md).
 
 Health, metrics and `GET /` stay anonymous — a readiness probe behind a bearer token makes every
 Kubernetes probe fail in a way that looks like the service being unhealthy.
@@ -224,5 +226,5 @@ And emits structured logs, traces, and metrics for operational diagnostics.
 
 ---
 
-**Version**: 2.3  
-**Last Updated**: 2026-09-26
+**Version**: 2.4  
+**Last Updated**: 2026-12-23

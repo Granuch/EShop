@@ -14,10 +14,10 @@ namespace EShop.Catalog.API.Endpoints;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b><c>system.manage</c>, not the <c>Admin</c> role every other Catalog admin endpoint uses.</b> Flushing a cache is
+/// <b><c>system.manage</c>, not the <c>catalog.write</c> Catalog's other writes ask for.</b> Flushing a cache is
 /// an operation on the platform, not a catalog edit, and the permission vocabulary reserved <c>system.manage</c> for
-/// exactly it. The gateway route <c>admin-cache-route</c> asks the <c>Admin</c> role question, as every YARP admin route
-/// does (Basket's S14 route is the precedent); both must pass.
+/// exactly it. The gateway route <c>admin-cache-route</c> asks the coarse <c>AdminArea</c> question, as every YARP admin
+/// route does (Basket's S14 route is the precedent); both must pass.
 /// </para>
 /// <para>
 /// <b>A new path prefix is three coordinated changes</b>: this endpoint, the gateway route, and the

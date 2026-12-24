@@ -5,7 +5,10 @@ management screens.
 
 **Verified at:** `1fcb630` (`feature/admin-panel`, 2026-09-23); [Failed logins and lockout](#failed-logins-and-lockout) was re-verified after the F-28 fix, at `bb8c148`; the admin list's `sortBy` at `30e1221`, which fixed F-01; `permissions` on login and profile, the role lists and the
 admin date filters at `e2ec172`, which fixed F-07, F-12 and F-15; the gateway policies at `3217d43`, which fixed
-F-08. Every endpoint was checked against the C# source and
+F-08. The permissions on `/roles` (`users.read`, `roles.manage`) replaced the `Admin` role on 2026-12-23 and are checked
+by `RoleEndpointsAuthorizationTests`; [Who may change whom](#who-may-change-whom) was added the same day and is checked by
+`AccountProtectionTests`, `OperatorRoleTests` and `LastAdministratorTests`; `PUT /roles/{id}/permissions`, `permissions` and
+`version` too, by `RolePermissionEditingTests`. Every endpoint was checked against the C# source and
 the service's OpenAPI document, and called through the gateway on the compose `sandbox` stack. Shared rules (errors,
 paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated here.
 
@@ -41,6 +44,7 @@ Not routed through the gateway: `GET /api/v1/users/{userId}/contact` and Identit
   - [Own account](#own-account): profile, change password, two-factor authentication
   - [Failed logins and lockout](#failed-logins-and-lockout)
 - [Admin panel](#admin-panel)
+  - [Who may change whom](#who-may-change-whom)
   - [Users](#users-apiv1adminusers)
   - [Roles](#roles-apiv1roles)
   - [Audit trail](#audit-trail)
@@ -125,7 +129,7 @@ Checks the credentials and returns a token pair. Source: `LoginCommand`.
 1. **Signed in.**
 
    ```json
-   {"accessToken":"eyJhbGciOi…","refreshToken":"FfbrHl18…","expiresIn":3600,"tokenType":"Bearer","requires2FA":false,
+   {"accessToken":"eyJhbGciOi…","refreshToken":"FfbrHl18…","expiresIn":900,"tokenType":"Bearer","requires2FA":false,
     "user":{"id":"afc10747-33cb-491d-bf78-7de7ed9da476","email":"fe-contracts-s2a@example.com","firstName":"José",
     "lastName":"O'Brien-Müller","emailConfirmed":false,"roles":["User"],"permissions":[]}}
    ```
@@ -158,8 +162,8 @@ Checks the credentials and returns a token pair. Source: `LoginCommand`.
   counter. Refusals count as failed attempts, as described in [Failed logins and lockout](#failed-logins-and-lockout),
   except `Auth.EmailNotConfirmed`: the credentials were right, so it is not counted.
 - **Permissions.** Use `user.permissions` to decide which admin screens and actions to show, and `user.roles` only to
-  display the role names. Do not decode the JWT for either: it carries the roles under a long claim type and no
-  permissions at all ([conventions.md §4](conventions.md#claims-and-roles), [§5](conventions.md#5-permissions-and-admin-access)).
+  display the role names. Do not decode the JWT for either: it carries the roles under a long claim type, and an
+  administrator's names no permission at all ([conventions.md §4](conventions.md#claims-and-roles), [§5](conventions.md#5-permissions-and-admin-access)).
 - **Email verification.** `user.emailConfirmed` says whether the address is confirmed; the access token carries the same
   value as its `email_verified` claim. See [Email verification and ordering](#email-verification-and-ordering).
 
@@ -169,7 +173,7 @@ Exchanges a refresh token for a new pair. Source: `RefreshTokenCommand`.
 
 **Body** ([`RefreshTokenRequest`](#refreshtokenrequest)): `{ "refreshToken": "…" }`, required.
 
-**200** [`RefreshTokenResponse`](#refreshtokenresponse): `{ "accessToken": "…", "refreshToken": "…", "expiresIn": 3600 }`.
+**200** [`RefreshTokenResponse`](#refreshtokenresponse): `{ "accessToken": "…", "refreshToken": "…", "expiresIn": 900 }`.
 Unlike login, it carries no `user` and no `tokenType`.
 
 **The old refresh token is dead from this point.** Store the new one before anything else. Run one refresh at a time
@@ -262,7 +266,7 @@ The basket is left as it was, so the same checkout works once the address is con
 - **On this 403, refresh once and retry.** If the retry is still 403, the address really is unconfirmed: show the
   `detail` and offer [`resend-confirmation`](#post-apiv1authresend-confirmation). The single retry also covers a token
   that predates the claim, which counts as unconfirmed.
-- An admin creating an order for a user with `POST /api/v1/orders` is not checked.
+- A holder of `orders.write` creating an order for a user with `POST /api/v1/orders` is not checked.
 
 #### `POST /api/v1/auth/resend-confirmation`
 
@@ -556,6 +560,34 @@ live for **15 minutes after the last failure**.
 
 ## Admin panel
 
+### Who may change whom
+
+The permission lets a caller use an endpoint. These rules then look at the account or role the request is about:
+
+1. **Nobody gives out more than they hold.** A role can be given to an account, new or existing, only by a caller who
+   holds every permission the role carries: 403 `Role.GrantNotAllowed`.
+2. **Nobody changes an account that holds more than they do.** One permission the caller lacks is enough, on every
+   write below that names a user: 403 `User.HigherAccess`. Reading such an account is not affected.
+3. **Nobody changes a role beyond their own rights.** An edit needs everything the role has now (otherwise 403
+   `Role.HigherAccess`, which also covers its description and its deletion) and everything it would have after (403
+   `Role.PermissionNotHeld`, which also covers a new role). So nobody can add a right to their own role that they do not
+   have, and a right they give up they cannot give back to themselves.
+4. **An administrator who can sign in always remains.** Taking the `Admin` role from the last one, or deactivating,
+   deleting or locking them, is 409 `User.LastAdministrator`. An administrator who is deactivated, deleted or locked, or
+   who was invited and has not set a password yet, does not count as remaining.
+
+An administrator holds everything, so only the last rule can stop them. An operator can work with customers' accounts, and
+with a colleague's when they hold everything the colleague does.
+
+- **The caller's rights are read from the database**, not from their token. Someone who has just lost a role cannot use
+  a token that still names it to take it back, and a deactivated or locked caller holds nothing here. Changing a role
+  also asks the database whether the caller may still manage roles.
+- **These 403s have a body**, the usual problem with an `errorCode`, unlike the 403 for a missing permission, which is
+  empty. Show its `detail`: the caller may use the screen, only not for this account or role.
+- **A refused request changes nothing** and is recorded in the [audit trail](#audit-trail) with its `errorCode`.
+- **The writes run one at a time.** Two administrators who remove each other, or themselves, at the same moment do not
+  leave the shop without one: the second request gets the 403 or the 409.
+
 ### Users (`/api/v1/admin/users`)
 
 **Auth, both layers:**
@@ -577,6 +609,8 @@ on port 7001).
 - An unknown or malformed id answers **404 `User.NotFound`**. So does a **deleted** user on every endpoint except the
   three reads (`GET /{id}`, `/{id}/roles`, `/{id}/sessions`), `DELETE` (which answers 404 again) and `restore`.
 - Writes answer **204 with no body**, apart from `POST /admin/users` (201). Re-read the user to show the result.
+- Every write answers **403 `User.HigherAccess`** for an account that holds a permission the caller does not
+  ([Who may change whom](#who-may-change-whom)). The tables below leave it out. It comes before the 404 of a deleted user.
 - Every write, successful or rejected, is recorded in the [audit trail](#audit-trail).
 - Many writes clear the user's cached profile; the user sees the change on their next profile read.
 - If ASP.NET Identity refuses a save after the change was applied, the whole write is rolled back and answers **500
@@ -670,7 +704,7 @@ Creates an account on a user's behalf. Source: `CreateUserCommand`.
 | `firstName`, `lastName` | string | Required; the registration name rules |
 | `phoneNumber` | string \| null | Optional, at most 32 characters. Not otherwise checked |
 | `password` | string \| null | Optional, at most 128 characters. When given, it must pass the password policy (checked by ASP.NET Identity, so a weak one gets `User.CreateFailed`, not `ValidationError`) |
-| `roles` | string[] \| null | Optional, at most 10 names, none blank. **Omitted means `["User"]`; `[]` means no role at all** |
+| `roles` | string[] \| null | Optional, at most 10 names, none blank. **Omitted means `["User"]`; `[]` means no role at all.** Any role other than `User` also needs `roles.manage`, and every permission the role carries |
 | `emailConfirmed` | boolean | Optional, default `false` |
 
 **201** [`CreateUserResponse`](#createuserresponse): `{"userId":"10c5…","email":"fe-contracts-s2v1@example.com","inviteSent":false}`.
@@ -683,6 +717,7 @@ Creates an account on a user's behalf. Source: `CreateUserCommand`.
 |---|---|---|
 | 400 | `ValidationError` | A rule above fails |
 | 400 | `User.CreateFailed` | The password fails the policy; `detail` lists ASP.NET Identity's messages |
+| 403 | `Role.GrantNotAllowed` | `roles` names a role the caller may not give. Nothing is created |
 | 404 | `Role.NotFound` | A role in `roles` does not exist. Nothing is created |
 | 409 | `User.EmailConflict` | The email is taken, in any case, **including by a deleted account** |
 
@@ -711,7 +746,7 @@ trimmed) and `markConfirmed` (optional boolean).
 **204.** The new address is confirmed only if `markConfirmed` is `true`; **omitting it resets `emailConfirmed` to
 `false`**, even when it was confirmed before. When that turns a confirmed account unconfirmed, **every session of the
 user is signed out** (their refresh tokens stop working), so no old session keeps issuing `email_verified=true` tokens
-for the new address. An access token already issued stays valid until it expires (at most an hour).
+for the new address. An access token already issued stays valid until it expires (at most 15 minutes).
 
 | Status | `errorCode` | When |
 |---|---|---|
@@ -727,7 +762,7 @@ The user cannot log in (`Auth.InvalidCredentials`) or refresh (`Auth.InvalidToke
 working until they expire, for endpoints that do not check the account state
 ([table above](#when-the-account-is-no-longer-usable)).
 
-Errors: 404 `User.NotFound`.
+Errors: 404 `User.NotFound`; 409 `User.LastAdministrator`.
 
 #### `POST /api/v1/admin/users/{id}/activate`
 
@@ -744,7 +779,7 @@ Soft-deletes the account. No body. **204.**
 - **Address stays taken.** The email stays taken ([`POST`](#post-apiv1adminusers) and
   [email change](#put-apiv1adminusersidemail) answer 409).
 
-Errors: 404 `User.NotFound`, including a second delete.
+Errors: 404 `User.NotFound`, including a second delete; 409 `User.LastAdministrator`.
 
 #### `POST /api/v1/admin/users/{id}/restore`
 
@@ -772,6 +807,7 @@ open-ended suspension, use [`deactivate`](#post-apiv1adminusersiddeactivate).
 |---|---|---|
 | 400 | `ValidationError` | `until` is missing or not in the future (`detail`: `'until' must be in the future — a past date is an unlock, not a lock`), or `reason` is too long |
 | 404 | `User.NotFound` | |
+| 409 | `User.LastAdministrator` | |
 
 #### `POST /api/v1/admin/users/{id}/unlock`
 
@@ -810,10 +846,11 @@ Turns off the user's 2FA and discards the secret, without a code. This is the re
 - **Empty set.** **An omitted `roles`, `null` and `[]` all remove every role.**
 - **Unknown names.** If any name is unknown, nothing changes.
 
-**204.** Errors: 400 `ValidationError` (more than 10, or a blank name); 404 `Role.NotFound` (an unknown role); 404
-`User.NotFound`.
+**204.** Errors: 400 `ValidationError` (more than 10, or a blank name); 403 `Role.GrantNotAllowed` (a role being added
+carries a permission the caller does not hold; roles the user already has are not checked again); 404 `Role.NotFound` (an
+unknown role); 404 `User.NotFound`; 409 `User.LastAdministrator`.
 
-The user's next token carries the new roles at once (the role cache is cleared). Tokens already issued keep the old
+The user's next token carries the new roles at once (the role cache is cleared after the change is saved). Tokens already issued keep the old
 roles until they expire.
 
 #### `POST /api/v1/admin/users/{id}/revoke-tokens`
@@ -823,12 +860,23 @@ expire. Errors: 404 `User.NotFound`.
 
 ### Roles (`/api/v1/roles`)
 
-**Auth, both layers:** gateway `AdminArea` · service `Admin` **role** (not a permission). 401 and 403 have empty
-bodies; for a customer, the gateway answers 403 itself.
+**Auth, both layers:**
+
+| Endpoints | Gateway | Service |
+|---|---|---|
+| every `GET` | `AdminArea` | `users.read` |
+| every write: create, edit and delete a role, set its permissions, add and remove a member | `AdminArea` | `users.read` **and** `roles.manage` |
+
+So whoever may look at accounts can also see the roles and their members, and changes neither. `roles.manage` without
+`users.read` opens nothing here. The `Admin` role holds both. 401 and 403 have empty bodies; for a customer, the gateway
+answers 403 itself, and a caller who holds some other permission passes the gateway and gets the 403 from Identity.
+
+`roles.manage` alone does not lead to more: its holder can give out only roles they fully hold, put into a role only what
+they hold, and cannot change a role or an account that holds more ([Who may change whom](#who-may-change-whom)).
 
 Two different identifiers are used:
 
-- **A role's id** (a GUID string) for `GET`, `PUT` and `DELETE /roles/{id}`. `/roles/Admin` treats `Admin` as an id and
+- **A role's id** (a GUID string) for `GET`, `PUT` and `DELETE /roles/{id}` and for `PUT /roles/{id}/permissions`. `/roles/Admin` treats `Admin` as an id and
   answers 404.
 - **A role's name**, any case, for the membership endpoints `/roles/{roleName}/users…`.
 
@@ -840,13 +888,19 @@ One page of roles, sorted by name, as a
 [`PagedResult<Role>`](conventions.md#61-pagedresultt-offset-pages-the-common-case):
 
 ```json
-{"items":[{"id":"c12baa2c-f292-417f-b1da-69a5131be679","name":"Admin","description":"Admin role for the application"},
- {"id":"82dbd2dd-d48a-4c02-a8ea-f671ff07c725","name":"User","description":"User role for the application"}],
- "pageNumber":1,"pageSize":50,"totalCount":2,"totalPages":1,"hasPreviousPage":false,"hasNextPage":false}
+{"items":[{"id":"c12baa2c-f292-417f-b1da-69a5131be679","name":"Admin","description":"Admin role for the application",
+  "permissions":["catalog.read","catalog.write", … ,"system.manage"],"version":"5b0f3c1e-…"},
+ {"id":"0f6c1f0e-6a55-4f0c-9d5e-3b7a2c1d8e41","name":"CatalogManager","description":"Manages products and categories",
+  "permissions":["catalog.read","catalog.write"],"version":"e7a4d9b2-…"},
+ …
+ {"id":"82dbd2dd-d48a-4c02-a8ea-f671ff07c725","name":"User","description":"User role for the application",
+  "permissions":[],"version":"1c93f6d0-…"}],
+ "pageNumber":1,"pageSize":50,"totalCount":5,"totalPages":1,"hasPreviousPage":false,"hasNextPage":false}
 ```
 
 **Query** ([`RoleListQuery`](#rolelistquery)): `pageNumber` (default 1, ≥ 1) and `pageSize` (default **50**, 1–100).
-Only two roles exist by default, so one request without parameters normally returns them all.
+Five roles exist by default ([conventions.md §5](conventions.md#the-roles-that-exist-from-the-start)), so one request
+without parameters normally returns them all.
 
 | Status | `errorCode` | When |
 |---|---|---|
@@ -855,16 +909,16 @@ Only two roles exist by default, so one request without parameters normally retu
 #### `POST /api/v1/roles`
 
 Body ([`CreateRoleRequest`](#createrolerequest)): `name` (required, at most 256 characters, only letters, digits,
-spaces, `_` and `-`) and `description` (optional, at most 250 characters).
+spaces, `_` and `-`), `description` (optional, at most 250 characters) and `permissions` (optional, what the role grants
+from the start; omitted, `null` or `[]` means nothing). The rules for `permissions` are those of
+[`PUT /roles/{id}/permissions`](#put-apiv1rolesidpermissions).
 
 **201** [`Role`](#role). `Location` names the internal host (F-32).
 
-A new role grants **no permissions**: only `Admin` has a permission bundle
-([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
-
 | Status | `errorCode` | When |
 |---|---|---|
-| 400 | `ValidationError` | The name is missing or has a disallowed character, or the description is too long |
+| 400 | `ValidationError` | The name is missing or has a disallowed character, the description is too long, or `permissions` is not a usable set |
+| 403 | `Role.PermissionNotHeld` | `permissions` has one the caller does not hold, or the caller has just lost `roles.manage`. Nothing is created |
 | 400 | `Role.Exists` | A role with this name exists, in any case |
 | 400 | `Role.CreateFailed` | ASP.NET Identity refused it. From source, not observed |
 
@@ -874,26 +928,57 @@ A new role grants **no permissions**: only `Admin` has a permission bundle
 
 #### `PUT /api/v1/roles/{id}`
 
-Changes the description; the name cannot be changed. Body ([`UpdateRoleRequest`](#updaterolerequest)):
+Changes the description; the name cannot be changed, and the permissions have
+[their own endpoint](#put-apiv1rolesidpermissions). Body ([`UpdateRoleRequest`](#updaterolerequest)):
 `description`, at most 250 characters.
 
 **204.** This **replaces** the description: an omitted or `null` `description` clears it (observed).
 
-Errors: 400 `ValidationError`; 404 `Role.NotFound`; 400 `Role.UpdateFailed` (from source).
+The role gets a new `version`, so read it again before changing its permissions.
 
-#### `DELETE /api/v1/roles/{id}`
+Errors: 400 `ValidationError`; 403 `Role.HigherAccess` (the role carries a permission the caller does not hold);
+404 `Role.NotFound`; 400 `Role.UpdateFailed` (from source).
 
-**204.** The role is deleted even if users hold it; their membership goes with it.
+#### `PUT /api/v1/roles/{id}/permissions`
+
+**Replaces** everything the role grants. Body ([`SetRolePermissionsRequest`](#setrolepermissionsrequest)), both fields
+required:
+
+```json
+{"permissions":["orders.read","orders.write"],"version":"e7a4d9b2-…"}
+```
+
+- `permissions` is the complete new set, not a change to the old one. `[]` takes everything away. Order and repetitions do
+  not matter. Leaving the field out is 400, so a misspelled name cannot empty a role.
+- `version` is the one of the [`Role`](#role) the edit is based on. If the role has changed since, the answer is 409 and
+  nothing is saved: read the role again, show what is there now, and let the user repeat the edit. Do not resend the old
+  set with the new version, because that undoes the other person's change.
+
+**200** [`Role`](#role), with the stored set and the new `version`.
 
 | Status | `errorCode` | When |
 |---|---|---|
-| 400 | `Role.CannotDelete` | `Admin` or `User` |
+| 400 | `ValidationError` | `permissions` is missing, has a name that does not exist (names are case-sensitive), or has a write permission without the read it needs, for example `orders.write` without `orders.read`; or `version` is missing. The messages are under `errors.permissions` and `errors.version` |
+| 400 | `Role.FixedPermissions` | `Admin` (always everything) or `User` (always nothing) |
+| 403 | `Role.HigherAccess` | The role has a permission the caller does not hold, or the caller has just lost `roles.manage` |
+| 403 | `Role.PermissionNotHeld` | The new set has a permission the caller does not hold |
+| 404 | `Role.NotFound` | |
+| 409 | `Role.Changed` | The role has changed since `version` was read |
+
+**When it takes effect:** in each member's next token, so within 15 minutes, or at once when they sign in again. Their
+profile shows it straight away. The [audit trail](#audit-trail) records the set before and after.
+
+#### `DELETE /api/v1/roles/{id}`
+
+**204.** The role is deleted even if users hold it; their membership goes with it. Their next token and next profile read
+no longer list it (F-33 fixed that for tokens: a member's cached role list used to keep the role for up to 5 minutes).
+
+| Status | `errorCode` | When |
+|---|---|---|
+| 400 | `Role.CannotDelete` | `Admin`, `User`, `CatalogManager`, `OrderManager` or `Support` |
+| 403 | `Role.HigherAccess` | The role carries a permission the caller does not hold, or the caller has just lost `roles.manage` |
 | 404 | `Role.NotFound` | |
 | 400 | `Role.DeleteFailed` | ASP.NET Identity refused it. From source, not observed |
-
-> ⚠ For up to 5 minutes after the delete, a member who logs in still gets the deleted role **in the JWT**, although
-> `user.roles` in the login response no longer lists it (observed). Today that has no effect, because such a role holds
-> no permission. (F-33)
 
 #### `GET /api/v1/roles/{roleName}/users`
 
@@ -913,6 +998,8 @@ Adds one role to a user. No body. **204.**
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `Role.AddUserFailed` | The user already has the role (`detail` `"User already in role '…'."`) |
+| 403 | `User.HigherAccess` | The user holds a permission the caller does not |
+| 403 | `Role.GrantNotAllowed` | The role carries a permission the caller does not hold |
 | 404 | `User.NotFound` | Unknown or deleted user |
 | 404 | `Role.NotFound` | Unknown role |
 
@@ -923,16 +1010,19 @@ Removes one role from a user. **204.**
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `Role.RemoveUserFailed` | The user does not have the role |
+| 403 | `User.HigherAccess` | As above |
 | 404 | `User.NotFound`, `Role.NotFound` | As above |
+| 409 | `User.LastAdministrator` | The role is `Admin` and nobody else in it can sign in |
 
 Both membership calls clear the user's role cache and cached profile, as `PUT /admin/users/{id}/roles` does: the
-user's next login and next profile read show the new `roles` and `permissions`. For the admin user screen, prefer
+user's next token and next profile read show the new `roles` and `permissions`. For the admin user screen, prefer
 that endpoint: it sets the whole list in one call.
 
 ### Audit trail
 
 Every Identity admin command (user writes, role writes, membership changes) writes one audit row, successful or not.
-Rejected commands carry their `errorCode`. The admin panel reads the merged trail of all services from the gateway's
+Rejected commands carry their `errorCode`. A change of a role's permissions (`SetRolePermissions`) is recorded with
+`{ roleName, before, after }`. The admin panel reads the merged trail of all services from the gateway's
 `GET /api/v1/admin/audit`, filtered with `service=identity`; see [admin-platform.md](admin-platform.md).
 
 ---
@@ -987,7 +1077,7 @@ A union of two shapes. Branch on `requires2FA`.
 |---|---|---|
 | `accessToken` | the JWT | `""` |
 | `refreshToken` | opaque string | `""` |
-| `expiresIn` | `3600` (seconds) | `0` |
+| `expiresIn` | `900` (seconds) | `0` |
 | `tokenType` | `"Bearer"` | `"Bearer"` |
 | `requires2FA` | `false` | `true` |
 | `user` | [`UserSummary`](#usersummary) | `null` |
@@ -997,7 +1087,7 @@ A union of two shapes. Branch on `requires2FA`.
 Source: `UserDto`. `id`, `email`, `firstName`, `lastName` (strings), `emailConfirmed` (boolean: whether the address is
 confirmed, the same value as the token's `email_verified` claim), `roles` (string[]) and `permissions` (string[]:
 what the roles grant, each [permission](conventions.md#the-permission-vocabulary) once, in the vocabulary's order;
-empty for a role with no bundle).
+empty when none of them holds any).
 
 #### RefreshTokenRequest
 
@@ -1181,15 +1271,23 @@ Everything in [`AdminUser`](#adminuser), plus:
 
 #### Role
 
-`id` (string), `name` (string), `description` (string | null).
+`id` (string), `name` (string), `description` (string | null), `permissions` (string[]) and `version` (string).
+
+`permissions` is what the role really grants, in the order of [conventions.md §5](conventions.md#5-permissions-and-admin-access):
+all 15 for `Admin`, none for `User`. `version` is opaque and changes with every change of the role; send it back with
+`PUT /roles/{id}/permissions`.
 
 #### CreateRoleRequest
 
-`name` (string, required) and `description` (string | null, optional).
+`name` (string, required), `description` (string | null, optional) and `permissions` (string[] | null, optional).
 
 #### UpdateRoleRequest
 
 `description` (string | null). It replaces the stored description; omitted or `null` clears it.
+
+#### SetRolePermissionsRequest
+
+`permissions` (string[], required) and `version` (string, required).
 
 #### UserInRole
 
@@ -1285,7 +1383,7 @@ export interface UserSummary {
 export interface LoginSuccess {
   accessToken: string;
   refreshToken: string;
-  /** Seconds; 3600. */
+  /** Seconds; 900. */
   expiresIn: number;
   tokenType: 'Bearer';
   requires2FA: false;
@@ -1489,11 +1587,24 @@ export interface Role {
   id: string;
   name: string;
   description: string | null;
+  /** What it really grants: all 15 for Admin, none for User. */
+  permissions: Permission[];
+  /** Opaque. Send it back with PUT /roles/{id}/permissions. */
+  version: string;
 }
 
 export interface CreateRoleRequest {
   name: string;
   description?: string | null;
+  /** Omitted, null or []: the role grants nothing. */
+  permissions?: Permission[] | null;
+}
+
+export interface SetRolePermissionsRequest {
+  /** The complete new set. [] removes everything; leaving it out is a 400. */
+  permissions: Permission[];
+  /** From the Role this edit is based on. 409 Role.Changed when the role has changed since. */
+  version: string;
 }
 
 export interface UpdateRoleRequest {
@@ -1556,5 +1667,5 @@ export interface UserInRole {
 
 ---
 
-**Version**: 1.0  
-**Last Updated**: 2026-09-27
+**Version**: 1.1  
+**Last Updated**: 2026-12-23

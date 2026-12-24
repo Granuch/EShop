@@ -233,7 +233,7 @@ These responses carry **no body at all**. Handle them from the status code alone
 | Status | When |
 |---|---|
 | 401 | No token, or an invalid or expired one, on a protected route. The header is `WWW-Authenticate: Bearer`, plus `error="invalid_token"` when a token was sent. The gateway and the services answer the same way |
-| 403 | Signed in, but a role or permission is missing, at either layer |
+| 403 | Signed in, but a permission is missing, at either layer. A 403 that has a body is a rule about this one request, such as `Auth.EmailNotConfirmed` or `User.HigherAccess` |
 | 404 | No gateway route matches, or a `{id:guid}` segment is not a GUID |
 | 502 | Payment is unreachable; the gateway does not rewrite Payment's 502 (F-13) |
 | 504 | The service did not answer within the gateway's 10 s (every service except Payment, whose route keeps YARP's default of 100 s). Notification's resend and retry-failed used to hit this while deliveries were failing; since `5b8dcac` (F-56) they answer at once |
@@ -363,7 +363,8 @@ from `POST /api/v1/categories`:
    - on a request made with an access token, refresh once ([§4](#4-authentication)) and retry once;
    - if the refresh fails, sign the user out;
    - on `/auth/*`, the 401 is the answer itself (for example wrong credentials).
-3. **403**: show "not allowed". Never retry.
+3. **403**: show "not allowed", or `detail` when there is a body. Do not retry, except once after a token refresh on
+   `Auth.EmailNotConfirmed` ([§4](#4-authentication)).
 4. **Empty body**: branch on the status alone ([§3.2](#32-responses-with-no-body)).
 5. **problem+json**: branch on `errorCode`:
    - `ValidationError`: show `errors` on the matching fields, and `detail` at form level;
@@ -460,14 +461,17 @@ This section is an overview. The request and response contracts are in [identity
 
 | Token | Lifetime | Notes |
 |---|---|---|
-| Access token (JWT, HS256) | **60 minutes** (`expiresIn: 3600`, in seconds) | Validated with **zero clock skew** by the gateway and every service; it stops working exactly at `exp` |
-| Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair; the old refresh token is dead from then on |
+| Access token (JWT) | **15 minutes** (`expiresIn: 900`, in seconds) | Signed with HS256 or, once Identity is switched to its key pair, ES256: a client should not depend on which. Validated with **zero clock skew** by the gateway and every service; it stops working exactly at `exp` |
+| Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair; the old refresh token is dead from then on. The new one has 7 days again, so only a user who stays away for 7 days has to sign in |
 
 - **Refresh.** Refresh shortly before `expiresIn` runs out, or on the first 401. Run only **one refresh at a time**: a
-  second refresh with the same token fails.
+  second refresh with the same token fails. Requests that go out together (several tabs, a page and an action) have to
+  share one refresh and its result.
 - **Rejected refresh tokens.** A replayed, revoked or expired refresh token answers **401 `Auth.InvalidToken`**
   (observed). The source also has `Auth.TokenAlreadyUsed` for a rotation that loses a database race, but four parallel
-  refreshes of one token all produced `Auth.InvalidToken`. Handle both codes the same way: sign the user out.
+  refreshes of one token all produced `Auth.InvalidToken`. Handle both codes the same way: the user has to sign in
+  again, unless another request of theirs has just refreshed. Do not delete a stored pair on this answer: the pair that
+  replaced the refused token may be in the same place by then.
 - **Log out.** `POST /api/v1/auth/revoke-token` with `{ "refreshToken": "…" }` answers **204**. The access token stays
   valid until it expires, so also drop it on the client.
 - **Password changes.** Changing or resetting the password revokes every refresh token of that user
@@ -481,12 +485,15 @@ The JWT carries:
   `POST /api/v1/orders` require `true`; `user.emailConfirmed` in the login response carries the same value;
 - `iss` `EShop.Identity` and `aud` `EShop.Services`;
 - `exp`;
-- the role under the long claim type `http://schemas.microsoft.com/ws/2008/06/identity/claims/role`.
+- the role under the long claim type `http://schemas.microsoft.com/ws/2008/06/identity/claims/role`;
+- `permission`, only for someone in a role other than `Admin` that holds permissions: a string for one, an array for
+  several. An administrator's token does not have it, although they hold everything.
 
-It has no `iat`, `nbf` or `permission` claims.
+It has no `iat` or `nbf` claims.
 
 **Use `user.permissions` and `user.roles` from the login response**, not the decoded token. The role claim's type is
-the long URI above, it is a string for one role but an array for several, and the token carries no permissions.
+the long URI above, it is a string for one role but an array for several, and an administrator's token names no
+permission at all.
 `GET /api/v1/account/profile` returns the same two lists ([§5](#5-permissions-and-admin-access)).
 
 > **Token storage (recommendation for Next.js).**
@@ -494,6 +501,9 @@ the long URI above, it is a string for one role but an array for several, and th
 > - Keep the refresh token out of reach of page scripts: an `httpOnly`, `Secure`, `SameSite=Strict` cookie set by a
 >   Next.js route handler that calls `/auth/refresh-token` on the server.
 > - Never put either token in `localStorage`.
+>
+> The shop's own UI (`ui/`) keeps both tokens in `httpOnly` cookies instead and refreshes them on its server, before a
+> page renders ([ui/README.md](../../../ui/README.md#sessions)).
 >
 > The gateway allows credentials from the configured origins ([§8](#8-headers-and-cors)), but the API itself never
 > sets a cookie. Any cookie is the Next.js app's own.
@@ -505,10 +515,10 @@ the long URI above, it is a string for one role but an array for several, and th
 Admin endpoints are authorized at **two layers**:
 
 1. **The gateway route policy.** This is anonymous, signed in, or **`AdminArea`** ([§1](#gateway-route-table)):
-   the caller holds **at least one** of the permissions below, through a role bundle or a `permission` claim. The
+   the caller holds **at least one** of the permissions below, through the `Admin` role or a `permission` claim. The
    gateway does not know which permission an endpoint needs; it only turns away callers who hold none, such as a
    customer.
-2. **The service policy.** This is the `Admin` role or a named **permission**, and it is checked again inside the service.
+2. **The service policy.** This is a named **permission**, never a role, and it is checked inside the service.
 
 A request needs both. Each endpoint in the service files lists the two, for example
 "gateway: `AdminArea` · service: `notifications.read`". A caller who passes the gateway but lacks the service's
@@ -517,27 +527,29 @@ apart and does not need to.
 
 ### The permission vocabulary
 
-There are 15 permissions. A caller holds a permission through a role bundle. **Today the only bundle is `Admin`, and
-it holds all 15.** The default `User` role holds none.
+There are 15 permissions. A caller holds one through a role: `Admin` holds all 15 and always will, the default `User`
+role holds none and never will, and any other role holds whatever Identity has stored for it.
 
 **What the caller holds** is in `user.permissions` on the login response and in `permissions` on
 `GET /api/v1/account/profile` ([identity.md](identity.md#post-apiv1authlogin)): each permission once, in the order of
-the table below, and `[]` for a customer. Identity computes it from the caller's roles with the same table the services
-authorize against, so show an admin screen exactly when it lists the permission that screen's endpoints need. The
-access token itself carries no `permission` claim.
+the table below, and `[]` for a customer. Identity computes it from the caller's roles in the same way as for the
+access token, so show an admin screen exactly when it lists the permission that screen's endpoints need.
+The link to the admin panel is for everyone whose list is not empty. Never decide by the name of a role: what a role
+holds can change at any time, except for `Admin` and `User`. The change reaches the role's members with their next
+token, so within 15 minutes.
 
 | Permission | Grants |
 |---|---|
 | `catalog.read` | Catalog data the public cannot see: drafts, soft-deleted products, stock reports |
 | `catalog.write` | Create, change, publish, delete and restore products and categories |
-| `orders.read` | List and read any order |
-| `orders.write` | Ship, deliver, edit lines and shipping address, add notes |
-| `payments.read` | List and read any payment and its event history |
-| `payments.write` | Record a payment, including an offline one |
-| `payments.refund` | Refund a payment |
+| `orders.read` | List and read any order, its notes and its history |
+| `orders.write` | Ship, deliver, cancel, edit lines and shipping address, add notes, create an order for a user |
+| `payments.read` | List, export and read any payment and its event history, read the simulator's settings |
+| `payments.write` | Record a payment, including an offline one; settle through the simulator, replay failed webhooks, start the payment of another user's order. No refunds |
+| `payments.refund` | Refund a payment, and nothing else |
 | `users.read` | List and read user accounts, their roles and sessions |
-| `users.manage` | Create, edit, lock, deactivate, delete and restore accounts |
-| `roles.manage` | Create and delete roles, change membership |
+| `users.manage` | Create, edit, lock, deactivate, delete and restore accounts that hold no more than the caller |
+| `roles.manage` | Create, edit and delete roles, set their permissions, change membership, up to what the caller holds. Every endpoint that asks for it asks for `users.read` too |
 | `notifications.read` | Read the notification journal |
 | `notifications.manage` | Resend, retry, close notifications, send template tests |
 | `baskets.read` | Read another user's basket |
@@ -554,34 +566,55 @@ export type Permission =
   | 'baskets.read' | 'audit.read' | 'system.manage';
 ```
 
-Not every admin endpoint uses a permission yet. Many still require the `Admin` **role** directly, including:
-- Catalog's product and category administration;
-- Ordering's admin endpoints;
-- Identity's `/roles`;
-- Payment's refund and settle endpoints. The service files
-say which one each endpoint uses.
+Every admin endpoint asks for a permission, and none asks for the `Admin` role. The service files say which one each
+endpoint uses.
+
+`users.manage` and `roles.manage` do not reach above their holder: Identity also refuses a change to an account or a role
+that holds more than the caller, and the removal of the last administrator
+([identity.md, "Who may change whom"](identity.md#who-may-change-whom)).
+
+### The roles that exist from the start
+
+| Role | Permissions | Can be changed | Can be deleted |
+|---|---|---|---|
+| `Admin` | all 15 | no | no |
+| `User` | none | no | no |
+| `CatalogManager` | `catalog.read`, `catalog.write` | yes | no |
+| `OrderManager` | `catalog.read`, `orders.read`, `orders.write`, `payments.read`, `users.read`, `notifications.read` | yes | no |
+| `Support` | `catalog.read`, `orders.read`, `payments.read`, `users.read`, `notifications.read`, `baskets.read` | yes | no |
+
+The lists for the last three are what the role is created with. Refunds, accounts, roles, the audit trail and the system
+screens are in none of them. On a database that already had a role with one of these names, that role stays as it was,
+without permissions.
+
+[`GET /roles`](identity.md#get-apiv1roles) shows what each role holds, and
+[`PUT /roles/{id}/permissions`](identity.md#put-apiv1rolesidpermissions) changes it. A role can also be
+[created with its set](identity.md#post-apiv1roles). A write permission needs the read one of the same area
+(`payments.refund` needs `payments.read`; `roles.manage` needs `users.read`), and `system.manage` needs none. No endpoint
+returns the vocabulary or this rule, so a client that edits roles keeps a copy of both. The admin panel's is in
+`ui/lib/admin/permissions.ts`, where a unit test compares it with the code.
 
 ### What an admin screen needs
 
 | Screen | Gateway | Service |
 |---|---|---|
-| Users | `AdminArea` | `users.read`; writes add `users.manage`; setting roles adds `roles.manage` |
-| Roles | `AdminArea` | `Admin` role |
-| Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `Admin` role |
+| Users | `AdminArea` | `users.read`; writes add `users.manage`; setting roles adds `roles.manage`, also when creating an account with chosen roles |
+| Roles | `AdminArea` | `users.read`; writes add `roles.manage` |
+| Products, categories, low stock | `AdminArea` (writes, `/deleted`, `/export`, `/categories/{id}/stats`, `/admin/catalog`) | `catalog.read` (drafts, `/deleted`, `/export`, `/stats`, low stock); every write, bulk action and import is `catalog.write` |
 | Cache invalidation | `AdminArea` | `system.manage` |
-| Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `Admin` role |
-| Payments (list, stats, export, events) | `AdminArea` | `payments.read` |
-| Payments (offline settle, webhook replay) | `AdminArea` | `payments.write` |
-| Payments (settle, refund, simulation) | `AdminArea` | `Admin` role |
+| Orders (list, stats, notes, history, ship, deliver) | `AdminArea` | `orders.read`; adding a note, ship and deliver are `orders.write` |
+| Payments (list, stats, export, events, simulation) | `AdminArea` | `payments.read` |
+| Payments (settle, offline settle, webhook replay) | `AdminArea` | `payments.write` |
+| Payments (refund) | `AdminArea` | `payments.refund` |
 | Baskets (carts, abandoned) | `AdminArea` | `baskets.read` |
-| Basket outbox | `AdminArea` | `system.manage` (details) or `Admin` role (count, replay) |
+| One user's basket (`GET /api/v1/basket/{userId}`) | `Authenticated` | `baskets.read` on another user's basket; no permission opens a write |
+| Basket outbox | `AdminArea` | `system.manage` |
 | Notifications | `AdminArea` | `notifications.read` / `notifications.manage` |
 | Audit log | the gateway itself | `audit.read` |
 | System (health, settings, flags) | the gateway itself | `system.manage` |
 
-Today `AdminArea` and the `Admin` role admit the same people, because `Admin` is the only role with a bundle. A
-future role that bundles only some permissions passes the gateway on every admin path, and each service then admits it
-exactly where it holds the permission the endpoint names.
+An operator who holds only some permissions passes the gateway on every admin path, and each service then admits them
+exactly where they hold the permission the endpoint names.
 
 ---
 

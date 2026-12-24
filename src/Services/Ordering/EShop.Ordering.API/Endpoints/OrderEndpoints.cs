@@ -18,6 +18,7 @@ using EShop.Ordering.Application.Orders.Queries.GetOrderStats;
 using EShop.Ordering.Application.Orders.Queries.GetOrderStatusHistory;
 using EShop.Ordering.Application.Orders.Queries.GetOrdersByUser;
 using EShop.Ordering.API.Infrastructure.Security;
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Http;
 
 namespace EShop.Ordering.API.Endpoints;
@@ -67,7 +68,7 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("GetOrderById")
-        .RequireAuthorization("OrderOwnerOrAdmin")
+        .RequireAuthorization(OrderingPolicies.OrderOwnerOrRead)
         .Produces<OrderDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
@@ -82,11 +83,11 @@ public static class OrderEndpoints
                 error => ProblemResults.For(error, StatusCodes.Status400BadRequest));
         })
         .WithName("GetOrders")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersRead)
         .Produces<PagedResult<OrderDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // GET /api/v1/orders/stats (admin only) — Admin panel S8, endpoint #63.
+        // GET /api/v1/orders/stats (orders.read) — Admin panel S8, endpoint #63.
         // Mapped before "/{id:guid}" for readability only: the route constraint is what keeps "stats"
         // from being read as an order id, so the two cannot collide whatever the order here.
         group.MapGet("/stats", async ([AsParameters] GetOrderStatsQuery query, IMediator mediator) =>
@@ -98,7 +99,7 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("GetOrderStats")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersRead)
         .Produces<OrderStatsDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
@@ -114,7 +115,7 @@ public static class OrderEndpoints
         })
         .WithTags("Orders")
         .WithName("GetOrdersByUser")
-        .RequireAuthorization("SameUserOrAdmin")
+        .RequireAuthorization(OrderingPolicies.SameUserOrRead)
         .Produces<PagedResult<OrderDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
@@ -136,7 +137,7 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("AddOrderItem")
-        .RequireAuthorization("OrderOwnerOrAdmin")
+        .RequireAuthorization(OrderingPolicies.OrderOwnerOrWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
@@ -153,15 +154,15 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("RemoveOrderItem")
-        .RequireAuthorization("OrderOwnerOrAdmin")
+        .RequireAuthorization(OrderingPolicies.OrderOwnerOrWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
         // PUT /api/v1/orders/{id}/items/{itemId} — Admin panel S8, endpoint #57.
-        // OrderOwnerOrAdmin, like the add and remove beside it: the order is still Pending, so its
-        // owner correcting a quantity is the ordinary case and an admin doing it is the admin case.
+        // The owner or orders.write, like the add and remove beside it: the order is still Pending, so its
+        // owner correcting a quantity is the ordinary case and staff doing it is the admin case.
         group.MapPut("/{id:guid}/items/{itemId:guid}", async (
             Guid id, Guid itemId, UpdateOrderItemQuantityRequest request, IMediator mediator) =>
         {
@@ -177,7 +178,7 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("UpdateOrderItemQuantity")
-        .RequireAuthorization("OrderOwnerOrAdmin")
+        .RequireAuthorization(OrderingPolicies.OrderOwnerOrWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
@@ -202,14 +203,14 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("UpdateShippingAddress")
-        .RequireAuthorization("OrderOwnerOrAdmin")
+        .RequireAuthorization(OrderingPolicies.OrderOwnerOrWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // POST /api/v1/orders/{id}/notes (admin only) — Admin panel S9, endpoint #60.
-        // Admin, not OrderOwnerOrAdmin, and that is the security decision of this stage: a note is an
+        // POST /api/v1/orders/{id}/notes (orders.write) — Admin panel S9, endpoint #60.
+        // The permission alone, with no way in for the owner, and that is the security decision of this stage: a note is an
         // internal record an operator writes ABOUT a customer ("suspected chargeback", "refund approved
         // by finance"), so the subject of the note must not be able to read or write it.
         group.MapPost("/{id:guid}/notes", async (Guid id, AddOrderNoteRequest request, IMediator mediator) =>
@@ -223,12 +224,12 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("AddOrderNote")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersWrite)
         .Produces<CreatedOrderNoteResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // GET /api/v1/orders/{id}/notes (admin only) — Admin panel S9, endpoint #61.
+        // GET /api/v1/orders/{id}/notes (orders.read) — Admin panel S9, endpoint #61.
         group.MapGet("/{id:guid}/notes", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new GetOrderNotesQuery { OrderId = id });
@@ -238,13 +239,13 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("GetOrderNotes")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersRead)
         .Produces<IReadOnlyList<OrderNoteDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // GET /api/v1/orders/{id}/history (admin only) — Admin panel S9, endpoint #62.
-        // Admin for the same reason as the notes: every row names the operator who caused the
+        // GET /api/v1/orders/{id}/history (orders.read) — Admin panel S9, endpoint #62.
+        // No way in for the owner, for the same reason as the notes: every row names the operator who caused the
         // transition, and a customer has no business learning staff identifiers.
         group.MapGet("/{id:guid}/history", async (Guid id, IMediator mediator) =>
         {
@@ -255,7 +256,7 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("GetOrderStatusHistory")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersRead)
         .Produces<IReadOnlyList<OrderStatusHistoryDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
@@ -270,13 +271,13 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("CancelOrder")
-        .RequireAuthorization("OrderOwnerOrAdmin")
+        .RequireAuthorization(OrderingPolicies.OrderOwnerOrWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // POST /api/v1/orders/{id}/ship (admin only)
+        // POST /api/v1/orders/{id}/ship (orders.write)
         group.MapPost("/{id:guid}/ship", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new ShipOrderCommand { OrderId = id });
@@ -286,13 +287,13 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("ShipOrder")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // POST /api/v1/orders/{id}/deliver (admin only) — audit L2, decision D13: nothing could make an
+        // POST /api/v1/orders/{id}/deliver (orders.write) — audit L2, decision D13: nothing could make an
         // order Delivered before this.
         group.MapPost("/{id:guid}/deliver", async (Guid id, IMediator mediator) =>
         {
@@ -303,7 +304,7 @@ public static class OrderEndpoints
                 error => ProblemForError(error));
         })
         .WithName("DeliverOrder")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.OrdersWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict)

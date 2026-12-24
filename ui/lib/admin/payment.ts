@@ -21,9 +21,9 @@ import type {
   UserPaymentsQuery,
 } from "@/lib/admin/types/payment";
 
-// Payment uses two styles (payment.md "Admin panel", F-09): list, stats, export and events take payments.read;
-// offline settle and webhook replay payments.write; the simulator settle, refund and simulation the Admin ROLE (gated
-// here by payments.write / payments.read). Error codes are SCREAMING_SNAKE (F-24).
+// Payment checks the same permissions (payment.md "Admin panel"): payments.read for the reads and the simulator's
+// settings, payments.write for both settles and the webhook replay, payments.refund for a refund alone. Error codes are
+// SCREAMING_SNAKE (F-24).
 
 const payment = (id: string, rest = "") => `/api/v1/payments/${encodeURIComponent(id)}${rest}`;
 
@@ -51,7 +51,7 @@ export async function exportPayments(query: PaymentExportQuery): Promise<Respons
   return response;
 }
 
-/** GET /api/v1/payments/{id}: an admin may read any payment. */
+/** GET /api/v1/payments/{id}: with payments.read, any payment. */
 export async function getPayment(id: string): Promise<Payment> {
   await requirePermission("payments.read");
   return adminFetch<Payment>(payment(id));
@@ -83,7 +83,6 @@ export async function settleWithSimulator(body: SettlePaymentRequest): Promise<P
 
 /** POST /{id}/refund: in full only; `reason` becomes the payment's errorMessage. */
 export async function refundPayment(id: string, body: RefundPaymentRequest): Promise<Payment> {
-  // payments.refund: the permission named for this, though Payment itself checks the Admin role (payment.md).
   await requirePermission("payments.refund");
   return adminFetch<Payment>(payment(id, "/refund"), { method: "POST", ...jsonBody(body) });
 }
@@ -94,7 +93,7 @@ export async function replayFailedWebhooks(body: ReplayFailedStripeWebhooksReque
   return adminFetch<FailedStripeWebhookReplayReport>("/api/v1/payments/webhooks/failed/replay", { method: "POST", ...jsonBody(body) });
 }
 
-/** GET /simulation: the simulator's configuration (Admin role). */
+/** GET /simulation: the simulator's configuration. */
 export async function getSimulation(): Promise<PaymentSimulationDiagnostics> {
   await requirePermission("payments.read");
   return adminFetch<PaymentSimulationDiagnostics>("/api/v1/payments/simulation");

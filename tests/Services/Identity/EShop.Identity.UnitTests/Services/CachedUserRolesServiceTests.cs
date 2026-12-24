@@ -1,8 +1,11 @@
+using EShop.BuildingBlocks.Application.Caching;
 using EShop.Identity.Domain.Entities;
+using EShop.Identity.Domain.Interfaces;
 using EShop.Identity.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace EShop.Identity.UnitTests.Services;
@@ -29,6 +32,7 @@ public class CachedUserRolesServiceTests
         _service = new CachedUserRolesService(
             _userManagerMock.Object,
             _cacheMock.Object,
+            Options.Create(new CachingBehaviorOptions { KeyPrefix = "identity:", Version = "v1" }),
             _loggerMock.Object);
     }
 
@@ -41,7 +45,7 @@ public class CachedUserRolesServiceTests
         var serializedRoles = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(cachedRoles);
 
         _cacheMock
-            .Setup(x => x.GetAsync("user_roles:user-1", It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAsync("identity:v1:user_roles:user-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(serializedRoles);
 
         // Act
@@ -67,7 +71,7 @@ public class CachedUserRolesServiceTests
 
         // Cache miss - returns null
         _cacheMock
-            .Setup(x => x.GetAsync("user_roles:user-2", It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAsync("identity:v1:user_roles:user-2", It.IsAny<CancellationToken>()))
             .ReturnsAsync((byte[]?)null);
 
         _userManagerMock
@@ -88,7 +92,7 @@ public class CachedUserRolesServiceTests
         // Verify cache was populated
         _cacheMock.Verify(
             x => x.SetAsync(
-                "user_roles:user-2",
+                "identity:v1:user_roles:user-2",
                 It.IsAny<byte[]>(),
                 It.IsAny<DistributedCacheEntryOptions>(),
                 It.IsAny<CancellationToken>()),
@@ -114,16 +118,25 @@ public class CachedUserRolesServiceTests
         Assert.That(result, Is.Empty);
     }
 
+    /// <summary>
+    /// The entry has to live where <c>CacheInvalidationBehavior</c> looks for the key a command names. It once did not, and
+    /// a removed role stayed in new tokens for five minutes while the log said it had been evicted (SEC-02).
+    /// </summary>
     [Test]
-    public async Task InvalidateRolesCacheAsync_RemovesCacheEntry()
+    public async Task TheEntry_IsStoredUnderTheKeyThatInvalidationRemoves()
     {
-        // Act
-        await _service.InvalidateRolesCacheAsync("user-3");
+        _cacheMock
+            .Setup(x => x.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((byte[]?)null);
+        var options = new CachingBehaviorOptions { KeyPrefix = "other:", Version = "v7" };
+        var service = new CachedUserRolesService(
+            _userManagerMock.Object, _cacheMock.Object, Options.Create(options), _loggerMock.Object);
 
-        // Assert
-        _cacheMock.Verify(
-            x => x.RemoveAsync("user_roles:user-3", It.IsAny<CancellationToken>()),
-            Times.Once);
+        await service.GetRolesByUserIdAsync("user-3");
+
+        var removed = options.StorageKeyFor(ICachedUserRolesService.CacheKeyFor("user-3"));
+        _cacheMock.Verify(x => x.SetAsync(
+            removed, It.IsAny<byte[]>(), It.IsAny<DistributedCacheEntryOptions>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Test]

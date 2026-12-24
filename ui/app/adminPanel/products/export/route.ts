@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { classifyFailure } from "@/lib/admin/api";
 import { PermissionDeniedError } from "@/lib/admin/auth";
 import { exportProducts } from "@/lib/admin/catalog";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import { buildAdminHref } from "@/lib/admin/href";
 import { parseProductFilters, PRODUCTS_PATH, toLinkParams, toProductListQuery } from "../filters";
 
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     unstable_rethrow(error);
     if (error instanceof PermissionDeniedError) return back(error.message);
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return back(`This account may not export products. ${ADMIN_ROLE_HINTS.catalog}`);
+    if (failure?.kind === "forbidden") return back(`This account may not export products. ${RECENT_CHANGE_HINT}`);
     // 400 Products.ExportTooLarge carries the count in `detail`; 429 is the shared bulk bucket.
     if (failure?.kind === "invalid" || failure?.kind === "rateLimited") return back(`Export failed: ${failure.message}`);
     return back("Export failed: the catalog service could not be reached. Try again in a moment.");

@@ -1,6 +1,7 @@
 using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -14,9 +15,9 @@ namespace EShop.Identity.Application.Users.Commands.RevokeUserTokens;
 /// <para>
 /// <b>What this does and does not stop.</b> It revokes every refresh token, so the user cannot
 /// obtain a new access token — but an access token already issued stays valid until it expires,
-/// which is up to an hour (<c>expiresIn</c> is 3600). Nothing in this service can shorten that:
+/// which is up to 15 minutes (<c>expiresIn</c> is 900). Nothing in this service can shorten that:
 /// the JWT is verified by signature in six other services with no revocation list. So "kill all
-/// sessions" means "no renewals from now, everything gone within the hour". If an account must
+/// sessions" means "no renewals from now, everything gone within 15 minutes". If an account must
 /// stop acting immediately, that is <c>deactivate</c> — every service revalidates nothing, but
 /// Identity refuses the refresh and the panel shows the account as suspended.
 /// </para>
@@ -39,20 +40,28 @@ public class RevokeUserTokensCommandHandler : IRequestHandler<RevokeUserTokensCo
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<RevokeUserTokensCommandHandler> _logger;
 
     public RevokeUserTokensCommandHandler(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountChangeGuard guard,
         ILogger<RevokeUserTokensCommandHandler> logger)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(RevokeUserTokensCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         // Existence is checked first so an unknown id is a 404 rather than a cheerful 204 over an
         // UPDATE that matched no rows.
         var user = await _userRepository.GetByIdAsync(request.UserId, cancellationToken);

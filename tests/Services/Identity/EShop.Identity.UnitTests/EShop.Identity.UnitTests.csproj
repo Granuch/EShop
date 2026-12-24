@@ -33,4 +33,8 @@
     <ProjectReference Include="..\..\..\..\src\Services\Identity\EShop.Identity.Infrastructure\EShop.Identity.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\..\Shared\TestJwtKeyPair.cs" Link="Shared\TestJwtKeyPair.cs" />
+  </ItemGroup>
+
 </Project>

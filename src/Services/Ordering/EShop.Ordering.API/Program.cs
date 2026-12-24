@@ -1,13 +1,12 @@
 using System.Net;
-using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Auditing;
 using EShop.BuildingBlocks.Infrastructure.Extensions;
 using EShop.BuildingBlocks.Infrastructure.Hosting;
 using EShop.Ordering.API.Endpoints;
-using EShop.Ordering.API.Infrastructure.Configuration;
 using EShop.Ordering.API.Infrastructure.HealthChecks;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.BuildingBlocks.Infrastructure.Configuration;
@@ -17,10 +16,8 @@ using EShop.Ordering.Infrastructure.Data;
 using EShop.Ordering.Infrastructure.Extensions;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Prometheus;
 using Scalar.AspNetCore;
@@ -165,55 +162,24 @@ try
     }
 
     // Configure JWT Authentication
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
-
-    // Audit M7, decision D18: the shared JwtSecretGuard. A missing or short key fails everywhere; a
+    // Audit M7, decision D18: the shared JwtSecretGuard runs inside. A missing or short key fails everywhere; a
     // placeholder (the seven patterns Identity checks) fails outside Development and Testing. Ordering's
     // own copy of this list once had five patterns and omitted LOCAL_ and REPLACE_WITH_, so the exact
     // placeholder that crash-loops Identity booted Ordering cleanly on the same shared key.
     // Configuration/StartupGuardTests boots this file as Production to prove the call is still here.
-    JwtSecretGuard.Validate(jwtSettings.SecretKey, builder.Environment);
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
-
-    // Add Authorization
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-        options.AddPolicy("OrderOwnerOrAdmin", policy =>
-            policy.Requirements.Add(new OrderOwnerOrAdminRequirement()));
-        options.AddPolicy("SameUserOrAdmin", policy =>
-            policy.Requirements.Add(new SameUserOrAdminRequirement()));
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, and nothing here asks for a role. A staff-only endpoint names its
+    // permission; one that a customer may use on their own order takes an owner-or-permission policy from
+    // OrderingPolicies. An Admin token carries every permission through its bundle.
     builder.Services.AddEShopPermissions();
+    builder.Services.AddAuthorization(options => options.AddOrderingPolicies());
 
     // Scoped, not Singleton: the owner check reads the database through the scoped IOrderRepository.
     // As a Singleton it captured one root-scoped OrderingDbContext shared by every request (audit H1);
     // outside Development nothing validates scopes, so that failed only under concurrent load.
-    builder.Services.AddScoped<IAuthorizationHandler, OrderOwnerOrAdminHandler>();
-    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrAdminHandler>();
+    builder.Services.AddScoped<IAuthorizationHandler, OrderOwnerOrPermissionHandler>();
+    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrPermissionHandler>();
 
     // Add CORS. Audit M7: the shared CorsOriginGuard, as Basket, Identity and Catalog use. It runs
     // HERE, while the host is composed — the old check sat inside the AddPolicy lambda, which CORS
@@ -451,13 +417,13 @@ try
             {
                 create = "POST /api/v1/orders",
                 getById = "GET /api/v1/orders/{id}",
-                getAll = "GET /api/v1/orders (Admin)",
+                getAll = "GET /api/v1/orders (orders.read)",
                 getByUser = "GET /api/v1/users/{userId}/orders",
                 addItem = "POST /api/v1/orders/{id}/items",
                 removeItem = "DELETE /api/v1/orders/{id}/items/{itemId}",
                 cancel = "POST /api/v1/orders/{id}/cancel",
-                ship = "POST /api/v1/orders/{id}/ship (Admin)",
-                deliver = "POST /api/v1/orders/{id}/deliver (Admin)"
+                ship = "POST /api/v1/orders/{id}/ship (orders.write)",
+                deliver = "POST /api/v1/orders/{id}/deliver (orders.write)"
             }
         }
     }))

@@ -1,3 +1,4 @@
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.BuildingBlocks.Infrastructure.Auditing;
@@ -8,16 +9,13 @@ using EShop.Notification.API.Endpoints;
 using EShop.Notification.Infrastructure.Extensions;
 using EShop.Notification.API.Configuration;
 using EShop.Notification.Infrastructure.Data;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using HealthChecks.UI.Client;
 using Npgsql;
 using Prometheus;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
-using System.Text;
 using System.Threading.RateLimiting;
 using CorsOriginGuard = EShop.BuildingBlocks.Infrastructure.Configuration.CorsOriginGuard;
 
@@ -82,36 +80,14 @@ try
     // ---------------------------------------------------------------------------------------------------------
     // Admin panel S12 (endpoints #70, #71, #77). Notification's first web surface: JWT bearer authentication,
     // permission policies, CORS, a partitioned rate limiter and the OpenAPI document. NotificationConfigurationGuard
-    // has already refused a missing, short or placeholder signing key and an empty issuer or audience, so binding
-    // below cannot produce a host that rejects every token while reporting healthy.
+    // has already refused a missing, short or placeholder signing key and an empty issuer or audience, so this
+    // call cannot produce a host that rejects every token while reporting healthy.
     // ---------------------------------------------------------------------------------------------------------
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
-        ?? throw new InvalidOperationException("JWT settings are required.");
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through RolePermissionBundles.
-    // Notification deliberately declares NO "Admin" policy — it has never had one, and the root guide's rule is to
-    // reach for a permission exactly here. The journal endpoints require notifications.read; an Admin token carries
-    // every permission through the bundle, so nothing has to be granted for an existing administrator to use them.
+    // Decision Q4c: one policy per permission, held through a permission claim or through the Admin role.
+    // No component declares an "Admin" policy: an admin endpoint asks for a permission. The journal needs
+    // notifications.read and the operator actions notifications.manage; an Admin token carries both through the bundle.
     builder.Services.AddEShopPermissions();
 
     // Validated while the host is composed rather than inside the AddPolicy lambda, which CORS builds lazily on first

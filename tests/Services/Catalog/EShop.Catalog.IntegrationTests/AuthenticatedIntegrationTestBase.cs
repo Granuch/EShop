@@ -1,9 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
+using EShop.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Catalog.IntegrationTests;
 
@@ -48,35 +46,15 @@ public abstract class AuthenticatedIntegrationTestBase : IntegrationTestBase
         using var scope = Factory.Services.CreateScope();
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
-        var jwtKey = configuration["JwtSettings:SecretKey"] ?? "TestSecretKey12345678901234567890!@#$";
-        var issuer = configuration["JwtSettings:Issuer"] ?? "EShop.Identity";
-        var audience = configuration["JwtSettings:Audience"] ?? "EShop.Services";
+        var settings = new TestTokenSettings(
+            configuration["JwtSettings:SecretKey"] ?? "TestSecretKey12345678901234567890!@#$",
+            configuration["JwtSettings:Issuer"] ?? "EShop.Identity",
+            configuration["JwtSettings:Audience"] ?? "EShop.Services");
 
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, TestUserId),
-            new(ClaimTypes.Email, TestUserEmail),
-            new(JwtRegisteredClaimNames.Sub, TestUserId),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-
-        if (role is not null)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-        }
-
-        claims.AddRange(extraClaims);
-
-        var token = new JwtSecurityToken(
-            issuer: issuer,
-            audience: audience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: credentials);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return TestAccessToken.Create(
+            settings,
+            TestUserId,
+            roles: role is null ? [] : [role],
+            extraClaims: [new Claim(ClaimTypes.Email, TestUserEmail), .. extraClaims]);
     }
 }

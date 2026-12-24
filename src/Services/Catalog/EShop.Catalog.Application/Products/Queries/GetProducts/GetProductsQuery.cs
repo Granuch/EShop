@@ -44,14 +44,14 @@ public record GetProductsQuery : ProductFilterQuery, IRequest<Result<PagedResult
 
     /// <summary>
     /// D1 / H5a. Whether unpublished (Draft) products are included. **Set server-side by the
-    /// endpoint from the caller's role — never trust the bound value.**
+    /// endpoint from the caller's permissions — never trust the bound value.**
     ///
     /// <para>
     /// This record is bound with <c>[AsParameters]</c>, so every public property is a query-string
     /// parameter and a client could otherwise simply pass <c>?IncludeUnpublished=true</c> to read
-    /// the unpublished catalog. <c>ProductEndpoints</c> overwrites it with
-    /// <c>query with { IncludeUnpublished = user.IsInRole("Admin") }</c> after binding, which is
-    /// what makes that impossible. Any new read path must do the same.
+    /// the unpublished catalog. <c>ProductEndpoints</c> overwrites it with whether the caller holds
+    /// <c>catalog.read</c> after binding, whatever the client sent, which is what makes that
+    /// impossible. Any new read path must do the same.
     /// </para>
     /// </summary>
     /// <remarks>
@@ -69,7 +69,7 @@ public record GetProductsQuery : ProductFilterQuery, IRequest<Result<PagedResult
     public int EffectivePageSize => PageSize ?? 10;
 
     // ICacheableQuery implementation
-    // IncludeUnpublished is part of the key and must stay that way: an admin's list contains draft
+    // IncludeUnpublished is part of the key and must stay that way: a staff list contains draft
     // products, and without it in the key that response would be cached and then served to
     // anonymous callers — leaking the unpublished catalog through the cache rather than the API.
     //

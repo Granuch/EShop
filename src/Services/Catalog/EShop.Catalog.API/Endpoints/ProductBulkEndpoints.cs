@@ -1,4 +1,5 @@
 using EShop.BuildingBlocks.Application;
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Export;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.Catalog.API.Infrastructure.Export;
@@ -31,8 +32,9 @@ namespace EShop.Catalog.API.Endpoints;
 /// a script could still run a thousand-product rewrite in a loop under the global limiter's 100 a minute.
 /// </para>
 /// <para>
-/// <b>Admin role, like the rest of Catalog's admin surface.</b> Catalog has an <c>Admin</c> policy and every one of its
-/// admin endpoints uses it; the permission migration happens service-wide, not one endpoint at a time.
+/// <b>Two groups, because they need different permissions.</b> The bulk actions and the import change products and ask for
+/// <c>catalog.write</c>; the export only reads them, drafts included, and asks for <c>catalog.read</c>. Policies on a group
+/// and on its endpoint add up, so one group with an exception would have demanded both.
 /// </para>
 /// </remarks>
 public static class ProductBulkEndpoints
@@ -42,40 +44,38 @@ public static class ProductBulkEndpoints
 
     public static IEndpointRouteBuilder MapProductBulkEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/products")
-            .WithTags("Products — Bulk")
-            // On the group, so an endpoint added here cannot forget either.
-            .RequireAuthorization("Admin")
-            .RequireRateLimiting(RateLimitPolicy);
+        // The permission and the rate limit are on the groups, so an endpoint added here cannot forget either.
+        var writes = MapBulkGroup(app, EShopPermissions.CatalogWrite);
+        var reads = MapBulkGroup(app, EShopPermissions.CatalogRead);
 
-        group.MapPost("/bulk/publish", (BulkPublishProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
+        writes.MapPost("/bulk/publish", (BulkPublishProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
             .WithName("BulkPublishProducts")
             .Produces<BulkProductReport>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        group.MapPost("/bulk/unpublish", (BulkUnpublishProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
+        writes.MapPost("/bulk/unpublish", (BulkUnpublishProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
             .WithName("BulkUnpublishProducts")
             .Produces<BulkProductReport>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
         // POST, not DELETE with a body: a DELETE body has no defined meaning in HTTP, and proxies may drop it.
-        group.MapPost("/bulk/delete", (BulkDeleteProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
+        writes.MapPost("/bulk/delete", (BulkDeleteProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
             .WithName("BulkDeleteProducts")
             .Produces<BulkProductReport>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        group.MapPost("/bulk/category", (BulkChangeProductCategoryCommand command, IMediator mediator) => SendAsync(command, mediator))
+        writes.MapPost("/bulk/category", (BulkChangeProductCategoryCommand command, IMediator mediator) => SendAsync(command, mediator))
             .WithName("BulkChangeProductCategory")
             .Produces<BulkProductReport>(StatusCodes.Status200OK)
             // Category.NotFound is a 400, not a 404: the route exists, and it is the body that names a missing category.
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        group.MapPost("/bulk/price", (BulkUpdateProductPricesCommand command, IMediator mediator) => SendAsync(command, mediator))
+        writes.MapPost("/bulk/price", (BulkUpdateProductPricesCommand command, IMediator mediator) => SendAsync(command, mediator))
             .WithName("BulkUpdateProductPrices")
             .Produces<BulkProductReport>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        group.MapPost("/import", (ImportProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
+        writes.MapPost("/import", (ImportProductsCommand command, IMediator mediator) => SendAsync(command, mediator))
             .WithName("ImportProducts")
             .Produces<ProductImportReport>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -84,8 +84,8 @@ public static class ProductBulkEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // GET under a prefix whose reads are otherwise anonymous at the gateway: catalog-products-export-route carries
-        // the Admin policy there, at an Order that beats catalog-products-read-route.
-        group.MapGet("/export", async ([AsParameters] ExportProductsQuery query, IMediator mediator) =>
+        // the AdminArea policy there, at an Order that beats catalog-products-read-route.
+        reads.MapGet("/export", async ([AsParameters] ExportProductsQuery query, IMediator mediator) =>
         {
             var result = await mediator.Send(query);
 
@@ -102,6 +102,12 @@ public static class ProductBulkEndpoints
 
         return app;
     }
+
+    private static RouteGroupBuilder MapBulkGroup(IEndpointRouteBuilder app, string permission)
+        => app.MapGroup("/api/v1/products")
+            .WithTags("Products — Bulk")
+            .RequireAuthorization(permission)
+            .RequireRateLimiting(RateLimitPolicy);
 
     private static async Task<IResult> SendAsync<TReport>(IRequest<Result<TReport>> command, IMediator mediator)
     {

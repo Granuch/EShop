@@ -33,6 +33,15 @@ public static class AdminUserErrors
     public static readonly Error RoleNotFound =
         new("Role.NotFound", "Role not found");
 
+    /// <summary>403. The account holds a permission that the caller does not.</summary>
+    public static readonly Error HigherAccess =
+        new("User.HigherAccess", "This account has permissions that you do not have, so you cannot change it");
+
+    /// <summary>409. It is the state that is in the way, not the caller: it works once there is a second one.</summary>
+    public static readonly Error LastAdministrator =
+        new("User.LastAdministrator",
+            "This is the last administrator who can sign in. Make another account an administrator first.");
+
     public static Error CreateFailed(string details) => new("User.CreateFailed", details);
 
     public static Error UpdateFailed(string details) => new("User.UpdateFailed", details);

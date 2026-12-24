@@ -2,6 +2,7 @@ using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
 using MediatR;
@@ -20,7 +21,7 @@ namespace EShop.Identity.Application.Users.Commands.DeactivateUser;
 /// suspended user cannot mint a new access token — but their existing refresh tokens stay on the
 /// table looking live, and a re-activation hours later silently hands their old sessions back.
 /// Revoking now means re-enabling the account is a clean sign-in, and it bounds the existing access
-/// token's remaining hour rather than leaving anything open-ended.
+/// token's remaining minutes rather than leaving anything open-ended.
 /// </para>
 /// <para>
 /// The revoke has no <c>try/catch</c> and no <c>SaveChangesAsync</c> on purpose. Under
@@ -45,24 +46,37 @@ public class DeactivateUserCommandHandler : IRequestHandler<DeactivateUserComman
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<DeactivateUserCommandHandler> _logger;
 
     public DeactivateUserCommandHandler(
         UserManager<ApplicationUser> userManager,
         IRefreshTokenRepository refreshTokenRepository,
+        IAccountChangeGuard guard,
         ILogger<DeactivateUserCommandHandler> logger)
     {
         _userManager = userManager;
         _refreshTokenRepository = refreshTokenRepository;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {
             return Result<Unit>.Failure(AdminUserErrors.NotFound);
+        }
+
+        if (await _guard.CheckAccountLossAsync(user.Id, cancellationToken) is { } last)
+        {
+            return Result<Unit>.Failure(last);
         }
 
         user.Deactivate();

@@ -1,4 +1,5 @@
 ﻿using MediatR;
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Pagination;
@@ -77,16 +78,18 @@ public static class ProductEndpoints
             });
 
     /// <summary>
-    /// D1 / H5a. Whether this caller may see unpublished (Draft) products — admins only.
+    /// D1 / H5a. Whether this caller may see unpublished (Draft) products: holders of
+    /// <see cref="EShopPermissions.CatalogRead"/> only.
     ///
     /// <para>
     /// This is the single place the decision is made, and it is made from the authenticated
     /// principal rather than from anything the client can send. The read endpoints are anonymous,
-    /// so an unauthenticated request simply yields false; <c>RequireRole("Admin")</c> is the same
-    /// check the write endpoints' authorization policy performs.
+    /// so an unauthenticated request simply yields false. It is the same check the
+    /// <c>catalog.read</c> policy performs on the recycle bin and the export. Holding only
+    /// <c>catalog.write</c> does not pass it: a write permission never grants the read one.
     /// </para>
     /// </summary>
-    private static bool CanSeeUnpublished(HttpContext http) => http.User.IsInRole("Admin");
+    private static bool CanSeeUnpublished(HttpContext http) => http.User.HasPermission(EShopPermissions.CatalogRead);
 
     public static void MapProductEndpoints(this IEndpointRouteBuilder app)
     {
@@ -96,7 +99,7 @@ public static class ProductEndpoints
         // GET /api/v1/products (with pagination, filtering, search)
         group.MapGet("/", async ([AsParameters] GetProductsQuery query, HttpContext http, IMediator mediator) =>
         {
-            // D1 / H5a. The visibility flag is set HERE, from the caller's role, and overwrites
+            // D1 / H5a. The visibility flag is set HERE, from the caller's permissions, and overwrites
             // whatever was bound. GetProductsQuery is an [AsParameters] record, so every public
             // property is a query-string parameter — without this line `?IncludeUnpublished=true`
             // would hand any anonymous caller the unpublished catalog.
@@ -128,7 +131,7 @@ public static class ProductEndpoints
         .Produces<CursorPagedResult<ProductDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // GET /api/v1/products/deleted (admin only) — the recycle bin
+        // GET /api/v1/products/deleted (catalog.read) — the recycle bin
         //
         // Declared before /{id:guid}: a literal segment and a parameter segment both match here,
         // and while ASP.NET's :guid constraint means "deleted" could not bind as an id anyway,
@@ -146,7 +149,7 @@ public static class ProductEndpoints
                 error => ProblemResults.For(error, StatusCodes.Status400BadRequest));
         })
         .WithName("GetDeletedProducts")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogRead)
         .Produces<PagedResult<ProductDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
@@ -171,7 +174,7 @@ public static class ProductEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/products (admin only)
+        // POST /api/v1/products (catalog.write)
         group.MapPost("/", async (CreateProductCommand command, IMediator mediator) =>
         {
             var result = await mediator.Send(command);
@@ -181,11 +184,11 @@ public static class ProductEndpoints
                 error => ProblemResults.For(error, StatusCodes.Status400BadRequest));
         })
         .WithName("CreateProduct")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces<CreatedResourceResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // PUT /api/v1/products/{id} (admin only)
+        // PUT /api/v1/products/{id} (catalog.write)
         group.MapPut("/{id:guid}", async (Guid id, UpdateProductCommand command, IMediator mediator) =>
         {
             if (id != command.ProductId)
@@ -208,12 +211,12 @@ public static class ProductEndpoints
                     error.Code == "Product.NotFound" ? StatusCodes.Status404NotFound : StatusCodes.Status400BadRequest));
         })
         .WithName("UpdateProduct")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // DELETE /api/v1/products/{id} (admin only)
+        // DELETE /api/v1/products/{id} (catalog.write)
         group.MapDelete("/{id:guid}", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new DeleteProductCommand { ProductId = id });
@@ -223,11 +226,11 @@ public static class ProductEndpoints
                 error => ProblemResults.For(error, StatusCodes.Status404NotFound));
         })
         .WithName("DeleteProduct")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/products/{id}/restore (admin only)
+        // POST /api/v1/products/{id}/restore (catalog.write)
         group.MapPost("/{id:guid}/restore", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new RestoreProductCommand { ProductId = id });
@@ -237,13 +240,13 @@ public static class ProductEndpoints
                 RestoreProblem);
         })
         .WithName("RestoreProduct")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // PATCH /api/v1/products/{id}/stock (admin only)
+        // PATCH /api/v1/products/{id}/stock (catalog.write)
         group.MapPatch("/{id:guid}/stock", async (Guid id, AdjustProductStockCommand command, IMediator mediator) =>
         {
             // The route owns the product id, so the body never has to repeat it.
@@ -257,12 +260,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("AdjustProductStock")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces<ProductStockResponse>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/products/{id}/publish (admin only)
+        // POST /api/v1/products/{id}/publish (catalog.write)
         // D1 / H5a. Until this existed, Product.Publish() had no production caller, so every
         // product was permanently Draft — and because nothing filtered on Status, the public
         // catalog served nothing but drafts. Both halves had to land together: an endpoint without
@@ -277,12 +280,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("PublishProduct")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/products/{id}/unpublish (admin only)
+        // POST /api/v1/products/{id}/unpublish (catalog.write)
         group.MapPost("/{id:guid}/unpublish", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new UnpublishProductCommand { ProductId = id });
@@ -292,12 +295,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("UnpublishProduct")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // PUT /api/v1/products/{id}/discount (admin only)
+        // PUT /api/v1/products/{id}/discount (catalog.write)
         // H5b / D3. Until this existed, DiscountPrice had no mutator anywhere, so it was
         // permanently null — while still being projected into both DTOs and priced against by
         // Basket (`DiscountPrice ?? Price`), a dead branch in another bounded context.
@@ -316,12 +319,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("SetProductDiscount")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // DELETE /api/v1/products/{id}/discount (admin only)
+        // DELETE /api/v1/products/{id}/discount (catalog.write)
         group.MapDelete("/{id:guid}/discount", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new ClearProductDiscountCommand { ProductId = id });
@@ -331,11 +334,11 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("ClearProductDiscount")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/products/{id}/images (admin only)
+        // POST /api/v1/products/{id}/images (catalog.write)
         group.MapPost("/{id:guid}/images", async (Guid id, AddProductImageCommand command, IMediator mediator) =>
         {
             // The route owns the product id, so the body never has to repeat it.
@@ -350,12 +353,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("AddProductImage")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces<CreatedResourceResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // PUT /api/v1/products/{id}/images/reorder (admin only)
+        // PUT /api/v1/products/{id}/images/reorder (catalog.write)
         //
         // Declared before the {imageId:guid} routes below for readability only — it cannot actually
         // be shadowed by them, because "reorder" does not satisfy the :guid constraint.
@@ -369,12 +372,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("ReorderProductImages")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // PUT /api/v1/products/{id}/images/{imageId} (admin only)
+        // PUT /api/v1/products/{id}/images/{imageId} (catalog.write)
         group.MapPut("/{id:guid}/images/{imageId:guid}", async (Guid id, Guid imageId, UpdateProductImageCommand command, IMediator mediator) =>
         {
             // The route owns both ids, so the body never has to repeat them.
@@ -385,12 +388,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("UpdateProductImage")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // DELETE /api/v1/products/{id}/images/{imageId} (admin only)
+        // DELETE /api/v1/products/{id}/images/{imageId} (catalog.write)
         group.MapDelete("/{id:guid}/images/{imageId:guid}", async (Guid id, Guid imageId, IMediator mediator) =>
         {
             var result = await mediator.Send(new RemoveProductImageCommand
@@ -404,11 +407,11 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("RemoveProductImage")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // PUT /api/v1/products/{id}/images/{imageId}/main (admin only)
+        // PUT /api/v1/products/{id}/images/{imageId}/main (catalog.write)
         group.MapPut("/{id:guid}/images/{imageId:guid}/main", async (Guid id, Guid imageId, IMediator mediator) =>
         {
             var result = await mediator.Send(new SetMainProductImageCommand
@@ -422,11 +425,11 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("SetMainProductImage")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/products/{id}/attributes (admin only)
+        // POST /api/v1/products/{id}/attributes (catalog.write)
         group.MapPost("/{id:guid}/attributes", async (Guid id, AddProductAttributeCommand command, IMediator mediator) =>
         {
             // The route owns the product id, so the body never has to repeat it.
@@ -441,12 +444,12 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("AddProductAttribute")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces<CreatedResourceResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // PUT /api/v1/products/{id}/attributes (admin only) — replaces the whole set
+        // PUT /api/v1/products/{id}/attributes (catalog.write) — replaces the whole set
         group.MapPut("/{id:guid}/attributes", async (Guid id, ReplaceProductAttributesCommand command, IMediator mediator) =>
         {
             // The route owns the product id, so the body never has to repeat it.
@@ -457,13 +460,13 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("ReplaceProductAttributes")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // PUT /api/v1/products/{id}/attributes/{attributeId} (admin only)
+        // PUT /api/v1/products/{id}/attributes/{attributeId} (catalog.write)
         group.MapPut("/{id:guid}/attributes/{attributeId:guid}", async (Guid id, Guid attributeId, UpdateProductAttributeCommand command, IMediator mediator) =>
         {
             // The route owns both ids, so the body never has to repeat them.
@@ -474,7 +477,7 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("UpdateProductAttribute")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
@@ -482,7 +485,7 @@ public static class ProductEndpoints
         // concurrently reaches M1's unique index and becomes Product.AttributeConflict.
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // DELETE /api/v1/products/{id}/attributes/{attributeId} (admin only)
+        // DELETE /api/v1/products/{id}/attributes/{attributeId} (catalog.write)
         group.MapDelete("/{id:guid}/attributes/{attributeId:guid}", async (Guid id, Guid attributeId, IMediator mediator) =>
         {
             var result = await mediator.Send(new RemoveProductAttributeCommand
@@ -496,7 +499,7 @@ public static class ProductEndpoints
                 ProblemForError);
         })
         .WithName("RemoveProductAttribute")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status404NotFound);
     }

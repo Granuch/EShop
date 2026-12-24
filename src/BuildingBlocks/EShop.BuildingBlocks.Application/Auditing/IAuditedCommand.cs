@@ -5,7 +5,7 @@ namespace EShop.BuildingBlocks.Application.Auditing;
 ///
 /// <para>
 /// <b>Which commands carry it:</b> every command an admin-authorized endpoint can send — including the
-/// owner-or-admin ones, since "who changed this order?" has the same answer shape whether the customer or an operator
+/// owner-or-staff ones, since "who changed this order?" has the same answer shape whether the customer or an operator
 /// did it. Customer-only commands (login, checkout, profile) and commands sent by consumers do not. Each service pins
 /// its classification in a test that lists every command in its Application assembly as audited or not, so a new
 /// command cannot ship unclassified.
@@ -46,6 +46,10 @@ public interface IAuditedCommand
     /// <c>SafeRequestRenderer</c>, which cuts every collection after 25 items, so a thousand-product bulk delete recorded
     /// as one row would name 25 products and leave 975 with no trace — and "who deleted this product?" is answered by the
     /// <c>(EntityType, EntityId)</c> index, which a payload is not in either way.
+    /// </para>
+    /// <para>
+    /// A command about one thing may return a single item, when its row has to show something the request does not know, such
+    /// as the state before the change.
     /// </para>
     /// <para>
     /// Only a successful result is asked. A batch refused as a whole (validation) or thrown is still one row, like any

@@ -1,29 +1,34 @@
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.Ordering.Domain.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 
 namespace EShop.Ordering.API.Infrastructure.Security;
 
-public sealed class OrderOwnerOrAdminRequirement : IAuthorizationRequirement;
+/// <summary>
+/// The caller owns the order the route names, or holds <paramref name="Permission"/>. The permission is part of the
+/// requirement, so the read and the write policy cannot admit each other's callers.
+/// </summary>
+public sealed record OrderOwnerOrPermissionRequirement(string Permission) : IAuthorizationRequirement;
 
-public sealed class OrderOwnerOrAdminHandler : AuthorizationHandler<OrderOwnerOrAdminRequirement>
+public sealed class OrderOwnerOrPermissionHandler : AuthorizationHandler<OrderOwnerOrPermissionRequirement>
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IOrderRepository _orderRepository;
 
-    public OrderOwnerOrAdminHandler(IHttpContextAccessor httpContextAccessor, IOrderRepository orderRepository)
+    public OrderOwnerOrPermissionHandler(IHttpContextAccessor httpContextAccessor, IOrderRepository orderRepository)
     {
         _httpContextAccessor = httpContextAccessor;
         _orderRepository = orderRepository;
     }
 
-    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, OrderOwnerOrAdminRequirement requirement)
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, OrderOwnerOrPermissionRequirement requirement)
     {
         if (context.User?.Identity?.IsAuthenticated != true)
         {
             return;
         }
 
-        if (context.User.IsAdmin())
+        if (context.User.HasPermission(requirement.Permission))
         {
             context.Succeed(requirement);
             return;

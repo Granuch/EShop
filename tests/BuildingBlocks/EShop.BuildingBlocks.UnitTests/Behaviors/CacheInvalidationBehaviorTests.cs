@@ -18,11 +18,11 @@ namespace EShop.BuildingBlocks.UnitTests.Behaviors;
 ///
 /// <para>
 /// This is not hypothetical. Stage 7's plan called for marking Identity's role-membership commands
-/// with the key <c>user_roles:{UserId}</c> and deleting the hand-written invalidation. That key is
-/// owned by <c>CachedUserRolesService</c>, which reads and writes it unprefixed, so the rewritten
-/// key would have matched nothing, removed nothing, reported success — and silently reopened
-/// SEC-02 (revoked roles staying live in freshly minted tokens for up to five minutes). Only a
-/// pre-existing regression test caught it.
+/// with the key <c>user_roles:{UserId}</c>, which <c>CachedUserRolesService</c> then read and wrote
+/// unprefixed, so the rewritten key would have matched nothing, removed nothing, reported success —
+/// and silently reopened SEC-02 (revoked roles staying live in freshly minted tokens for up to five
+/// minutes). The service now stores its entries through <c>StorageKeyFor</c>, which is what lets the
+/// commands name the key.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -253,6 +253,32 @@ public class CacheInvalidationBehaviorTests
             CancellationToken.None);
 
         Assert.That(response.IsSuccess, Is.True);
+    }
+
+    /// <summary>
+    /// The write is committed by the time anything is evicted, so a client that has hung up must not stop the eviction:
+    /// the cancelled removal would only be logged, and the old data would stay for its whole lifetime.
+    /// </summary>
+    [Test]
+    public async Task InvalidatesEvenWhenTheClientHasGone()
+    {
+        using var client = new CancellationTokenSource();
+        _cache.Setup(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, CancellationToken token) => Task.FromCanceled(token));
+        _cache.Setup(c => c.RemoveAsync(It.IsAny<string>(), It.Is<CancellationToken>(t => !t.IsCancellationRequested)))
+            .Returns(Task.CompletedTask);
+        var behavior = Behavior(new CachingBehaviorOptions { KeyPrefix = "eshop:", Version = "v1" });
+
+        await behavior.Handle(
+            new InvalidatingCommand(["profile:abc"]),
+            _ =>
+            {
+                client.Cancel();
+                return Task.FromResult(Result<string>.Success("ok"));
+            },
+            client.Token);
+
+        _cache.Verify(c => c.RemoveAsync("eshop:v1:profile:abc", CancellationToken.None), Times.Once);
     }
 
     /// <summary>

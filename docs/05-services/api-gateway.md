@@ -56,12 +56,13 @@ Common routed areas include:
   and `/api/v1/orders/{id}/notes`, `/history`, `/ship`, `/deliver`
 - `/api/v1/orders/*` -> ordering (`Authenticated`; the storefront)
 - `/api/v1/users/{userId}/orders` (GET/HEAD/OPTIONS only) -> ordering (`Authenticated`; the
-  service checks same-user-or-admin)
+  service lets the user themselves or a holder of `orders.read` through)
 - Payment's admin paths -> payment (`AdminArea`, one route each at `Order: 39`): the bare `/api/v1/payments` (GET
   lists, POST settles), `/offline`, `/stats`, `/export`, `/simulation`, `/webhooks/**`, and `/{id}/events`, `/{id}/refund`
 - `/api/v1/payments/*` -> payment (`Authenticated`; the storefront: `/create-intent` and `/{id}`). No proxy guard
   covers this prefix (a known, recorded hole — see the Middleware Pipeline section)
-- `/api/v1/users/{userId}/payments` -> payment (`Authenticated`; same-user-or-admin, service-checked)
+- `/api/v1/users/{userId}/payments` -> payment (`Authenticated`; the service lets the user themselves or a holder of
+  `payments.read` through)
 - `/api/v1/notifications/*` -> notification (`AdminArea`)
 - `/api/v1/admin/audit` -> **served by the gateway itself** (`audit.read`): it asks all five audited services for a
   page and merges them. Not a YARP route, so it is absent from the routing-table test and pinned by
@@ -92,11 +93,11 @@ reason: adding a route without listing its policy fails the build.
 
 Gateway authorization is defence in depth, not the enforcement point — every service re-checks the
 caller. On admin routes the gateway asks only **"does the caller hold any permission?"**
-(`AdminArea`, by a `permission` claim or a role bundle) and the service asks the exact question:
+(`AdminArea`, by a `permission` claim or the `Admin` role) and the service asks the exact question:
 `/api/v1/notifications/*` is `AdminArea` here and `notifications.read` (the journal) or
 `notifications.manage` (the operator actions) in Notification, and both must pass. Until
 2026-09-27 the gateway asked for the `Admin` role instead, which would have refused an operator
-whose role bundles only some permissions (frontend-contracts F-08); there is no `Admin` policy in
+whose role carries only some permissions (frontend-contracts F-08); there is no `Admin` policy in
 the gateway any more.
 
 An admin endpoint under a storefront prefix needs its own `AdminArea` route with a lower `Order`,
@@ -110,7 +111,7 @@ via the shared `tests/Shared/GatewayAdminGate.cs`), so a missing route fails the
 
 ### JWT Validation
 
-Gateway requires valid JWT configuration (`SecretKey`, `Issuer`, `Audience`) and enforces token validation before forwarding protected requests.
+Gateway requires valid JWT configuration (`SecretKey`, `Issuer`, `Audience`, and `PublicKeys` once tokens are signed with a key pair) and enforces token validation before forwarding protected requests. The check is the one every service uses, `AddEShopJwtAuthentication`: see [JWT-Based Authentication](../03-architecture/security-architecture.md#jwt-based-authentication).
 
 ### Authorization Policies
 
@@ -118,7 +119,7 @@ Gateway defines route policies such as:
 - `Authenticated`
 - `AdminArea` — holds at least one EShop permission (`AdminAreaRequirement`, registered by
   `AddEShopPermissions()`)
-- The gateway's own three endpoints (`/api/v1/admin/audit`, `/api/v1/admin/health`,
+- The gateway's own four endpoints (`/api/v1/admin/audit`, `/api/v1/admin/health`,
   `/api/v1/admin/settings`, `/api/v1/admin/feature-flags`) use the permission policies
   `audit.read` and `system.manage` directly — see
   [Route and Cluster Model](#route-and-cluster-model) above and
@@ -201,7 +202,7 @@ Gateway exposes:
 ## Operational Notes
 
 - Keep gateway route config synchronized with downstream service contracts.
-- Keep non-local JWT and internal API key values non-placeholder.
+- Keep non-local JWT values non-placeholder. The gateway holds no private key and no internal API key.
 - Use gateway logs/traces/metrics as first entrypoint for cross-service diagnostics.
 
 ---
@@ -210,7 +211,7 @@ Gateway exposes:
 
 - [Frontend contracts: conventions](../01-overview/frontend/conventions.md) and
   [endpoint index](../01-overview/frontend/endpoint-index.md) — the authoritative cross-service
-  reference (all 141 endpoints, both auth layers)
+  reference (all 143 endpoints, both auth layers)
 - [Gateway Runtime Guide](api-gateway-runtime-guide.md)
 - [Identity Service](identity-service.md)
 - [Catalog Service](catalog-service.md)
@@ -218,5 +219,5 @@ Gateway exposes:
 
 ---
 
-**Version**: 2.2  
-**Last Updated**: 2026-09-26
+**Version**: 2.3  
+**Last Updated**: 2026-12-23

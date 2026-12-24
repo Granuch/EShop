@@ -3,7 +3,7 @@ using EShop.Identity.Application.Account.Queries.GetProfile;
 using EShop.Identity.Application.Users.Queries.GetUserContact;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
-using EShop.Identity.Infrastructure.Services;
+using EShop.Identity.UnitTests.Services;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -64,7 +64,7 @@ public class ProfileQueryHandlerTests
         userManager.Setup(x => x.FindByIdAsync(UserId)).ReturnsAsync(user);
         userManager.Setup(x => x.GetRolesAsync(user)).ReturnsAsync(new List<string> { "User", "Admin" });
 
-        var result = await new GetProfileQueryHandler(userManager.Object, new RolePermissionResolver())
+        var result = await new GetProfileQueryHandler(userManager.Object, StoredRoles.None())
             .Handle(new GetProfileQuery { UserId = UserId }, CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -88,7 +88,7 @@ public class ProfileQueryHandlerTests
         userManager.Setup(x => x.FindByIdAsync(UserId)).ReturnsAsync(user);
         userManager.Setup(x => x.GetRolesAsync(user)).ReturnsAsync(new List<string>());
 
-        var result = await new GetProfileQueryHandler(userManager.Object, new RolePermissionResolver())
+        var result = await new GetProfileQueryHandler(userManager.Object, StoredRoles.None())
             .Handle(new GetProfileQuery { UserId = UserId }, CancellationToken.None);
 
         AssertCarriesNoSecrets(result.Value);
@@ -108,7 +108,7 @@ public class ProfileQueryHandlerTests
         var userManager = MockUserManager();
         userManager.Setup(x => x.FindByIdAsync(UserId)).ReturnsAsync(user);
 
-        var result = await new GetProfileQueryHandler(userManager.Object, new RolePermissionResolver())
+        var result = await new GetProfileQueryHandler(userManager.Object, StoredRoles.None())
             .Handle(new GetProfileQuery { UserId = UserId }, CancellationToken.None);
 
         Assert.That(result.IsFailure, Is.True);
@@ -122,7 +122,7 @@ public class ProfileQueryHandlerTests
         var userManager = MockUserManager();
         userManager.Setup(x => x.FindByIdAsync(It.IsAny<string>())).ReturnsAsync((ApplicationUser?)null);
 
-        var result = await new GetProfileQueryHandler(userManager.Object, new RolePermissionResolver())
+        var result = await new GetProfileQueryHandler(userManager.Object, StoredRoles.None())
             .Handle(new GetProfileQuery { UserId = UserId }, CancellationToken.None);
 
         Assert.That(result.IsFailure, Is.True);

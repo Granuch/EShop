@@ -11,7 +11,8 @@ namespace EShop.Payment.Application.Payments.Commands.CreatePaymentIntent;
 /// <para>Deliberately not an <c>ITransactionalCommand</c> (Payment audit D7). Stripe is called with no transaction open, and
 /// the result is recorded in one save, guarded by the row version. See the handler.</para>
 /// </summary>
-/// <param name="RequesterId">The signed-in user's id; a non-admin may only pay their own order.</param>
+/// <param name="RequesterId">The signed-in user's id, which decides whose order it is unless the next flag is set.</param>
+/// <param name="RequesterMayPayForOthers">The caller may start the payment of an order that is not theirs.</param>
 /// <param name="Email">
 /// Optional, for the Stripe customer record. It is personal data, so <c>LoggingBehavior</c> redacts it (Payment audit
 /// Stage 12). "Email" is not on the behavior's list of secret names, so it used to be logged in clear text.
@@ -19,7 +20,7 @@ namespace EShop.Payment.Application.Payments.Commands.CreatePaymentIntent;
 public sealed record CreatePaymentIntentCommand(
     Guid OrderId,
     string? RequesterId,
-    bool RequesterIsAdmin,
+    bool RequesterMayPayForOthers,
     [property: SensitiveData] string? Email) : IRequest<Result<CreatePaymentIntentDto>>;
 
 public sealed record CreatePaymentIntentDto(

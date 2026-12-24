@@ -143,13 +143,13 @@ public class CreatePaymentIntentCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_AnAdmin_StartsTheCustomersPayment_UnderTheCustomer()
+    public async Task Handle_ACallerWhoMayPayForOthers_StartsTheCustomersPayment_UnderTheCustomer()
     {
         var seeded = await SeedAsync(userId: "user-2");
         StripeAccepts();
 
         var result = await Handler().Handle(
-            new CreatePaymentIntentCommand(seeded.OrderId, "admin-1", true, null), CancellationToken.None);
+            new CreatePaymentIntentCommand(seeded.OrderId, "staff-1", true, null), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
         _customers.Verify(x => x.CreateOrGetCustomerAsync("user-2", null, It.IsAny<CancellationToken>()), Times.Once);

@@ -1,10 +1,6 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
-using EShop.BuildingBlocks.Infrastructure.Authorization;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.ApiGateway.IntegrationTests.Fixtures;
 
@@ -62,32 +58,8 @@ public sealed class RouteAuthorizationApiFactory : GatewayApiFactory
     /// caller who is not an Admin, and refuses one holding a different permission.
     /// </summary>
     public static string PermissionToken(string permission)
-        => Token("operator-1", roles: [], new Claim(EShopPermissions.ClaimType, permission));
+        => Token("operator-1", roles: [], permission);
 
-    private static string Token(string subject, string[] roles, params Claim[] extraClaims)
-    {
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Sub, subject),
-            new(ClaimTypes.NameIdentifier, subject),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
-        claims.AddRange(extraClaims);
-
-        var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SecretKey)),
-            SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            issuer: Issuer,
-            audience: Audience,
-            claims: claims,
-            notBefore: DateTime.UtcNow.AddMinutes(-1),
-            expires: DateTime.UtcNow.AddMinutes(30),
-            signingCredentials: credentials);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
+    private static string Token(string subject, string[] roles, params string[] permissions)
+        => TestAccessToken.Create(new TestTokenSettings(SecretKey, Issuer, Audience), subject, roles, permissions);
 }

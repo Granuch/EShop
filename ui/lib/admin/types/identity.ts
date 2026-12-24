@@ -1,5 +1,7 @@
 // Copied from docs/01-overview/frontend/identity.md (TypeScript, admin part). Keep in step with that file.
 
+import type { Permission } from './common';
+
 export type AdminUserSortBy = 'CreatedAt' | 'Email' | 'LastLoginAt';
 
 export interface AdminUserListQuery {
@@ -133,11 +135,24 @@ export interface Role {
   id: string;
   name: string;
   description: string | null;
+  /** What it really grants: all 15 for Admin, none for User. */
+  permissions: Permission[];
+  /** Opaque. Send it back with PUT /roles/{id}/permissions. */
+  version: string;
 }
 
 export interface CreateRoleRequest {
   name: string;
   description?: string | null;
+  /** Omitted, null or []: the role grants nothing. */
+  permissions?: Permission[] | null;
+}
+
+export interface SetRolePermissionsRequest {
+  /** The complete new set. [] removes everything; leaving it out is a 400. */
+  permissions: Permission[];
+  /** From the Role this edit is based on. 409 Role.Changed when the role has changed since. */
+  version: string;
 }
 
 export interface UpdateRoleRequest {

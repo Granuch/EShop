@@ -10,9 +10,4 @@ public static class ClaimsPrincipalExtensions
             ?? user.FindFirst("sub")?.Value
             ?? user.FindFirst("uid")?.Value;
     }
-
-    public static bool IsAdmin(this ClaimsPrincipal user)
-    {
-        return user.IsInRole("Admin");
-    }
 }

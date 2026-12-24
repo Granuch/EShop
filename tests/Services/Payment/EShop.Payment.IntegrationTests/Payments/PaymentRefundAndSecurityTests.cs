@@ -20,7 +20,7 @@ public class PaymentRefundAndSecurityTests : AuthenticatedIntegrationTestBase
 
     /// <summary>
     /// Ordering audit Stage 11. Reversed from "ShouldReturnOkAndRefundedStatus": the payment's owner could
-    /// refund it at any time, even after the order shipped. Refunds are admin-only now, and the payment
+    /// refund it at any time, even after the order shipped. Refunds are staff-only now, and the payment
     /// is left untouched. Admin refunds are covered by <see cref="AdminRefundTests"/>.
     /// </summary>
     [Test]
@@ -56,7 +56,7 @@ public class PaymentRefundAndSecurityTests : AuthenticatedIntegrationTestBase
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
-    /// <summary>Was 401 for the missing subject claim; settling is admin-only since Payment audit Stage 3, so any non-admin is 403.</summary>
+    /// <summary>Was 401 for the missing subject claim; settling needs payments.write, so a customer is 403.</summary>
     [Test]
     public async Task SettlingAPayment_WithANonAdminTokenWithoutSubjectClaim_IsForbidden()
     {
@@ -68,7 +68,7 @@ public class PaymentRefundAndSecurityTests : AuthenticatedIntegrationTestBase
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
-    /// <summary>Was 401 for the missing subject claim; the endpoint is now admin-only, so any non-admin is 403.</summary>
+    /// <summary>Was 401 for the missing subject claim; a refund needs payments.refund, so a customer is 403.</summary>
     [Test]
     public async Task RefundPayment_WithNonAdminTokenWithoutSubjectClaim_IsForbidden()
     {

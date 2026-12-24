@@ -11,26 +11,27 @@ gateway, or directly on the service where the gateway does not route it. The car
 Stripe test mode, with webhooks delivered by the Stripe CLI listener. `create-intent`'s resume and 409 wording were
 re-verified at `f507f85`, which fixed F-52. The malformed-request rows were re-verified at `5980146`, which fixed
 F-20, and the statuses (JSON, CSV and the 409 wording) at `30e1221`, which fixed F-01. The gateway's admin routes
-were re-verified at `3217d43`, which fixed F-45. Shared rules (errors, paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated
-here.
+were re-verified at `3217d43`, which fixed F-45. The service permissions (`payments.read`, `payments.write`,
+`payments.refund`) replaced the `Admin` role on 2026-12-23 and are checked by `NonAdminAuthorizationTests`. Shared rules
+(errors, paging, rate limits, CORS) are in [conventions.md](conventions.md) and are not repeated here.
 
 ## Base paths through the gateway
 
 | Path | Methods | Gateway policy | Service policy | Audience |
 |---|---|---|---|---|
-| `/api/v1/payments/create-intent` | POST | `Authenticated` | any signed-in user; the order must be theirs (admins: any order) | Storefront |
-| `/api/v1/payments/{id}` | GET | `Authenticated` | any signed-in user; someone else's payment is a 404 | Storefront (and admin) |
-| `/api/v1/users/{userId}/payments` | GET | `Authenticated` | the same user **or** the `Admin` role | Storefront |
-| `/api/v1/payments` (GET), `/stats`, `/export`, `/{id}/events` | GET | `AdminArea` | permission `payments.read` | Admin panel |
-| `/api/v1/payments/offline`, `/webhooks/failed/replay` | POST | `AdminArea` | permission `payments.write` | Admin panel |
-| `/api/v1/payments` (POST), `/{id}/refund`, `/simulation` | as listed per endpoint | `AdminArea` | `Admin` role | Admin panel |
+| `/api/v1/payments/create-intent` | POST | `Authenticated` | the order's owner **or** `payments.write`; someone else's order is a 404 | Storefront |
+| `/api/v1/payments/{id}` | GET | `Authenticated` | the payment's owner **or** `payments.read`; someone else's payment is a 404 | Storefront (and admin) |
+| `/api/v1/users/{userId}/payments` | GET | `Authenticated` | the same user **or** `payments.read` | Storefront |
+| `/api/v1/payments`, `/stats`, `/export`, `/{id}/events`, `/simulation` | GET | `AdminArea` | `payments.read` | Admin panel |
+| `/api/v1/payments`, `/offline`, `/webhooks/failed/replay` | POST | `AdminArea` | `payments.write` | Admin panel |
+| `/api/v1/payments/{id}/refund` | POST | `AdminArea` | `payments.refund` | Admin panel |
 
 The gateway has two storefront routes for Payment, `/api/v1/payments/**` and `/api/v1/users/{userId}/payments`, both for
 every method, which only check that a token is present. In front of them, each admin path has its own gateway route
 with the **`AdminArea`** policy ([conventions.md §5](conventions.md#5-permissions-and-admin-access)): the bare
 `/api/v1/payments` (GET lists, POST settles), `/offline`, `/stats`, `/export`, `/simulation`, `/webhooks/**`, and a
 payment's `/events` and `/refund`. That leaves `POST /create-intent` and `GET /{id}` as the storefront. A customer's
-call to an admin endpoint is an empty 403 **from the gateway**, and Payment checks the exact policy again behind it.
+call to an admin endpoint is an empty 403 **from the gateway**, and Payment checks the exact permission behind it.
 
 Not routed through the gateway (see [Not callable by clients](#not-callable-by-clients)):
 - `POST /webhooks/stripe`, which Stripe calls server to server (the gateway answers 404);
@@ -152,7 +153,7 @@ The amount charged is always Payment's recorded amount, in USD. The request cann
 ### `POST /api/v1/payments/create-intent`
 
 Create the Stripe payment intent for an order, or **resume** the one already created, and return its client secret.
-Source: `CreatePaymentIntentCommand`. **Service:** any signed-in user; a non-admin may only pay their own order.
+Source: `CreatePaymentIntentCommand`. **Service:** the order's owner or `payments.write`.
 
 **Create or resume:**
 - A `Pending` payment: an intent is created at Stripe, and the payment turns `Processing`.
@@ -188,9 +189,9 @@ is now `Processing`.
 | 400 | `ValidationError` | `orderId` missing or all-zero (key `orderId`: "OrderId is required."); `email` invalid (key `email`: "Email is not a valid e-mail address.") or over 254 characters |
 | 400 | `MalformedRequest` | The body is not valid JSON, or there is no body |
 | 401 | — | No token (the gateway answers) |
-| 404 | `PAYMENT_NOT_FOUND` | The order belongs to another user: `"Payment not found."` |
+| 404 | `PAYMENT_NOT_FOUND` | The order belongs to another user and the caller does not hold `payments.write`: `"Payment not found."` |
 | 409 | `PAYMENT_NOT_READY` | Payment has no record for this order yet: `"The order's payment is not ready yet. Retry shortly."`. **Also for an order id that does not exist at all** |
-| 409 | `PAYMENT_ALREADY_EXISTS` | The payment cannot be paid by card: it was paid, settled offline, refunded, cancelled or failed, or an admin is settling it through the simulator. `detail` names the status: `"This order's payment is Success and cannot be paid by card."` (observed for `Success`, `Refunded` and `Cancelled`) |
+| 409 | `PAYMENT_ALREADY_EXISTS` | The payment cannot be paid by card: it was paid, settled offline, refunded, cancelled or failed, or staff are settling it through the simulator. `detail` names the status: `"This order's payment is Success and cannot be paid by card."` (observed for `Success`, `Refunded` and `Cancelled`) |
 | 500 | `InternalServerError` | Stripe refused the request for a reason a retry cannot fix. Observed for an order of 90 194 313 174.00 (Stripe: "Amount must be no more than $9,999,999,999.99"). Nothing was recorded; the payment stays `Pending` (F-53) |
 | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` | Stripe could not be reached, timed out or was rate limited, when creating or when resuming: `"The payment provider is unavailable. Retry shortly."`. Nothing was recorded; retry (from source) |
 | 503 | `STRIPE_NOT_ENABLED` | Stripe is switched off in this deployment; orders are then settled by the simulator (from source) |
@@ -198,11 +199,12 @@ is now `Processing`.
 - **Side effects** of a create: the payment turns `Processing`, and its timeline gets a row naming the caller. Payment
   publishes `PaymentCreated`, which Notification turns into a "payment started" email. A resume has no side effects.
   Not audited.
-- An **admin** may call it for any user's order (observed 200). The Stripe customer is always the order's owner.
+- A holder of **`payments.write`** may call it for any user's order (observed 200 as an admin). The Stripe customer is
+  always the order's owner. `payments.read` is not enough: such a caller can start only their own order's payment.
 
 ### `GET /api/v1/payments/{id}`
 
-One payment. Source: `GetPaymentByIdQuery`. **Service:** any signed-in user; a non-admin sees only their own.
+One payment. Source: `GetPaymentByIdQuery`. **Service:** the payment's owner or `payments.read`.
 
 **200** [`Payment`](#payment). Captured live, a card payment after a declined attempt:
 
@@ -216,17 +218,17 @@ One payment. Source: `GetPaymentByIdQuery`. **Service:** any signed-in user; a n
 | Status | `errorCode` | When |
 |---|---|---|
 | 401 | — | No token (the gateway answers) |
-| 404 | `PAYMENT_NOT_FOUND` | No such payment, **the all-zero id**, or another user's payment (for a non-admin). The three cannot be told apart |
+| 404 | `PAYMENT_NOT_FOUND` | No such payment, **the all-zero id**, or another user's payment (without `payments.read`). The three cannot be told apart |
 | 404 | — | The id is not a GUID (the route does not match; empty body) |
 
 - There is no "payment for this order" endpoint for a customer. Find it in [the user's list](#get-apiv1usersuseridpayments)
-  by `orderId`. Admins can filter the [admin list](#get-apiv1payments) by `orderId`.
+  by `orderId`. Holders of `payments.read` can filter the [admin list](#get-apiv1payments) by `orderId`.
 - Not cached: every read is current.
 
 ### `GET /api/v1/users/{userId}/payments`
 
-One user's payments, newest first (`createdAt`, then `id`). Source: `GetPaymentsByUserQuery`. **Service:** the
-`SameUserOrAdmin` policy: `userId` must be the caller's own id, or the caller must have the `Admin` role.
+One user's payments, newest first (`createdAt`, then `id`). Source: `GetPaymentsByUserQuery`. **Service:**
+`userId` must be the caller's own id, or the caller must hold `payments.read`.
 
 **Query:**
 
@@ -252,11 +254,11 @@ reading a customer's list, `pageSize=1`):
 | 400 | `ValidationError` | `pageNumber` < 1 (key `pageNumber`: "Page number must be at least 1.") or `pageSize` outside 1–100 (key `pageSize`: "Page size must not exceed 100.") |
 | 400 | `MalformedRequest` | A non-integer `pageNumber`/`pageSize` (F-25) |
 | 401 | — | No token (the gateway answers) |
-| 403 | — | A non-admin asked for another user's payments (empty body) |
+| 403 | — | A caller without `payments.read` asked for another user's payments (empty body) |
 | 405 | — | Any method other than GET, including HEAD (Payment answers, `Allow: GET`) |
 
 - Payments with method `None` (the placeholder for an order cancelled before its payment was recorded) are left out.
-- A page past the end, and an admin asking for a user with no payments, are 200 with `items: []`.
+- A page past the end, and a holder of `payments.read` asking for a user with no payments, are 200 with `items: []`.
 - Not cached.
 
 > ⚠ Send `userId` exactly as the login response gave it. The ownership check ignores case, but the query does not:
@@ -266,16 +268,17 @@ reading a customer's list, `pageSize=1`):
 
 ## Admin panel
 
-The admin endpoints use **two authorization styles** (F-09):
+Every endpoint in this section names one permission. None of them asks for a role (F-09, fixed for Payment):
 
 | Endpoints | Service requirement |
 |---|---|
-| list, stats, export, events | permission `payments.read` |
-| offline settle, webhook replay | permission `payments.write` |
-| simulator settle (`POST /payments`), refund, simulation | the **`Admin` role** (`payments.refund` exists but nothing uses it) |
+| list, stats, export, events, simulation | `payments.read` |
+| simulator settle (`POST /payments`), offline settle, webhook replay | `payments.write` |
+| refund | `payments.refund` |
 
-Today only the `Admin` role holds these permissions, so in practice every endpoint needs an admin
-([conventions.md §5](conventions.md#5-permissions-and-admin-access)). The gateway asks for `AdminArea` first. An anonymous
+**`payments.write` does not allow a refund**, and `payments.refund` allows nothing else: a refund is the one action that
+sends money out. Neither includes reading, so a role with either should have `payments.read` too. The `Admin` role holds
+all three ([conventions.md §5](conventions.md#5-permissions-and-admin-access)). The gateway asks for `AdminArea` first. An anonymous
 call is 401 and a signed-in customer an empty 403, both from the gateway, on every endpoint in this section; a caller
 holding some permission but not the one an endpoint names passes the gateway and gets an empty 403 from Payment. For a
 customer this includes the timeline of **their own** payment.
@@ -468,8 +471,8 @@ There is **no amount**: the payment settles for its recorded amount, which is th
 
 ### `POST /api/v1/payments`
 
-Settle an order's `Pending` payment through the **payment simulator**. An admin testing tool; it does not create a
-payment. Source: `CreatePaymentCommand`. **Service:** the `Admin` role.
+Settle an order's `Pending` payment through the **payment simulator**. A staff testing tool; it does not create a
+payment. Source: `CreatePaymentCommand`. **Service:** permission `payments.write`.
 
 **Body** [`SettlePaymentRequest`](#settlepaymentrequest): `{ "orderId": string }`. Any other field (`amount`,
 `currency`, `paymentMethod`) is ignored.
@@ -486,14 +489,14 @@ A 200 therefore does not mean the payment succeeded: read `status`.
 |---|---|---|
 | 400 | `ValidationError` | `orderId` missing or all-zero (key `orderId`: "OrderId is required.") |
 | 400 | `MalformedRequest` | The body is not valid JSON |
-| 401 / 403 | — | Anonymous (gateway) / not an admin (service) |
+| 401 / 403 | — | Anonymous (gateway) / without `payments.write` (service) |
 | 404 | `PAYMENT_NOT_FOUND` | No payment recorded for this order |
 | 409 | `PAYMENT_NOT_PENDING` | The payment is not `Pending`: `"Only a pending payment can be settled."` |
 
 ### `POST /api/v1/payments/{id}/refund`
 
 Refund a captured payment **in full**. `{id}` is the **payment** id, not the order id. Source: `RefundPaymentCommand`.
-**Service:** the `Admin` role.
+**Service:** permission `payments.refund`; `payments.write` is not enough.
 
 **Body** [`RefundPaymentRequest`](#refundpaymentrequest); a body is required, but `{}` is enough:
 
@@ -516,7 +519,7 @@ Refund a captured payment **in full**. `{id}` is the **payment** id, not the ord
 | 400 | `PARTIAL_REFUND_NOT_SUPPORTED` | `amount` differs from the payment's: `"Only a full refund of 42.00 USD is supported."` |
 | 400 | `REFUND_FAILED` | Stripe or the simulator refused (`detail` is the provider's reason, for example `"Stripe refund failed with status 'failed'."`), or the provider call failed (`"An error occurred while processing the refund. Please try again later."`). From source, not observed. The payment is unchanged |
 | 400 | `MalformedRequest` | No body, or not valid JSON |
-| 401 / 403 | — | Anonymous (gateway) / not an admin (service) |
+| 401 / 403 | — | Anonymous (gateway) / without `payments.refund` (service) |
 | 404 | `PAYMENT_NOT_FOUND` | Unknown payment |
 | 409 | `PAYMENT_ALREADY_REFUNDED` | `"The payment has already been refunded."` |
 | 409 | `PAYMENT_NOT_CAPTURED` | The payment is not `Success`: `"Only a captured payment can be refunded. This one is Pending."` (or `Processing`, `Failed`, `Cancelled`, named in the message) |
@@ -565,7 +568,8 @@ one unknown id:
 
 ### `GET /api/v1/payments/simulation`
 
-The payment simulator's configuration. Source: `PaymentSimulationSettings`. **Service:** the `Admin` role.
+The payment simulator's configuration. Source: `PaymentSimulationSettings`. **Service:** permission
+`payments.read`.
 
 **200** [`PaymentSimulationDiagnostics`](#paymentsimulationdiagnostics). Captured:
 
@@ -578,7 +582,7 @@ The payment simulator's configuration. Source: `PaymentSimulationSettings`. **Se
 - The simulator is used by [`POST /payments`](#post-apiv1payments), by refunds of offline and simulator payments, and
   for every order when Stripe is switched off. Whether Stripe is on is in the gateway's merged
   [settings and feature flags](admin-platform.md), not here.
-- 401 anonymous (gateway), 403 not an admin (service).
+- 401 anonymous (gateway), 403 without `payments.read` (service).
 
 ### Not callable by clients
 

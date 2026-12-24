@@ -53,9 +53,9 @@ public static class BasketEndpoints
     {
         var group = app.MapGroup("/api/v1/basket")
             .WithTags("Basket")
-            // The owner for everything; an admin may only read (S10, D10). Decided by method, so a new write here is
-            // owner-only by default.
-            .RequireAuthorization(OwnerOrAdminReadRequirement.PolicyName);
+            // The owner for everything; a holder of baskets.read may only read (S10, D10). Decided by method, so a new
+            // write here is owner-only by default.
+            .RequireAuthorization(OwnerOrReadPermissionRequirement.PolicyName);
 
         group.MapGet("/{userId}", async (string userId, IMediator mediator, CancellationToken cancellationToken) =>
         {

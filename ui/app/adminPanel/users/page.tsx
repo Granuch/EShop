@@ -11,6 +11,7 @@ import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { endOfDayUtc, formatDate, formatDateTime, startOfDayUtc } from "@/lib/admin/format";
 import { buildAdminHref } from "@/lib/admin/href";
 import { getAdminUserStats, listAdminUsers, listRoles } from "@/lib/admin/identity";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { PagedResult } from "@/lib/admin/types/common";
 import type { AdminUser, AdminUserStats } from "@/lib/admin/types/identity";
 import { cn } from "@/lib/utils";
@@ -53,12 +54,12 @@ export default async function UsersPage({ searchParams }: PageProps<"/adminPanel
     page = listResult.value;
   } else {
     const failure = classifyFailure(listResult.reason);
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind !== "invalid" && failure?.kind !== "rateLimited") throw listResult.reason;
     problem = failure.message;
   }
   const stats: AdminUserStats | null = statsResult.status === "fulfilled" ? statsResult.value : null;
-  // The role list needs the Admin ROLE at Identity; without it the filter offers only the role already chosen.
+  // Without the role list (a rate limit, say) the filter offers only the role already chosen.
   const roles = rolesResult.status === "fulfilled" ? rolesResult.value.items.map((role) => role.name) : null;
   const linkParams = toLinkParams(filters);
 

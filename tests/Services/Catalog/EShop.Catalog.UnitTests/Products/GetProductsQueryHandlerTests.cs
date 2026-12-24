@@ -122,7 +122,7 @@ public class GetProductsQueryHandlerTests
     [Test]
     public async Task Handle_ForAnAdmin_ShouldIncludeUnpublished()
     {
-        // The endpoint sets this from the caller's role; the handler must carry it into the filter
+        // The endpoint sets this from the caller's permissions; the handler must carry it into the filter
         // rather than defaulting it, or admins could never see a draft in a list.
         var query = new GetProductsQuery { PageNumber = 1, PageSize = 10, IncludeUnpublished = true };
         var filter = NoFilter with { IncludeUnpublished = true };

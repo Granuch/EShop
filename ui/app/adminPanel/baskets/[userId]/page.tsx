@@ -15,7 +15,7 @@ import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { getUserBasket } from "@/lib/admin/basket";
 import { formatDateTime, formatMoney } from "@/lib/admin/format";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Basket } from "@/lib/admin/types/basket";
 
 export const metadata = { title: "Basket · Admin · EShop" };
@@ -27,12 +27,12 @@ export default async function BasketPage({ params }: PageProps<"/adminPanel/bask
   const { userId } = await params;
   if (!/^[0-9A-Za-z-]{1,64}$/.test(userId)) notFound();
 
-  // Basket lets the Admin role read anyone's basket (GET only); an unknown user simply has an empty one.
+  // baskets.read opens anyone's basket (GET only); an unknown user simply has an empty one.
   let basket: Basket;
   try {
     basket = await getUserBasket(userId);
   } catch (error) {
-    if (classifyFailure(error)?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.basket} />;
+    if (classifyFailure(error)?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw error;
   }
   const items = [...basket.items].sort((a, b) => a.productName.localeCompare(b.productName));

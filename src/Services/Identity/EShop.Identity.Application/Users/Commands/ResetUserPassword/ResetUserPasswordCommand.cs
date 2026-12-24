@@ -3,6 +3,7 @@ using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Abstractions;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Messaging.Events;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -47,22 +48,30 @@ public class ResetUserPasswordCommandHandler : IRequestHandler<ResetUserPassword
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IIntegrationEventOutbox _outbox;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<ResetUserPasswordCommandHandler> _logger;
 
     public ResetUserPasswordCommandHandler(
         UserManager<ApplicationUser> userManager,
         IIntegrationEventOutbox outbox,
         ICurrentUserContext currentUserContext,
+        IAccountChangeGuard guard,
         ILogger<ResetUserPasswordCommandHandler> logger)
     {
         _userManager = userManager;
         _outbox = outbox;
         _currentUserContext = currentUserContext;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(ResetUserPasswordCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {

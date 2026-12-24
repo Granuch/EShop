@@ -11,7 +11,7 @@ Basket Service provides:
 - Add, change, remove and clear, with every item priced from Catalog
 - Checkout that re-checks every line against Catalog and hands the order to Ordering through messaging
 - Price sync: a Catalog price change reprices the baskets that hold the product
-- Owner-only changes; admins may read any basket
+- Owner-only changes; staff with `baskets.read` may read any basket
 - Health, logs, traces and metrics
 
 ---
@@ -25,7 +25,7 @@ Basket Service provides:
 | Messaging | RabbitMQ + MassTransit (shared `AddEShopBus`) | Checkout events out, price changes in |
 | Catalog | HTTP (`CatalogService:BaseUrl`) | Product names, prices and stock |
 | Validation | FluentValidation + MediatR pipeline (Validation → Logging) | Request validation |
-| Security | JWT + `BasketOwnerOrAdminRead` policy | Per-user access |
+| Security | JWT + `BasketOwnerOrBasketsRead` policy | Per-user access |
 | Observability | Serilog + OpenTelemetry + Prometheus | Logs, traces, metrics |
 
 There is no cache in front of Redis: `GET` reads the basket document directly.
@@ -58,7 +58,8 @@ There is no cache in front of Redis: `GET` reads the basket document directly.
 ## API
 
 All routes are under `/api/v1/basket/{userId}` and need a JWT. The token's subject must equal `{userId}` exactly
-(case-sensitive). An admin may `GET` any basket but change none but their own.
+(case-sensitive). A holder of `baskets.read` may also `GET` any basket. Every change, the checkout included, is the
+owner's alone: there is no basket write permission, and an administrator gets 403 like anyone else.
 
 | Method and route | Success | Notes |
 |------------------|---------|-------|
@@ -107,7 +108,9 @@ A background processor publishes queued events. A failed publish is retried afte
 replays it:
 - `GET /api/v1/basket/admin/outbox/dead-letters` returns the count.
 - `GET /api/v1/basket/admin/outbox/dead-letters/details` lists them (see [Admin reads](#admin-reads)).
-- `POST /api/v1/basket/admin/outbox/dead-letters/replay` requeues them (Admin only).
+- `POST /api/v1/basket/admin/outbox/dead-letters/replay` requeues them.
+
+All three need `system.manage`.
 
 Outbox health reports `Degraded` while any dead letter exists.
 
@@ -120,8 +123,8 @@ pending, processing or retry is unchanged. Messages dead-lettered earlier have n
 
 ## Admin reads
 
-Read-only, by decision: an admin can see carts and change none. All three need a JWT; the gateway also requires the
-`Admin` role for everything under `/api/v1/basket/admin/`.
+Read-only, by decision: an operator can see carts and change none. All three need a JWT; the gateway also requires
+`AdminArea` (at least one permission) for everything under `/api/v1/basket/admin/`.
 
 | Method and route | Permission | Returns |
 |------------------|------------|---------|
@@ -175,6 +178,7 @@ is applied: an older event that arrives late changes nothing.
 | `ConnectionStrings:Redis` | Required in every environment |
 | `CatalogService:BaseUrl` | Required, absolute URI (no tracked default) |
 | `JwtSettings:SecretKey` | At least 32 characters; no placeholder outside Development and Testing (`JwtSecretGuard`) |
+| `JwtSettings:PublicKeys` | May be empty; every entry is a public P-256 key ([format](../03-architecture/security-architecture.md#signing-the-shared-secret-and-the-key-pair)) |
 | Redis and `RabbitMQ:Host`/`Username`/`Password` | No placeholder (`#{…}#`, `CHANGE_ME`, …) outside Development and Testing |
 | `Cors:AllowedOrigins` | No placeholder origin outside Development and Testing (`CorsOriginGuard`) |
 

@@ -21,10 +21,9 @@ namespace EShop.Notification.API.Endpoints;
 /// beyond health and metrics.
 ///
 /// <para>
-/// <b>Everything here declares a permission, not the <c>Admin</c> role</b> (decision Q4c, §12.1 of the plan).
-/// Notification has no <c>"Admin"</c> policy of its own to reach for, which is precisely the case the root guide names
-/// for preferring a permission — Identity was the other one. <c>RolePermissionBundles</c> maps <c>Admin</c> to every
-/// permission, so an existing admin token works unchanged.
+/// <b>Everything here declares a permission, not the <c>Admin</c> role</b> (decision Q4c, §12.1 of the plan),
+/// as on every admin endpoint of the platform. <c>RolePermissionBundles</c> maps <c>Admin</c> to every permission, and
+/// any other role reaches the journal when the permission is stored for it.
 /// </para>
 ///
 /// <para>

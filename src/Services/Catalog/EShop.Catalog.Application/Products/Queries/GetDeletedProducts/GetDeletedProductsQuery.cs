@@ -6,7 +6,7 @@ using MediatR;
 namespace EShop.Catalog.Application.Products.Queries.GetDeletedProducts;
 
 /// <summary>
-/// Admin-only list of soft-deleted products (Admin panel S4) — the recycle bin that makes
+/// Staff-only (<c>catalog.read</c>) list of soft-deleted products (Admin panel S4) — the recycle bin that makes
 /// <c>POST /products/{id}/restore</c> usable, since nothing else in the system can show a deleted
 /// product's id.
 /// </summary>

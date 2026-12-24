@@ -15,7 +15,8 @@ namespace EShop.Ordering.IntegrationTests.Orders;
 /// Soft email verification: a customer signs in before confirming their address, but <c>POST /api/v1/orders</c> needs
 /// the token's <c>email_verified=true</c> — else 403 <c>Auth.EmailNotConfirmed</c> in the shared envelope, and no
 /// order. Checked in Ordering itself, through the real JwtBearer pipeline, so these also prove the claim arrives under
-/// its short name. An admin creating an order on a user's behalf is exempt.
+/// its short name. A holder of <c>orders.write</c> creating an order on
+/// a user's behalf is exempt; no other permission lifts the rule.
 /// </summary>
 [TestFixture]
 [Category("Integration")]
@@ -92,16 +93,38 @@ public class CreateOrderEmailVerificationTests : AuthenticatedIntegrationTestBas
         (await StoredOrderCountAsync(TestUserId)).Should().Be(before + 1);
     }
 
-    [Test]
-    public async Task AnAdmin_CreatingAnOrderForAUser_IsExempt()
+    /// <summary>
+    /// The operator's own address is not what is being vouched for, and Ordering cannot see the target user's flag.
+    /// </summary>
+    [TestCase("Admin")]
+    [TestCase("RegionalOrderClerk", EShopPermissions.OrdersWrite)]
+    public async Task AWriter_CreatingAnOrderForAUser_IsExempt(string role, params string[] permissions)
     {
-        // The admin's own address is not what is being vouched for, and Ordering cannot see the target user's flag.
-        const string customer = "customer-of-an-admin-order";
+        var customer = $"customer-of-an-order-by-{role}";
         var before = await StoredOrderCountAsync(customer);
 
-        var response = await CreateOrderAsync(CreateTokenWithoutEmailVerified("Admin"), Request(customer));
+        var response = await CreateOrderAsync(
+            CreateTokenWithoutEmailVerified(role, Permissions(permissions)), Request(customer));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         (await StoredOrderCountAsync(customer)).Should().Be(before + 1);
     }
+
+    /// <summary>Holding a permission does not confirm an address: whoever orders for themselves is a customer.</summary>
+    [Test]
+    public async Task AnUnverifiedCallerWithEveryPermissionButOrdersWrite_IsRefusedLikeACustomer()
+    {
+        var before = await StoredOrderCountAsync(TestUserId);
+        var permissions = EShopPermissions.All.Where(p => p != EShopPermissions.OrdersWrite).ToArray();
+
+        var response = await CreateOrderAsync(CreateTokenWithoutEmailVerified(null, Permissions(permissions)), Request());
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>())!.ErrorCode
+            .Should().Be("Auth.EmailNotConfirmed");
+        (await StoredOrderCountAsync(TestUserId)).Should().Be(before);
+    }
+
+    private static Claim[] Permissions(string[] permissions)
+        => [.. permissions.Select(p => new Claim(EShopPermissions.ClaimType, p))];
 }

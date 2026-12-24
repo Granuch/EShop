@@ -10,6 +10,8 @@
     <PackageReference Include="MassTransit" Version="8.5.13" />
     <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.13" />
     <PackageReference Include="MediatR" Version="14.3.0" />
+    <!-- Every component checks access tokens through AddEShopJwtAuthentication, so the package comes from here. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <!-- Not used directly: lifts the copy Microsoft.IdentityModel.Tokens 8.25.0 pulls in (10.0.2) past
          CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). Every API references this project, so the version flows to all of them.

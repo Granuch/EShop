@@ -21,6 +21,7 @@ import { formatDateTime, formatMoney } from "@/lib/admin/format";
 import { getAdminUser, getAdminUserRoles, getAdminUserSessions, listRoles } from "@/lib/admin/identity";
 import { listUserOrders } from "@/lib/admin/ordering";
 import { listUserPayments } from "@/lib/admin/payment";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { AdminUserDetails } from "@/lib/admin/types/identity";
 import {
   accountAction,
@@ -48,7 +49,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function unavailable(reason: unknown): string {
   const failure = classifyFailure(reason);
-  if (failure?.kind === "forbidden") return "This account may not read it.";
+  if (failure?.kind === "forbidden") return `This account may not read it. ${RECENT_CHANGE_HINT}`;
   if (failure?.kind === "rateLimited" || failure?.kind === "invalid") return failure.message;
   return "It could not be loaded.";
 }
@@ -72,7 +73,7 @@ export default async function UserPage({ params, searchParams }: PageProps<"/adm
   } catch (error) {
     const failure = classifyFailure(error);
     if (failure?.kind === "notFound") notFound();
-    if (failure?.kind === "forbidden") return <AccessDenied />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     throw error;
   }
 

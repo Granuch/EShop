@@ -16,7 +16,7 @@ public class ExportProductsQueryHandler : IRequestHandler<ExportProductsQuery, R
 
     public async Task<Result<IReadOnlyList<ProductDto>>> Handle(ExportProductsQuery request, CancellationToken cancellationToken)
     {
-        // Drafts included: the endpoint is admin-only. See ExportProductsQuery.
+        // Drafts included: the endpoint requires catalog.read. See ExportProductsQuery.
         var (products, matching) = await _productQueryService.GetProductsForExportAsync(
             request.ToFilter(includeUnpublished: true),
             request.EffectiveSortBy,

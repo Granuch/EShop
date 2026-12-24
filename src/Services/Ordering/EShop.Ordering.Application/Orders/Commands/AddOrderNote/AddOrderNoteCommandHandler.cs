@@ -55,7 +55,7 @@ public class AddOrderNoteCommandHandler : IRequestHandler<AddOrderNoteCommand, R
             ? authorId
             : _currentUserContext.UserName;
 
-        // Blank only if no principal reached the handler, which the endpoint's Admin policy already
+        // Blank only if no principal reached the handler, which the endpoint's orders.write policy already
         // rules out; the aggregate refuses it with a DomainException rather than storing an unsigned note.
         var noteId = order.AddNote(authorId ?? string.Empty, authorName ?? string.Empty, request.Body);
 

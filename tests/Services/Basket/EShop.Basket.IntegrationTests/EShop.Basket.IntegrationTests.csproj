@@ -33,6 +33,11 @@
   <ItemGroup>
     <!-- frontend-contracts R6: checks this service's admin endpoints against the gateway's route table. -->
     <Compile Include="..\..\..\Shared\GatewayAdminGate.cs" Link="Shared\GatewayAdminGate.cs" />
+    <!-- Issues this suite's access tokens, with chosen roles and permissions. -->
+    <Compile Include="..\..\..\Shared\TestAccessToken.cs" Link="Shared\TestAccessToken.cs" />
+    <!-- What every component answers to a token that is expired, unsigned, signed otherwise or meant for someone else. -->
+    <Compile Include="..\..\..\Shared\AccessTokenValidationContract.cs" Link="Shared\AccessTokenValidationContract.cs" />
+    <Compile Include="..\..\..\Shared\TestJwtKeyPair.cs" Link="Shared\TestJwtKeyPair.cs" />
   </ItemGroup>
 
 </Project>

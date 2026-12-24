@@ -22,8 +22,8 @@ public sealed class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQ
         var product = await _productRepository.GetByIdReadOnlyAsync(request.ProductId, cancellationToken);
 
         // D1 / H5a. An unpublished product is 404 to a public caller, not 403: its existence is not
-        // something the public catalog should confirm. Admins (IncludeUnpublished, set from the
-        // caller's role at the endpoint) get the real product so they can preview before publishing
+        // something the public catalog should confirm. Staff (IncludeUnpublished, set at the
+        // endpoint for a holder of catalog.read) get the real product so they can preview before publishing
         // — without that, a product would be invisible to the very person who just created it.
         if (product is null || (!request.IncludeUnpublished && product.Status != ProductStatus.Active))
         {

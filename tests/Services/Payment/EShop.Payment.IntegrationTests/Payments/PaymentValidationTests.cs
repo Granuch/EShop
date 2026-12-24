@@ -4,7 +4,7 @@ namespace EShop.Payment.IntegrationTests.Payments;
 
 /// <summary>
 /// The request-validation cases for settling a payment (an empty order id, settling twice) moved to
-/// <see cref="AdminSettlePaymentTests"/> when that endpoint became admin-only (Payment audit Stage 3).
+/// <see cref="AdminSettlePaymentTests"/> when that endpoint became staff-only (Payment audit Stage 3).
 /// </summary>
 [TestFixture]
 [Category("Integration")]

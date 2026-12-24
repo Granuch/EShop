@@ -18,6 +18,7 @@ import type {
   LockUserRequest,
   Role,
   RoleListQuery,
+  SetRolePermissionsRequest,
   SetUserRolesRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
@@ -25,7 +26,7 @@ import type {
 } from "@/lib/admin/types/identity";
 
 // Identity's admin users surface checks permissions (users.read; writes users.read + users.manage; the role set
-// roles.manage). The roles endpoints still need the Admin ROLE (identity.md "Roles").
+// roles.manage), and so do the roles endpoints: users.read, and roles.manage as well for every write (identity.md "Roles").
 
 const user = (id: string, rest = "") => `/api/v1/admin/users/${encodeURIComponent(id)}${rest}`;
 
@@ -119,7 +120,7 @@ export async function setAdminUserRoles(id: string, body: SetUserRolesRequest): 
   await adminFetch<void>(user(id, "/roles"), { method: "PUT", ...jsonBody(body) });
 }
 
-// ---- Roles (/api/v1/roles): the Admin ROLE at Identity; gated here by roles.manage for writes ----
+// ---- Roles (/api/v1/roles): users.read, and roles.manage as well for writes ----
 
 const role = (id: string) => `/api/v1/roles/${encodeURIComponent(id)}`;
 const roleUsers = (roleName: string, rest = "") => `/api/v1/roles/${encodeURIComponent(roleName)}/users${rest}`;
@@ -136,7 +137,7 @@ export async function getRole(id: string): Promise<Role> {
   return adminFetch<Role>(role(id));
 }
 
-/** POST /api/v1/roles: a new role grants no permission (only Admin has a bundle). */
+/** POST /api/v1/roles: with the permissions it starts with; 403 Role.PermissionNotHeld for one the caller lacks. */
 export async function createRole(body: CreateRoleRequest): Promise<Role> {
   await requirePermission("roles.manage");
   return adminFetch<Role>("/api/v1/roles", { method: "POST", ...jsonBody(body) });
@@ -148,7 +149,16 @@ export async function updateRole(id: string, body: UpdateRoleRequest): Promise<v
   await adminFetch<void>(role(id), { method: "PUT", ...jsonBody(body) });
 }
 
-/** DELETE /api/v1/roles/{id}: Admin and User cannot be deleted; members lose the role. */
+/**
+ * PUT /api/v1/roles/{id}/permissions: replaces the whole set. `version` is the one read together with the set the user
+ * was shown; 409 Role.Changed when the role has changed since. Admin and User are refused (400 Role.FixedPermissions).
+ */
+export async function setRolePermissions(id: string, body: SetRolePermissionsRequest): Promise<Role> {
+  await requirePermission("roles.manage");
+  return adminFetch<Role>(`${role(id)}/permissions`, { method: "PUT", ...jsonBody(body) });
+}
+
+/** DELETE /api/v1/roles/{id}: the five roles that exist from the start cannot be deleted; members lose the role. */
 export async function deleteRole(id: string): Promise<void> {
   await requirePermission("roles.manage");
   await adminFetch<void>(role(id), { method: "DELETE" });

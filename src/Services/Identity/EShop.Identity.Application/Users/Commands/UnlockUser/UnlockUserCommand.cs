@@ -1,6 +1,7 @@
 using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Security;
 using MediatR;
@@ -46,20 +47,28 @@ public class UnlockUserCommandHandler : IRequestHandler<UnlockUserCommand, Resul
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILoginAttemptTracker _loginAttemptTracker;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<UnlockUserCommandHandler> _logger;
 
     public UnlockUserCommandHandler(
         UserManager<ApplicationUser> userManager,
         ILoginAttemptTracker loginAttemptTracker,
+        IAccountChangeGuard guard,
         ILogger<UnlockUserCommandHandler> logger)
     {
         _userManager = userManager;
         _loginAttemptTracker = loginAttemptTracker;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(UnlockUserCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
         if (user is null)
         {

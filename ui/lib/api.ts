@@ -13,9 +13,9 @@ const TRUST_PROXY_HEADERS = process.env.TRUST_PROXY_HEADERS === "true"
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 const IPV6 = /^[0-9a-f:.]+$/i
 
-async function clientAddress(): Promise<string | null> {
+async function clientAddress(visitor?: Headers): Promise<string | null> {
     if (!TRUST_PROXY_HEADERS) return null
-    const last = (await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim()
+    const last = (visitor ?? await headers()).get("x-forwarded-for")?.split(",").at(-1)?.trim()
     if (!last) return null
     return IPV4.test(last) || (last.includes(":") && IPV6.test(last)) ? last : null
 }
@@ -26,10 +26,13 @@ function isShared(options: RequestInit): boolean {
     return options.cache === "force-cache" || (revalidate !== undefined && revalidate !== 0)
 }
 
-/** A call to the gateway on behalf of the current visitor, without their token. */
-export async function gatewayFetch(path: string, options: RequestInit = {}) {
+/**
+ * A call to the gateway on behalf of the current visitor, without their token. `visitor` is the incoming request's
+ * headers, for proxy.ts, which has the request itself; everything else reads them from next/headers.
+ */
+export async function gatewayFetch(path: string, options: RequestInit = {}, visitor?: Headers) {
     const requestHeaders = new Headers(options.headers)
-    const address = isShared(options) ? null : await clientAddress()
+    const address = isShared(options) ? null : await clientAddress(visitor)
     if (address) requestHeaders.set("X-Forwarded-For", address)
 
     return fetch(`${API_BASE_URL}${path}`, { ...options, headers: requestHeaders })

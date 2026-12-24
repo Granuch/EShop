@@ -1,7 +1,7 @@
 using MediatR;
 using EShop.BuildingBlocks.Application;
+using EShop.Identity.Application.Security;
 using EShop.Identity.Domain.Entities;
-using EShop.Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 
@@ -11,23 +11,28 @@ public class RemoveUserFromRoleCommandHandler : IRequestHandler<RemoveUserFromRo
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
-    private readonly ICachedUserRolesService _cachedUserRoles;
+    private readonly IAccountChangeGuard _guard;
     private readonly ILogger<RemoveUserFromRoleCommandHandler> _logger;
 
     public RemoveUserFromRoleCommandHandler(
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
-        ICachedUserRolesService cachedUserRoles,
+        IAccountChangeGuard guard,
         ILogger<RemoveUserFromRoleCommandHandler> logger)
     {
         _userManager = userManager;
         _roleManager = roleManager;
-        _cachedUserRoles = cachedUserRoles;
+        _guard = guard;
         _logger = logger;
     }
 
     public async Task<Result<Unit>> Handle(RemoveUserFromRoleCommand request, CancellationToken cancellationToken)
     {
+        if (await _guard.CheckAccountAsync(request.UserId, cancellationToken) is { } refused)
+        {
+            return Result<Unit>.Failure(refused);
+        }
+
         var user = await _userManager.FindByIdAsync(request.UserId);
 
         if (user is null)
@@ -42,6 +47,11 @@ public class RemoveUserFromRoleCommandHandler : IRequestHandler<RemoveUserFromRo
             return Result<Unit>.Failure(RoleErrors.NotFound);
         }
 
+        if (await _guard.CheckRoleLossAsync(user.Id, [request.RoleName], cancellationToken) is { } last)
+        {
+            return Result<Unit>.Failure(last);
+        }
+
         var result = await _userManager.RemoveFromRoleAsync(user, request.RoleName);
 
         if (!result.Succeeded)
@@ -52,10 +62,6 @@ public class RemoveUserFromRoleCommandHandler : IRequestHandler<RemoveUserFromRo
                 request.UserId, request.RoleName, errors);
             return Result<Unit>.Failure(RoleErrors.RemoveUserFailed(errors));
         }
-
-        // The roles cache is read when minting a token, so without this the change is
-        // invisible for up to five minutes. Not ICacheInvalidatingCommand — see the command.
-        await _cachedUserRoles.InvalidateRolesCacheAsync(request.UserId, cancellationToken);
 
         _logger.LogInformation("User {UserId} removed from role {RoleName}", request.UserId, request.RoleName);
 

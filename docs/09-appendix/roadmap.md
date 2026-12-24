@@ -13,7 +13,7 @@ This repository is backend-focused. Roadmap items prioritize backend architectur
 ## Near-Term (1-2 cycles)
 
 ### 1) Contract and workflow hardening
-- **Done**: a frontend-ready, code-verified contract set for all 141 application endpoints now
+- **Done**: a frontend-ready, code-verified contract set for all 143 application endpoints now
   exists at [`docs/01-overview/frontend/`](../01-overview/frontend/README.md), authoritative and
   expected to stay in sync with the code.
 - tighten API contract consistency across services — the contract work surfaced concrete
@@ -24,12 +24,16 @@ This repository is backend-focused. Roadmap items prioritize backend architectur
 - reduce integration friction for clients
 
 ### 1a) Client integration
-- wire `ui/` (currently an unintegrated Next.js scaffold — no `fetch` calls, no API client) against
-  the now-complete frontend contracts; see
-  [Phase 8: Client Integration Track](../04-implementation-plan/phase-8-frontend.md)
+- **Done**: `ui/` (Next.js) is a working storefront and admin panel on the frontend contracts, deployed with the
+  services; see [Phase 8: Client Integration Track](../04-implementation-plan/phase-8-frontend.md)
+- add automated tests to `ui/`, which has none: today lint, the type check and the build are its only gate
 
 ### 2) Security posture improvements
-- expand policy coverage and authorization checks
+- **Done**: every administrative endpoint asks for a permission, and what a role may do is edited in the admin panel
+  (see [Security Architecture](../03-architecture/security-architecture.md#permission-model))
+- finish the move of access tokens to a key pair: switch the signing in production, then remove the shared secret, which
+  is a code change that is still to be written (see
+  [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md))
 - tighten configuration guardrails for non-local environments
 - strengthen secret-management integration patterns
 
@@ -94,5 +98,5 @@ Roadmap items should be planned as incremental, test-backed slices and validated
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

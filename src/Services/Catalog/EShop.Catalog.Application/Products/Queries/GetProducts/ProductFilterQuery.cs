@@ -66,7 +66,7 @@ public abstract record ProductFilterQuery
     /// The filter every read built on this record queries with.
     /// </summary>
     /// <param name="includeUnpublished">
-    /// Decided from the caller's role by the endpoint or handler — deliberately a parameter, not a property, so no
+    /// Decided from the caller's permissions by the endpoint or handler — deliberately a parameter, not a property, so no
     /// query-string value can reach it.
     /// </param>
     /// <remarks>

@@ -24,10 +24,11 @@ that it could not answer. Shared rules (errors, auth, CORS) are in [conventions.
 | `GET /api/v1/admin/settings` | permission `system.manage` | Ordering and Payment check `system.manage` again |
 | `GET /api/v1/admin/feature-flags` | permission `system.manage` | Payment checks `system.manage` again |
 
-- The gateway forwards the caller's bearer token to the services, so the service half is a real second check. Today
-  only the `Admin` role holds these permissions ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
-- Anonymous → **401**, a signed-in non-admin → **403**, both from the gateway with an empty body (verified on all
-  four).
+- The gateway forwards the caller's bearer token to the services, so the service half is a real second check. Of the
+  roles that exist from the start, only `Admin` holds these permissions
+  ([conventions.md §5](conventions.md#5-permissions-and-admin-access)).
+- Anonymous → **401**, a signed-in caller without the permission → **403**, both from the gateway with an empty body
+  (verified on all four).
 - **Rate limit:** the gateway's global limiter only (100 requests per 60 s per client IP). Each call also costs one
   request per service it reads, against that service's own global limiter.
 
@@ -68,7 +69,8 @@ say which), with its outcome:
 | `Rejected` | The command refused, for example a validation failure or a business rule. **Something may still have been written**; do not read it as "nothing changed" | The refusal's `errorCode`, for example `"ValidationError"`, `"Notification.Final"`. Rows are kept for good, so a validation refusal recorded before 2026-09-26 still reads `"Validation.Failed"` (the sample below is one) |
 | `Failed` | The command threw | The exception's **type name**, for example `"OperationCanceledException"` (observed) |
 
-A batch command (Catalog's bulk actions) writes one row per item. Reads are not recorded, and neither is Payment's
+A batch command (Catalog's bulk actions) writes one row per item. A change of a role's permissions is one row that holds
+the role's name and its set before and after. Reads are not recorded, and neither is Payment's
 `create-intent`.
 
 **Query** [`AuditLogQuery`](#auditlogquery); all optional:
@@ -116,7 +118,7 @@ under the filters it was issued with.
 - `id` is a number that is **unique only within its service**. Key a row by `service` + `id`.
 - `nextCursor` is opaque. Do not build or edit one: anything this endpoint did not issue is 400.
 
-**`payloadJson`** is the command's input, as a **JSON string** (parse it a second time), rendered for the record:
+**`payloadJson`** is the command's input (for the two exceptions above, what concerns the item or the role), as a **JSON string** (parse it a second time), rendered for the record:
 - secrets and personal data are masked as `"****"` (for example a test send's `"email":"****"`);
 - a list is cut after 25 items, and the cut is marked by a string item `"[TruncatedAfter:25]"`, even inside a list of
   ids;

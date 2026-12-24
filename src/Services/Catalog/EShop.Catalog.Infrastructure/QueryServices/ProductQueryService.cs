@@ -232,7 +232,7 @@ public class ProductQueryService : IProductQueryService
         // Admin panel S4. The recycle-bin read. IgnoreQueryFilters applies to the WHOLE query, not
         // only to the clauses after it, so the explicit IsDeleted predicate is what actually scopes
         // this — dropping it would widen the result to every product, deleted and live alike, while
-        // still looking like a "deleted products" query. Admin-only, set at the endpoint.
+        // still looking like a "deleted products" query. Staff only, set at the endpoint.
         if (filter.DeletedOnly)
             query = query.IgnoreQueryFilters().Where(p => p.IsDeleted);
 
@@ -240,8 +240,8 @@ public class ProductQueryService : IProductQueryService
         //
         // Note this still applies under DeletedOnly, and must: SoftDelete sets Status to
         // Discontinued, so a deleted product is never Active and an anonymous caller who somehow
-        // reached this path would get an empty page rather than the bin. The endpoint's Admin policy
-        // is the real guard; this is the second one.
+        // reached this path would get an empty page rather than the bin. The endpoint's
+        // catalog.read policy is the real guard; this is the second one.
         if (!filter.IncludeUnpublished)
             query = query.Where(p => p.Status == ProductStatus.Active);
 

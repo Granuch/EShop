@@ -92,6 +92,14 @@ spec:
                 secretKeyRef:
                   name: eshop-secrets
                   key: jwt-secret-key
+            # The private half of the key pair, for JwtSettings__SigningAlgorithm=ES256. Identity alone gets it
+            # (validate.sh checks). Optional, so Identity still starts, and signs with HS256, before the key exists.
+            - name: JwtSettings__PrivateKey
+              valueFrom:
+                secretKeyRef:
+                  name: eshop-secrets
+                  key: jwt-private-key
+                  optional: true
             - name: InternalServiceAuth__ApiKey
               valueFrom:
                 secretKeyRef:

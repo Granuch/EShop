@@ -81,16 +81,23 @@ encrypted with [SOPS](https://github.com/getsops/sops) for an [age](https://gith
 private key exists only on the server and in the owner's offline backup; Flux decrypts the file when it applies it.
 `validate.sh` fails if the file ever holds an unencrypted value.
 
+The one key that is not a secret is the public half of the access token key pair. It is plain text under `eshop-config` in
+`overlays/server/apps/kustomization.yaml`; its private half is `jwt-private-key`, which only Identity is given. How to
+create the pair and in which order to release it:
+[docs/02-getting-started/jwt-key-pair.md](../docs/02-getting-started/jwt-key-pair.md).
+
 - Change values (needs the private key): `SOPS_AGE_KEY_FILE=<key> sops deploy/overlays/server/infra/secrets.enc.yaml`
 - Replace the whole file from a plaintext Secret (public key only):
   `sops encrypt --filename-override deploy/overlays/server/infra/secrets.enc.yaml plain.yaml > deploy/overlays/server/infra/secrets.enc.yaml`,
   then delete `plain.yaml`.
 - Keys: the five `*-db-password`s, `redis-password`, `rabbitmq-username`, `rabbitmq-password`, `jwt-secret-key`,
-  `internal-service-api-key`, `seed-admin-password`, `smtp-username`, `smtp-password`, `smtp-from-email`,
+  `jwt-private-key` (optional until Identity signs with it), `internal-service-api-key`, `seed-admin-password`,
+  `smtp-username`, `smtp-password`, `smtp-from-email`,
   `stripe-secret-key` (test mode only), `stripe-publishable-key`, `stripe-webhook-secret`, `seq-admin-password`,
   `grafana-admin-password`, `duckdns-token`.
 
-Values go into connection strings, so keep them free of `;`, `=` and quotes (hex is safest).
+Values go into connection strings, so keep them free of `;`, `=` and quotes (hex is safest). `jwt-private-key` is the
+exception: it is base64 and goes into no connection string.
 
 ## AppArmor on Ubuntu 26.04
 
@@ -105,7 +112,7 @@ the pods do not start. PostgreSQL also runs as its own user (uid 70), so its ent
 ## Trying it on a test cluster
 
 ```bash
-deploy/overlays/local/make-secrets.sh                      # writes the gitignored secrets.env
+deploy/overlays/local/make-secrets.sh                      # writes the gitignored secrets.env and jwt-public-key.env
 deploy/render.sh local /tmp/eshop && kubectl apply --server-side -f /tmp/eshop/local.yaml
 kubectl -n eshop-local get pods -w
 kubectl -n eshop-local port-forward svc/ui 3000:3000        # the shop

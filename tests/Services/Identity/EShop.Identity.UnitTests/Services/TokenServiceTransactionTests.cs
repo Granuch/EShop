@@ -43,10 +43,12 @@ public class TokenServiceTransactionTests
 
         var service = new TokenService(
             settings,
+            AccessTokenSigning.Create(settings.Value, []),
             MockUserManager().Object,
             refreshRepo.Object,
             unitOfWork.Object,
             Mock.Of<ICachedUserRolesService>(),
+            Mock.Of<IRolePermissionResolver>(),
             Mock.Of<IRevokedTokenCache>());
 
         var oldToken = new RefreshTokenEntity

@@ -31,7 +31,7 @@ policies on specific paths, so a caller reaching a service directly (bypassing t
 still throttled. Representative limits, all per client IP:
 - Global default across services: 100 requests / 60 s.
 - Identity: `auth` (register/refresh/revoke/confirm-email) 10/min, `login`
-  (login/forgot-password/reset-password) 5/min.
+  (login/forgot-password/reset-password/resend-confirmation) 5/min.
 - Catalog: `search` (product list/newest) 30/min, `bulk` (bulk actions, import, export) 10/min.
 
 Both layers depend on `ForwardedHeaders:KnownNetworks`/`KnownProxies` being configured correctly —

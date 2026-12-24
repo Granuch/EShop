@@ -1,9 +1,9 @@
 using System.Data;
 using System.Net;
 using System.Reflection;
-using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Configuration;
 using EShop.BuildingBlocks.Infrastructure.Auditing;
@@ -20,11 +20,9 @@ using EShop.Catalog.Infrastructure.Data;
 using EShop.Catalog.Infrastructure.Extensions;
 using Mapster;
 using MapsterMapper;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Prometheus;
 using Scalar.AspNetCore;
@@ -180,66 +178,14 @@ try
     builder.Services.AddSingleton(mapsterConfig);
     builder.Services.AddScoped<IMapper, ServiceMapper>();
 
-    // Configure JWT Authentication
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+    // Configure JWT Authentication. The shared JwtSecretGuard runs inside. L27: Catalog's own copy of its placeholder
+    // list once had five patterns and omitted LOCAL_ and REPLACE_WITH_, so the exact placeholder that crash-loops
+    // Identity booted Catalog cleanly on the same shared key.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
-    if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey))
-    {
-        throw new InvalidOperationException(
-            "JWT SecretKey is not configured. Set JwtSettings:SecretKey in configuration or environment variables.");
-    }
-
-    if (jwtSettings.SecretKey.Length < 32)
-    {
-        throw new InvalidOperationException(
-            $"JWT SecretKey must be at least 32 characters (256 bits) for HS256. Current length: {jwtSettings.SecretKey.Length}.");
-    }
-
-    // Detect placeholder patterns that must be replaced before deployment. L27: the same seven as
-    // Identity's JWT guard. This list had five and omitted LOCAL_ and REPLACE_WITH_, so the exact
-    // placeholder that crash-loops Identity booted Catalog cleanly — on the same shared key.
-    var placeholderPatterns = new[] { "#{", "CHANGE_ME", "LOCAL_", "REPLACE_WITH_", "YOUR_", "TestKey", "placeholder" };
-    if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
-    {
-        foreach (var pattern in placeholderPatterns)
-        {
-            if (jwtSettings.SecretKey.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"JWT SecretKey contains placeholder pattern '{pattern}'. Replace with a secure secret before deploying to {builder.Environment.EnvironmentName}.");
-            }
-        }
-    }
-
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
-
-    // Add Authorization
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, and nothing here asks for a role. An endpoint that changes the catalog
+    // needs catalog.write; one that reads what the public cannot see needs catalog.read. An Admin token carries every
+    // permission through its bundle.
     builder.Services.AddEShopPermissions();
 
     // Add CORS. L27: the shared CorsOriginGuard, as Identity and Basket use, replacing a hand-rolled

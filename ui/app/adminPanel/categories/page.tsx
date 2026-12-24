@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { getCategoryTree } from "@/lib/admin/catalog";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Category } from "@/lib/admin/types/catalog";
 import { cn } from "@/lib/utils";
 import { moveCategoryOrderAction, restoreCategoryAction } from "./actions";
@@ -109,7 +109,7 @@ export default async function CategoriesPage({ searchParams }: PageProps<"/admin
     tree = await getCategoryTree();
   } catch (error) {
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.catalog} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind === "rateLimited") {
       return (
         <Alert variant="destructive" role="alert">
@@ -142,12 +142,6 @@ export default async function CategoriesPage({ searchParams }: PageProps<"/admin
         <Link href={showDeleted ? CATEGORIES_PATH : `${CATEGORIES_PATH}?deleted=1`} className="inline-block text-sm underline">
           {showDeleted ? "Hide deleted categories" : `Show deleted categories (${totals.deleted})`}
         </Link>
-      )}
-
-      {!session.roles.includes("Admin") && (
-        <Alert>
-          <AlertDescription>Deleted categories are listed only for the Admin role.</AlertDescription>
-        </Alert>
       )}
 
       {shown.length === 0 ? (

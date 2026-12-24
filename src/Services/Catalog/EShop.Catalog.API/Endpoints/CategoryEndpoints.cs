@@ -1,5 +1,6 @@
 using EShop.Catalog.Application.Categories;
 using EShop.Catalog.Application.Categories.Commands.CreateCategory;
+using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.BuildingBlocks.Application;
 using EShop.Catalog.Application.Categories.Commands.DeleteCategory;
@@ -31,7 +32,7 @@ public static class CategoryEndpoints
         var group = app.MapGroup("/api/v1/categories")
             .WithTags("Categories");
 
-        // PUT /api/v1/categories/reorder (admin only)
+        // PUT /api/v1/categories/reorder (catalog.write)
         //
         // Declared before /{id:guid} for readability; the :guid constraint means "reorder" could
         // not bind as an id anyway.
@@ -44,18 +45,18 @@ public static class CategoryEndpoints
                 ProductEndpoints.ProblemForError);
         })
         .WithName("ReorderCategories")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // GET /api/v1/categories (hierarchical structure), ?includeInactive=true for admins
+        // GET /api/v1/categories (hierarchical structure), deactivated ones included for catalog.read
         group.MapGet("/", async (HttpContext http, IMediator mediator) =>
         {
-            // A4 / D1. The flag is set HERE, from the caller's role, and any bound value is
+            // A4 / D1. The flag is set HERE, from the caller's permissions, and any bound value is
             // ignored — the query is sent constructed rather than bound precisely so there is no
             // client-settable property to overwrite. It is part of the cache key, so getting this
-            // wrong would let one admin request poison the entry every anonymous caller reads.
+            // wrong would let one staff request poison the entry every anonymous caller reads.
             var result = await mediator.Send(new GetCategoriesQuery
             {
                 IncludeInactive = CanSeeInactive(http)
@@ -94,8 +95,8 @@ public static class CategoryEndpoints
                 CategoryId = id,
                 PageNumber = pageNumber,
                 PageSize = pageSize,
-                // D1 / H5a (S5, #54). Same rule as GET /products: set from the role, never bound.
-                // Part of the cache key, so an admin's draft-bearing page cannot be served to an
+                // D1 / H5a (S5, #54). Same rule as GET /products: set from the caller, never bound.
+                // Part of the cache key, so a staff member's draft-bearing page cannot be served to an
                 // anonymous caller.
                 IncludeUnpublished = CanSeeUnpublished(http)
             });
@@ -111,7 +112,7 @@ public static class CategoryEndpoints
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // POST /api/v1/categories (admin only)
+        // POST /api/v1/categories (catalog.write)
         group.MapPost("/", async (CreateCategoryCommand command, IMediator mediator) =>
         {
             var result = await mediator.Send(command);
@@ -121,11 +122,11 @@ public static class CategoryEndpoints
                 error => ProblemResults.For(error, StatusCodes.Status400BadRequest));
         })
         .WithName("CreateCategory")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces<CreatedResourceResponse>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status400BadRequest);
 
-        // PUT /api/v1/categories/{id} (admin only)
+        // PUT /api/v1/categories/{id} (catalog.write)
         group.MapPut("/{id:guid}", async (Guid id, UpdateCategoryCommand command, IMediator mediator) =>
         {
             if (id != command.Id)
@@ -143,13 +144,13 @@ public static class CategoryEndpoints
                 CategoryProblem);
         })
         .WithName("UpdateCategory")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // DELETE /api/v1/categories/{id} (admin only)
+        // DELETE /api/v1/categories/{id} (catalog.write)
         group.MapDelete("/{id:guid}", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new DeleteCategoryCommand { Id = id });
@@ -162,13 +163,13 @@ public static class CategoryEndpoints
                 CategoryProblem);
         })
         .WithName("DeleteCategory")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // PUT /api/v1/categories/{id}/parent (admin only)
+        // PUT /api/v1/categories/{id}/parent (catalog.write)
         group.MapPut("/{id:guid}/parent", async (Guid id, MoveCategoryRequest request, IMediator mediator) =>
         {
             // A dedicated request body rather than binding the command: null is a meaningful value
@@ -194,7 +195,7 @@ public static class CategoryEndpoints
                 CategoryProblem);
         })
         .WithName("MoveCategory")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         // 400 covers both a malformed move (cycle, self-parent) AND a missing NEW parent: that one
         // is `Category.ParentNotFound`, which does not match ProblemForError's ".NotFound" suffix
@@ -206,7 +207,7 @@ public static class CategoryEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // POST /api/v1/categories/{id}/restore (admin only)
+        // POST /api/v1/categories/{id}/restore (catalog.write)
         group.MapPost("/{id:guid}/restore", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new RestoreCategoryCommand { CategoryId = id });
@@ -216,13 +217,13 @@ public static class CategoryEndpoints
                 CategoryProblem);
         })
         .WithName("RestoreCategory")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogWrite)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        // GET /api/v1/categories/{id}/stats (admin only)
+        // GET /api/v1/categories/{id}/stats (catalog.read)
         group.MapGet("/{id:guid}/stats", async (Guid id, IMediator mediator) =>
         {
             var result = await mediator.Send(new GetCategoryStatsQuery { CategoryId = id });
@@ -232,25 +233,26 @@ public static class CategoryEndpoints
                 ProductEndpoints.ProblemForError);
         })
         .WithName("GetCategoryStats")
-        .RequireAuthorization("Admin")
+        .RequireAuthorization(EShopPermissions.CatalogRead)
         .Produces<CategoryStatsDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     /// <summary>
-    /// A4 (Admin panel S5). Whether this caller may see deactivated categories — admins only.
+    /// A4 (Admin panel S5). Whether this caller may see deactivated categories: holders of
+    /// <see cref="EShopPermissions.CatalogRead"/> only.
     /// The single place the decision is made, and made from the authenticated principal rather than
     /// from anything the client can send. The read endpoint is anonymous, so an unauthenticated
     /// request simply yields false.
     /// </summary>
-    private static bool CanSeeInactive(HttpContext http) => http.User.IsInRole("Admin");
+    private static bool CanSeeInactive(HttpContext http) => http.User.HasPermission(EShopPermissions.CatalogRead);
 
     /// <summary>
     /// D1 / H5a. Mirrors <c>ProductEndpoints.CanSeeUnpublished</c>, which is private to that class;
     /// duplicated rather than shared because the two are one line each and a shared helper would
     /// invite a future caller to pass a flag instead of a principal.
     /// </summary>
-    private static bool CanSeeUnpublished(HttpContext http) => http.User.IsInRole("Admin");
+    private static bool CanSeeUnpublished(HttpContext http) => http.User.HasPermission(EShopPermissions.CatalogRead);
 
     /// <summary>
     /// The status mapping for every category endpoint that names a category in its route (F-40,

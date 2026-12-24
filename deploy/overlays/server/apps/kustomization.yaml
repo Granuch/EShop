@@ -27,12 +27,18 @@ configMapGenerator:
     literals:
       - Cors__AllowedOrigins__0=https://granuch-shop.duckdns.org
       - Cors__AllowedOrigins__1=https://granuch-shop.duckdns.org
+      # The public key every component checks ES256 access tokens with: the base64 text of the PEM block, on one line.
+      # Not a secret. Empty means none yet. Its private half is jwt-private-key in infra/secrets.enc.yaml. The order
+      # of the steps matters: docs/02-getting-started/jwt-key-pair.md.
+      - JwtSettings__PublicKeys__0=
   - name: identity-config
     behavior: merge
     literals:
       # Not a real mailbox on purpose: the seed admin exists only on an empty database, and a password reset
       # for an address on someone else's domain would mail them a live admin token.
       - Identity__SeedAdminEmail=admin@granuch-shop.duckdns.org
+      # ES256 once every component runs with the public key above (docs/02-getting-started/jwt-key-pair.md, release 2).
+      - JwtSettings__SigningAlgorithm=HS256
   - name: notification-config
     behavior: merge
     literals:

@@ -6,7 +6,7 @@
 
 ## Project Type
 
-Distributed backend platform for an e-commerce domain.
+Distributed platform for an e-commerce domain: .NET microservices, with a web storefront and admin panel (`ui/`).
 
 ## Architectural Style
 
@@ -52,9 +52,14 @@ Build and maintain a realistic .NET 10 microservices reference system that suppo
 - **Notification Service**: outbound notification workflows.
 - **API Gateway**: centralized entrypoint and policy enforcement.
 
+### User Interface
+- **`ui/`** (Next.js): the storefront, from browsing to paying for an order, and the admin panel, whose sections
+  follow the permissions of the signed-in user. It is a client of the API Gateway like any other. See
+  [ui/README.md](../../ui/README.md).
+
 ### Platform Capabilities
-- JWT authentication and role-based authorization, with a fine-grained permission layer
-  (`EShopPermissions`) underneath the role checks for admin-panel endpoints.
+- JWT authentication, and permission-based authorization (`EShopPermissions`) for admin-panel
+  endpoints. Roles carry the permissions; no endpoint asks for a role.
 - API routing and policy enforcement through YARP.
 - Redis-backed caching and basket persistence.
 - PostgreSQL persistence with service-specific databases.
@@ -68,12 +73,12 @@ Build and maintain a realistic .NET 10 microservices reference system that suppo
 
 ## Scope Boundaries
 
-The current repository focuses on backend services and runtime infrastructure.
+The repository focuses on backend services and runtime infrastructure. It also holds the web client in `ui/`, which is
+built, checked and deployed with them, but has no automated tests of its own.
 
 ### Not in Current Scope
-- A production-ready UI. `ui/` contains a Next.js 16 / React 19 scaffold (shadcn, zustand) that is
-  **not wired to the backend**: no `fetch` calls, no API client, no token storage. It exists to
-  give client integration a starting point, not as a functioning application.
+- Other clients, such as a mobile application. They would build against the
+  [Frontend API Contracts](frontend/README.md), as `ui/` does.
 - Marketplace and multi-tenant features.
 - Cross-region deployment topology.
 - Advanced shipping integrations.
@@ -134,5 +139,5 @@ Telemetry, health checks, and structured logging are part of service runtime con
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.2  
+**Last Updated**: 2026-12-23

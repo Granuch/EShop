@@ -6,7 +6,7 @@ using MediatR;
 namespace EShop.Catalog.Application.Products.Queries.GetLowStockProducts;
 
 /// <summary>
-/// Admin-only "what is running out" read (Admin panel S4), backing the dashboard widget.
+/// Staff-only (<c>catalog.read</c>) "what is running out" read (Admin panel S4), backing the dashboard widget.
 /// </summary>
 /// <remarks>
 /// <para>

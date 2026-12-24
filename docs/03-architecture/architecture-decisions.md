@@ -225,7 +225,9 @@ The platform requires stateless authentication and route-level authorization con
 
 ### Decision
 
-Use JWT authentication with issuer/audience validation and role/policy authorization. Gateway enforces access policies on routed endpoints.
+Use JWT authentication with issuer/audience validation and policy authorization. Gateway enforces access policies on routed endpoints. The policies first asked for the `Admin` role; since [ADR-008](#adr-008-layer-a-fine-grained-permission-model-under-role-based-authorization) they ask for permissions.
+
+The gateway and every service validate tokens with one shared method, `AddEShopJwtAuthentication`, which also pins the signing algorithms (added 2026-12-23; before that each component had its own copy of the setup). See [JWT-Based Authentication](security-architecture.md#jwt-based-authentication). How tokens are signed is [ADR-009](#adr-009-sign-access-tokens-with-a-key-pair).
 
 ### Consequences
 
@@ -324,7 +326,8 @@ Cons: slower onboarding and higher barrier for contributors.
 ## ADR-008: Layer a Fine-Grained Permission Model Under Role-Based Authorization
 
 **Status**: Accepted  
-**Date**: 2026-09-26  
+**Date**: 2026-09-26; amended 2026-12-23 (every role but `Admin` keeps its permissions in the database, and no access
+decision is made by role any more)  
 **Deciders**: Core maintainers
 
 ### Context
@@ -343,12 +346,15 @@ Introduce a named permission model, `EShopPermissions` (`BuildingBlocks.Infrastr
 where the permission string **is** the ASP.NET Core policy name, so there is no second table that
 can drift out of sync with the code. `RolePermissionBundles` maps the existing `Admin` role to all
 15 permissions. A caller is authorized for a permission if they present either an explicit
-`permission` claim **or** a role claim with a bundle that includes it — so every existing
-role-based token keeps working unmodified. `AddEShopPermissions()` is called in all seven
+`permission` claim **or** the `Admin` role claim — so every existing
+role-based token keeps working unmodified. Since 2026-12-23 the permissions of every other role are
+rows in Identity's `role_claims` table, and Identity writes them into the access token as `permission`
+claims; `Admin` stays in code and cannot be edited. An administrator changes a role's set in the
+admin panel, through `PUT /api/v1/roles/{id}/permissions`. `AddEShopPermissions()` is called in all seven
 components (the gateway and all six services). The service layer is where a permission is
 actually checked. The gateway's admin routes use one coarse policy, `AdminArea` ("holds at least
-one permission", by claim or bundle), rather than a role: until 2026-09-27 they required the
-`Admin` role, which would have turned away an operator whose role bundles only some permissions
+one permission", by claim or by the `Admin` role), rather than a role: until 2026-09-27 they required the
+`Admin` role, which would have turned away an operator whose role carries only some permissions
 even where the service admits them (frontend-contracts F-08).
 
 ### Consequences
@@ -358,7 +364,12 @@ even where the service admits them (frontend-contracts F-08).
   reissuing tokens or touching the gateway's route table.
 - The permission string doubling as the policy name removes an entire class of "the permission
   name in code doesn't match the string in the docs/database" drift.
+- Role checks cannot come back unnoticed. The ones that predated this decision were moved to permissions by
+  2026-12-23, and a unit test over the source (`RoleCheckGuardTests`) fails on a new one. See
+  [Security Architecture — Permission Model](security-architecture.md#permission-model).
 - Existing role-based tokens and the `Admin` role continue to work with no migration.
+- A role can be given other permissions without a deploy, and no service has to ask Identity about it:
+  the claim it already accepted carries the answer.
 
 **Negative:**
 - Two authorization layers (gateway `AdminArea` gate, service permission check) apply to every
@@ -366,11 +377,11 @@ even where the service admits them (frontend-contracts F-08).
   its own `AdminArea` route; each service's integration suite checks that against the gateway's
   shipped route table (`EveryAdminEndpoint_IsBehindTheGatewaysAdminGate`), so a missing one fails
   the build.
-- No component issues a `permission` claim today. A client learns what it may do from the
-  `permissions` list on the login response and on `GET /api/v1/account/profile`, which Identity
-  derives from the caller's roles through the same `RolePermissionBundles` table the services
-  authorize against (added 2026-09-27, frontend-contracts F-07). Until then a client could only
-  infer capabilities from `user.roles`.
+- An operator's token grows with the permissions of their roles, by about 350 characters if a role holds
+  all 15. An administrator's and a customer's do not: neither needs a `permission` claim.
+- What a role grants is no longer visible in the code, except for `Admin`. A client learns what it may do
+  from the `permissions` list on the login response and on `GET /api/v1/account/profile` (added
+  2026-09-27, frontend-contracts F-07), which come from the same lookup as the token's claims.
 
 **Risks:**
 - The gateway's gate is deliberately coarse: an operator holding any permission reaches every
@@ -378,9 +389,10 @@ even where the service admits them (frontend-contracts F-08).
   they lack the permission for. Ordering's and Payment's admin surfaces and Catalog's
   `GET /categories/{id}/stats` had no gateway gate at all until 2026-09-27 (frontend-contracts
   F-44, F-45). See [Security Architecture — Permission Model](security-architecture.md#permission-model).
-- A role deletion or role-membership change is not retroactive on an already-issued access token,
-  and a deleted role's claim can persist in a cached role list for up to 5 minutes after deletion —
-  a caller can act on a permission bundle they were just stripped of, for a bounded window.
+- A role deletion or role-membership change is not retroactive on an already-issued access token: a
+  caller can act on permissions they were just stripped of until the token expires. The window
+  was an hour, and has been 15 minutes since 2026-12-23. They cannot use it to get the role back,
+  because Identity reads the caller's rights from the database before it changes an account or a role.
 
 ### Alternatives Considered
 
@@ -391,8 +403,79 @@ incremental adoption path for the admin panel's staged rollout.
 
 #### Per-endpoint ad-hoc policy names, no central permission catalogue
 Pros: no upfront design, fastest to add a single endpoint.  
-Cons: the exact failure mode `RolePermissionBundles` was built to avoid — policy-name drift between
+Cons: the exact failure mode `EShopPermissions` was built to avoid — policy-name drift between
 services, and no single place to see what `Admin` actually grants.
+
+#### Keep every role's permissions in code
+Pros: one table that every component already has, checked by tests; short tokens.  
+Cons: a new role, or one more permission for an existing one, is a change in the code and a deploy of all
+seven components. This is how it worked until 2026-12-23.
+
+#### Services ask Identity what a role grants
+Pros: a change takes effect at once.  
+Cons: every service would depend on Identity, or on a shared cache, for each admin request. The token
+already carries the answer and lives 15 minutes.
+
+---
+
+## ADR-009: Sign Access Tokens with a Key Pair
+
+**Status**: Accepted; Identity still signs with the shared secret until the setting is changed  
+**Date**: 2026-12-23  
+**Deciders**: Core maintainers
+
+### Context
+
+Access tokens are signed with HS256, whose one key both creates and checks them. The gateway and all six
+services check tokens themselves (ADR-005), so all seven hold that key, and whoever reads it from any one of
+them can make a valid `Admin` token.
+
+### Decision
+
+- Sign with ES256 (ECDSA on P-256). Identity alone holds the private key; every component holds the public one.
+- Give the public key to the components as a setting, a list, so that two keys can be valid while one replaces
+  the other. A token names its key in the `kid` header, by the key's RFC 7638 thumbprint.
+- Move without an interruption: every component accepts both kinds of token, and Identity's
+  `JwtSettings:SigningAlgorithm`, which starts at `HS256`, says which kind it issues. The shared secret and its
+  check are removed after the switch.
+
+The settings and the format of the keys are in
+[Security Architecture](security-architecture.md#signing-the-shared-secret-and-the-key-pair); the order of the releases is
+in [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md). Removing the secret is a code change
+that is still to be written.
+
+### Consequences
+
+**Positive:**
+- A leak from the gateway or from any service but Identity no longer gives away the right to issue tokens, once
+  the shared secret is gone.
+- Going back is the same one setting, and refresh tokens are not affected either way, so nobody has to sign in again.
+- A token cannot choose how it is checked: each algorithm is tied to its own kind of key.
+
+**Negative:**
+- Until the shared secret is removed the protection is not there, only the preparation for it.
+- Replacing a key takes a deploy of all seven components.
+
+**Risks:**
+- Identity cannot tell whether the other components have its public key. Changing the algorithm before they do
+  means 401 for every signed-in user on the component that lacks it.
+
+### Alternatives Considered
+
+#### A JWKS endpoint on Identity
+Pros: the services pick up a new key by themselves.  
+Cons: a service that starts while Identity is down refuses signed-in requests until it has the key, and there is a
+public endpoint, a cache and a stub in every test suite to maintain. Fits many services or outside clients; it can be
+added later without changing the tokens.
+
+#### RS256
+Pros: the most widely supported asymmetric algorithm.  
+Cons: a signature four times as long (256 bytes against 64) in every request, and larger keys. Every consumer of these
+tokens is in this repository and supports ES256.
+
+#### Keep HS256
+Pros: nothing to do.  
+Cons: seven places from which the right to issue tokens can leak.
 
 ---
 
@@ -405,5 +488,5 @@ services, and no single place to see what `Admin` actually grants.
 
 ---
 
-**Version**: 2.1  
-**Last Updated**: 2026-09-26
+**Version**: 2.3  
+**Last Updated**: 2026-12-23

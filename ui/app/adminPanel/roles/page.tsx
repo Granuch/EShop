@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { classifyFailure } from "@/lib/admin/api";
 import { getAdminSession, hasPermission } from "@/lib/admin/auth";
 import { listRoles } from "@/lib/admin/identity";
-import { ADMIN_ROLE_HINTS } from "@/lib/admin/permissions";
+import { PERMISSIONS, RECENT_CHANGE_HINT } from "@/lib/admin/permissions";
 import type { Role } from "@/lib/admin/types/identity";
 import { createRoleAction } from "./actions";
 import { CreateRoleForm } from "./roleForms";
@@ -18,7 +18,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
   const session = await getAdminSession();
   if (!hasPermission(session, "users.read")) return <AccessDenied />;
 
-  // One page of 100 holds every role in practice (two exist by default); the API's own page is 50.
+  // One page of 100 holds every role in practice (five exist by default); the API's own page is 50.
   let roles: Role[];
   let total: number;
   try {
@@ -27,7 +27,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
     total = page.totalCount;
   } catch (error) {
     const failure = classifyFailure(error);
-    if (failure?.kind === "forbidden") return <AccessDenied hint={ADMIN_ROLE_HINTS.identity} />;
+    if (failure?.kind === "forbidden") return <AccessDenied hint={RECENT_CHANGE_HINT} />;
     if (failure?.kind === "rateLimited") {
       return (
         <Alert variant="destructive" role="alert">
@@ -41,7 +41,10 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Roles" description="Only Admin grants permissions; other roles are labels for now." />
+      <PageHeader
+        title="Roles"
+        description="What someone may do here is the sum of their roles. Open a role to see or change its permissions and members."
+      />
 
       {deleted && (
         <Alert role="status">
@@ -56,6 +59,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
               <TableRow>
                 <TableHead>Role</TableHead>
                 <TableHead>Description</TableHead>
+                <TableHead className="text-right">Permissions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -67,6 +71,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
                     </Link>
                   </TableCell>
                   <TableCell className="whitespace-normal text-muted-foreground">{role.description ?? "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{`${role.permissions.length} of ${PERMISSIONS.length}`}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -81,7 +86,7 @@ export default async function RolesPage({ searchParams }: PageProps<"/adminPanel
               <CardTitle>New role</CardTitle>
             </CardHeader>
             <CardContent>
-              <CreateRoleForm action={createRoleAction} />
+              <CreateRoleForm action={createRoleAction} held={session.permissions} />
             </CardContent>
           </Card>
         )}

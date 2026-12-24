@@ -32,7 +32,7 @@ Key design goals:
 ## Architecture
 
 ```text
-Clients
+Clients (ui/: storefront and admin panel; any other API client)
   -> API Gateway (YARP: routing, auth policies, rate limiting)
       -> Identity | Catalog | Basket | Ordering | Payment | Notification
           -> PostgreSQL (service-owned databases) + Redis
@@ -118,6 +118,13 @@ YARP gateway and ingress policy enforcement:
 Documentation:
 - [05-services/api-gateway.md](docs/05-services/api-gateway.md)
 - [05-services/api-gateway-runtime-guide.md](docs/05-services/api-gateway-runtime-guide.md)
+
+### Web Client
+Next.js storefront and admin panel in `ui/`, a client of the API Gateway:
+- browsing, basket, checkout, card payment and orders
+- admin sections shown by the permissions of the signed-in user
+
+Documentation: [ui/README.md](ui/README.md)
 
 ---
 
@@ -212,7 +219,11 @@ Profiles, every port and troubleshooting: [Docker Setup](docs/02-getting-started
 
 ## API Reference
 
-Service API behavior and route responsibilities are documented in:
+The API contracts, one file per service plus shared conventions and an
+[index of all 143 endpoints](docs/01-overview/frontend/endpoint-index.md), are in
+[docs/01-overview/frontend/](docs/01-overview/frontend/README.md).
+
+Service API behavior and route responsibilities are also documented in:
 - [Services documentation](docs/05-services/)
 - [Architecture data flow](docs/03-architecture/data-flow.md)
 
@@ -238,7 +249,11 @@ Details:
 
 - JWT-based authentication and policy enforcement
 - strict non-local configuration validation for placeholders/secrets
-- role/user-scoped authorization patterns
+- a permission model (`EShopPermissions`, 15 named permissions): the gateway admits a caller who holds
+  any permission to the admin routes, and each service asks for the exact one; roles only carry permissions
+- access tokens signed with a shared secret by default, or with a key pair
+  ([how to switch](docs/02-getting-started/jwt-key-pair.md))
+- owner-or-permission rules on a customer's basket, orders and payments
 - environment-aware runtime safeguards
 
 Details: [03-architecture/security-architecture.md](docs/03-architecture/security-architecture.md)
@@ -251,11 +266,14 @@ Details: [03-architecture/security-architecture.md](docs/03-architecture/securit
 - [Project Overview](docs/01-overview/project-overview.md)
 - [Architecture Diagram](docs/01-overview/architecture-diagram.md)
 - [Technology Stack](docs/01-overview/tech-stack.md)
+- [Frontend API Contracts](docs/01-overview/frontend/README.md)
 
 ### 02. Getting Started
 - [Prerequisites](docs/02-getting-started/prerequisites.md)
 - [Local Setup](docs/02-getting-started/local-setup.md)
 - [Docker Setup](docs/02-getting-started/docker-setup.md)
+- [Signing access tokens with a key pair](docs/02-getting-started/jwt-key-pair.md)
+- [Running on k3s (operations runbook)](docs/02-getting-started/k3s-deployment.md)
 - [Team Agreement](docs/02-getting-started/team-agreement.md)
 
 ### 03. Architecture
@@ -264,6 +282,7 @@ Details: [03-architecture/security-architecture.md](docs/03-architecture/securit
 - [Data Flow](docs/03-architecture/data-flow.md)
 - [Design Patterns](docs/03-architecture/design-patterns.md)
 - [Security Architecture](docs/03-architecture/security-architecture.md)
+- [Admin Audit Trail](docs/03-architecture/audit-log.md)
 
 ### 04. Implementation Plan
 - [Phase 1: Foundation](docs/04-implementation-plan/phase-1-foundation.md)
@@ -346,5 +365,5 @@ This project uses the MIT license.
 
 ---
 
-**Documentation Version**: 2.4  
-**Last Updated**: 2026-04-14
+**Documentation Version**: 2.5  
+**Last Updated**: 2026-12-23

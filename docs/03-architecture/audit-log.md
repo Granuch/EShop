@@ -23,7 +23,7 @@ GET /api/v1/admin/audit ──► gateway ──► GET /api/v1/admin/audit on e
 ## What is recorded
 
 Every execution of a command marked `IAuditedCommand` (BuildingBlocks.Application). A command is marked when an
-**admin-authorized endpoint can send it**, including owner-or-admin ones such as cancelling an order — the question
+**admin-authorized endpoint can send it**, including owner-or-staff ones such as cancelling an order — the question
 "who changed this order?" has the same answer shape whether the customer or an operator did it. Customer-only commands
 (login, checkout, own profile) and consumer-sent commands are not marked. Each service has an
 `AuditedCommandClassificationTests` unit test listing every command as audited or not, with a reason, so a new command
@@ -54,6 +54,9 @@ price, a target category, an import row's index and SKU). The rows share the act
 its payload would have named only the first 25, because the renderer cuts every collection there. A batch refused as a
 whole (validation, a missing target category) or thrown is one row with no entity, like any other command. A command
 opts in through `IAuditedCommand.AuditItemsFromResult`.
+
+`SetRolePermissionsCommand` uses the same member for its one role, because the request holds only the new set: its row
+has `{ roleName, before, after }` instead of the request. When it is refused, the row has the request, as usual.
 
 **The payload is the log line.** Both writers use `SafeRequestRenderer`, so a property redacted in the logs
 (`[SensitiveData]` or a name such as `Password`) is redacted in the table, and nothing is stored that the Information

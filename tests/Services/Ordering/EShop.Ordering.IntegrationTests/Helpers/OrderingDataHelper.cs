@@ -15,15 +15,15 @@ public static class OrderingDataHelper
         string userId = "test-user-1",
         string street = "123 Test St",
         string city = "TestCity",
-        string country = "US")
+        string country = "US",
+        int itemCount = 1)
     {
         var db = serviceProvider.GetRequiredService<OrderingDbContext>();
 
         var address = new Address(street, city, "TS", "12345", country);
-        var items = new List<OrderItem>
-        {
-            new(Guid.NewGuid(), "Test Product", 19.99m, 1)
-        };
+        var items = Enumerable.Range(0, itemCount)
+            .Select(_ => new OrderItem(Guid.NewGuid(), "Test Product", 19.99m, 1))
+            .ToList();
 
         var order = Order.Create(userId, address, items);
         order.ClearDomainEvents();

@@ -3,7 +3,7 @@ using EShop.Ordering.Domain.Entities;
 namespace EShop.Ordering.Application.Orders.Queries;
 
 /// <summary>
-/// One operator note (Admin panel S9, endpoint #61). Admin-only, like the endpoint that returns it —
+/// One operator note (Admin panel S9, endpoint #61). Staff-only (<c>orders.read</c>), like the endpoint that returns it —
 /// see <see cref="OrderNote"/> for why a note must never reach the customer whose order it is about.
 /// </summary>
 /// <param name="CreatedAt">When the note was written; the list is returned newest first.</param>

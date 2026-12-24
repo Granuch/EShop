@@ -78,7 +78,8 @@ Each step runs even when an earlier one failed, so one run reports every problem
 
 ### compose-validate
 
-`.github/scripts/ci-env.sh` builds an env file from `.env.example`, replacing each `CHANGE_ME` value with a random one.
+`.github/scripts/ci-env.sh` builds an env file from `.env.example`, replacing each `CHANGE_ME` value with a random one and
+filling in a fresh key pair for access tokens.
 `.github/scripts/compose-validate.sh` then renders these combinations and fails on an error **or a warning**:
 
 - infrastructure only;
@@ -91,6 +92,9 @@ Each step runs even when an earlier one failed, so one run reports every problem
 
 An unset variable renders as an empty string, so a warning is treated as a failure. This means **a new `${VAR:?…}` in a
 compose file needs a matching line in `.env.example`**; no workflow edit is needed.
+
+For `sandbox` and `production` it then runs `.github/scripts/check_jwt_keys.py` on the rendered settings: every component
+has the same public keys, only Identity has the private one, and the two halves belong together.
 
 A second step, `.github/scripts/otel-config-validate.sh`, runs the collector's own `validate` command on
 `infrastructure/otel-collector/otel-collector-config.yml` once for every `otel/opentelemetry-collector-contrib` tag
@@ -105,7 +109,9 @@ Runs `deploy/validate.sh` on the Kubernetes manifests in `deploy/` (see [deploy/
 - both overlays (`server`, `local`) must render with kustomize;
 - every object must match its Kubernetes schema, or its CRD schema for cert-manager and Traefik objects (kubeconform);
 - the committed server Secret must still be SOPS-encrypted, so a decrypted copy cannot be merged by mistake;
-- every workload needs a pinned image, a memory limit and (except jobs and the Stripe listener) a readiness probe.
+- every workload needs a pinned image, a memory limit and (except jobs and the Stripe listener) a readiness probe;
+- the keys of access tokens go where they belong (`check_jwt_keys.py`, as for Compose). The server's private key is
+  encrypted, so there it checks only that the entry exists once Identity is set to sign with it.
 
 kustomize and kubeconform are downloaded as release binaries pinned by version and SHA-256.
 

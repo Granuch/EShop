@@ -256,9 +256,15 @@ services:
 
       # JWT
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
+      # Identity alone: how it signs new tokens, and the private key. No other service may be given the key
+      # (.github/scripts/check_jwt_keys.py). See docs/02-getting-started/jwt-key-pair.md.
+      JwtSettings__SigningAlgorithm: ${JWT_SIGNING_ALGORITHM:-HS256}
+      JwtSettings__PrivateKey: ${JWT_PRIVATE_KEY:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
-      JwtSettings__AccessTokenExpirationMinutes: ${JWT_ACCESS_TOKEN_EXPIRATION:-60}
+      JwtSettings__AccessTokenExpirationMinutes: ${JWT_ACCESS_TOKEN_EXPIRATION:-15}
       JwtSettings__RefreshTokenExpirationDays: ${JWT_REFRESH_TOKEN_EXPIRATION:-7}
 
       # Identity
@@ -346,6 +352,8 @@ services:
 
       # JWT
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
 
@@ -445,6 +453,8 @@ services:
 
       # JWT
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
 
@@ -537,6 +547,8 @@ services:
 
       # JWT
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
 
@@ -652,6 +664,8 @@ services:
 
       # JWT
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
 
@@ -756,6 +770,8 @@ services:
       RabbitMQ__Password: ${RABBITMQ_PASSWORD:-guest}
 
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
 
@@ -953,6 +969,8 @@ services:
       # issuer or audience, so an unset JWT_SECRET_KEY crash-loops notification-api rather than starting a host that
       # rejects every token while reporting healthy.
       JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
 

@@ -3,30 +3,12 @@ using EShop.BuildingBlocks.Application;
 using EShop.BuildingBlocks.Application.Auditing;
 using EShop.BuildingBlocks.Application.Behaviors;
 using EShop.BuildingBlocks.Application.Caching;
+using EShop.Identity.Domain.Interfaces;
 
 namespace EShop.Identity.Application.Roles.Commands.AddUserToRole;
 
 /// <summary>
-/// Grants a role.
-///
-/// <para>
-/// <b>Deliberately NOT marked <c>ICacheInvalidatingCommand</c> for the roles cache, despite that
-/// being the obvious move</b> (it is marked for the profile; see <see cref="CacheKeysToInvalidate"/>).
-/// The plan for this stage called for exactly that, with key <c>user_roles:{UserId}</c>, so the
-/// pipeline would replace the hand-written invalidation Stage 3 put in the controller. It does not work: <c>CacheInvalidationBehavior</c> rewrites
-/// every key as <c>{KeyPrefix}{Version}:{key}</c>, so it can only remove entries that
-/// <c>CachingBehavior</c> itself wrote. <c>CachedUserRolesService</c> owns a separate,
-/// unprefixed namespace, so the marker would have deleted a key nothing ever wrote — and
-/// reported success while the stale role stayed cached for the full five minutes. The
-/// SEC-02 regression test caught it; without that test this would have looked like a clean
-/// structural improvement and silently reopened the vulnerability.
-/// </para>
-///
-/// <para>
-/// The handler therefore invalidates through <c>ICachedUserRolesService</c> directly. That is
-/// still the structural win Stage 7 was after: the call moved out of the controller and into
-/// the Application layer, where it runs inside the transaction and is unit-testable.
-/// </para>
+/// Grants a role, if the caller holds everything it carries and everything the account already holds.
 /// </summary>
 public record AddUserToRoleCommand : IRequest<Result<Unit>>, ICacheInvalidatingCommand, ITransactionalCommand, IAuditedCommand
 {
@@ -38,10 +20,10 @@ public record AddUserToRoleCommand : IRequest<Result<Unit>>, ICacheInvalidatingC
     public string UserId { get; init; } = string.Empty;
 
     /// <summary>
-    /// The cached profile, not the roles cache: <c>profile:{userId}</c> is written by
-    /// <c>CachingBehavior</c>, so the marker can reach it, and it carries the user's roles and the
-    /// permissions they grant (frontend-contracts F-07). <c>SetUserRolesCommand</c> declares the same
-    /// key; without it a demoted admin's profile kept reporting every permission for five minutes.
+    /// Two entries carry the user's roles: the profile, with the permissions they grant (frontend-contracts F-07), and the
+    /// role list that new tokens are minted from. <c>CacheInvalidationBehavior</c> removes both after the commit; before
+    /// it, a login could put the old roles back for five minutes.
     /// </summary>
-    public IEnumerable<string> CacheKeysToInvalidate => [$"profile:{UserId}"];
+    public IEnumerable<string> CacheKeysToInvalidate
+        => [$"profile:{UserId}", ICachedUserRolesService.CacheKeyFor(UserId)];
 }

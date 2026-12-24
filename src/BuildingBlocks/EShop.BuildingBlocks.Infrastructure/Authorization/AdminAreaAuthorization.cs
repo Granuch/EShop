@@ -11,8 +11,8 @@ namespace EShop.BuildingBlocks.Infrastructure.Authorization;
 /// <b>This is the gateway's admin gate, and it is deliberately coarse.</b> The gateway cannot know which permission
 /// an endpoint needs without copying every service's policy table, and a copy would drift. So it asks only whether
 /// the caller could be entitled to <i>anything</i> administrative, and the service still asks the exact question
-/// (<c>catalog.write</c>, <c>payments.refund</c>, the <c>Admin</c> role, …). Both must pass. A customer holds no
-/// permission and is refused at the gateway, as before; an operator whose role bundles only some permissions reaches
+/// (<c>catalog.write</c>, <c>payments.refund</c>, …). Both must pass. A customer holds no
+/// permission and is refused at the gateway, as before; an operator whose role carries only some permissions reaches
 /// the service, which decides. <c>RequireRole("Admin")</c>, which this replaces at the gateway, refused such an
 /// operator even where the service would have admitted them.
 /// </para>
@@ -31,8 +31,8 @@ public sealed class AdminAreaRequirement : IAuthorizationRequirement
 }
 
 /// <summary>
-/// Grants <see cref="AdminAreaRequirement"/> when <see cref="PermissionAuthorizationHandler.Holds"/> is true for any
-/// permission in the vocabulary. Stateless and registered as a singleton, for the same reason as
+/// Grants <see cref="AdminAreaRequirement"/> when <see cref="PermissionClaimsPrincipalExtensions.HasPermission"/> is
+/// true for any permission in the vocabulary. Stateless and registered as a singleton, for the same reason as
 /// <see cref="PermissionAuthorizationHandler"/>.
 /// </summary>
 public sealed class AdminAreaAuthorizationHandler : AuthorizationHandler<AdminAreaRequirement>
@@ -41,8 +41,7 @@ public sealed class AdminAreaAuthorizationHandler : AuthorizationHandler<AdminAr
         AuthorizationHandlerContext context,
         AdminAreaRequirement requirement)
     {
-        if (context.User?.Identity?.IsAuthenticated == true
-            && EShopPermissions.All.Any(permission => PermissionAuthorizationHandler.Holds(context.User, permission)))
+        if (EShopPermissions.All.Any(permission => context.User.HasPermission(permission)))
         {
             context.Succeed(requirement);
         }

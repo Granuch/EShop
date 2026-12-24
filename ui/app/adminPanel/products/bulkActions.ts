@@ -68,7 +68,7 @@ export async function bulkProductsAction(_state: BulkState, formData: FormData):
     }
   } catch (error) {
     // Category.NotFound refuses the whole move; a 429 is the shared 10 / 60 s bulk bucket.
-    return { ...toFormState(error, { fields: [], service: "catalog" }), operation };
+    return { ...toFormState(error, { fields: [] }), operation };
   }
 
   revalidatePath(PRODUCTS_PATH);

@@ -189,13 +189,14 @@ Services expose health/readiness/liveness endpoints.
 Two authorization layers apply to every admin-panel request: a coarse check at the API
 Gateway (route-level `AdminArea` policy: the caller holds at least one permission) and a
 fine-grained permission check in the owning service
-(`EShopPermissions`, a named policy per permission; `Admin` bundles all 15). A caller satisfies the
-service-level check via either an explicit `permission` claim or an `Admin` role claim, so existing
-role-based tokens remain valid without reissue.
+(`EShopPermissions`, a named policy per permission). A caller satisfies the service-level check via
+either the `Admin` role claim, which carries all 15, or a `permission` claim, which Identity writes into
+the token from the stored permissions of the caller's other roles.
 
 **Benefits**
 - New admin capabilities can be gated more precisely than "is this user an Admin" without
   reworking existing tokens or the gateway route table.
+- What a role may do can change without a deploy, and no service calls Identity to learn it.
 
 **Risks**
 - The two layers can drift: a service can add an admin endpoint under a storefront prefix without

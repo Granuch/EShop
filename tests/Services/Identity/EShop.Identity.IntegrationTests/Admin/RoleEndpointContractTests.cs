@@ -235,11 +235,12 @@ public class RoleEndpointContractTests : IntegrationTestBase
         var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        // The [Authorize(Roles = "Admin")] attribute is on the class; a rewrite that moved
-        // actions around could drop it without any other test noticing.
+        // The same refusals with a token from a real login. RoleEndpointsAuthorizationTests covers every
+        // kind of caller, on tokens it signs itself.
         (await Client.GetAsync(RolesEndpoint)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.GetAsync($"{RolesEndpoint}/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.PostAsJsonAsync(RolesEndpoint, new { Name = "X" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PutAsJsonAsync($"{RolesEndpoint}/{Guid.NewGuid()}", new { Description = "X" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.DeleteAsync($"{RolesEndpoint}/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.GetAsync($"{RolesEndpoint}/Admin/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.PostAsync($"{RolesEndpoint}/Admin/users/{Guid.NewGuid()}", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);

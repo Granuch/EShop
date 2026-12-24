@@ -101,6 +101,12 @@ public interface IUserRepository
     Task<IList<string>> GetRolesAsync(ApplicationUser user, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The ids of every account in a role, the soft-deleted ones included: a role taken away while an account was deleted
+    /// must not come back with it.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetMemberIdsAsync(string roleId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets roles for multiple users in a single database query (prevents N+1 queries)
     /// </summary>
     /// <param name="userIds">Collection of user IDs to get roles for</param>

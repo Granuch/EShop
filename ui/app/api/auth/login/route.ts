@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { gatewayFetch } from "@/lib/api";
-import { ACCESS_COOKIE, REFRESH_COOKIE, accessCookieOptions, refreshCookieOptions } from "@/lib/authCookies";
+import { setAuthCookies } from "@/lib/authCookies";
 
 export async function POST(req: Request): Promise<NextResponse> {
     const body = await req.json()
@@ -35,12 +35,7 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     const response = NextResponse.json({user: data.user})
 
-    setAuthCookies(response, data.accessToken, data.refreshToken, data.expiresIn)
+    setAuthCookies(response.cookies, data)
 
     return response
-}
-
-export function setAuthCookies(res: NextResponse, accesToken:string, refreshToken:string, expiresIn:number) {
-    res.cookies.set(ACCESS_COOKIE, accesToken, accessCookieOptions(expiresIn))
-    res.cookies.set(REFRESH_COOKIE, refreshToken, refreshCookieOptions)
 }

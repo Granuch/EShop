@@ -1,6 +1,6 @@
 using EShop.Payment.API.Endpoints;
-using EShop.Payment.API.Infrastructure.Configuration;
 using EShop.Payment.API.Infrastructure.HealthChecks;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
 using EShop.BuildingBlocks.Infrastructure.Http;
 using EShop.Payment.API.Infrastructure.Security;
@@ -12,15 +12,12 @@ using EShop.Payment.Infrastructure.Data;
 using EShop.Payment.Infrastructure.Extensions;
 using EShop.Payment.Infrastructure.Configuration;
 using HealthChecks.UI.Client;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Prometheus;
 using Serilog;
 using Serilog.Events;
-using System.Text;
 using System.Threading.RateLimiting;
 using CorsOriginGuard = EShop.BuildingBlocks.Infrastructure.Configuration.CorsOriginGuard;
 using JwtSecretGuard = EShop.BuildingBlocks.Infrastructure.Configuration.JwtSecretGuard;
@@ -94,14 +91,12 @@ try
         environment: builder.Environment,
         additionalSources: "EShop.Payment");
 
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
-        ?? throw new InvalidOperationException("JWT settings are required.");
-
-    // Payment audit Stage 11 (M8). The shared guard, as Ordering uses, with Sandbox checked like any deployed environment.
+    // Payment audit Stage 11 (M8). The shared JwtSecretGuard runs inside this call, with Sandbox checked like any
+    // deployed environment.
     // Payment's own check used to exempt Sandbox (its IsProductionLikeEnvironment excluded it). So a placeholder key booted
     // payment-api and crash-looped Identity on the same shared key. The one Sandbox exemption left is the Stripe webhook
     // bypass above, which is deliberate. Configuration/StartupGuardTests boots this file as Production and as Sandbox.
-    JwtSecretGuard.Validate(jwtSettings.SecretKey, builder.Environment);
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
 
     if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
     {
@@ -110,39 +105,13 @@ try
 
     builder.Services.AddHttpContextAccessor();
 
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
-
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
-        options.AddPolicy("SameUserOrAdmin", policy =>
-            policy.Requirements.Add(new SameUserOrAdminRequirement()));
-    });
-
-    // Decision Q4c: one policy per permission, resolved from the caller's roles through
-    // RolePermissionBundles. Additive — every existing role-based policy above is untouched, and
-    // the Admin role bundles every permission, so no existing caller loses access.
+    // Decision Q4c: one policy per permission, and nothing here asks for a role. A staff-only endpoint names its
+    // permission; a user's own payment list takes the owner-or-permission policy from PaymentPolicies. An Admin token
+    // carries every permission through its bundle.
     builder.Services.AddEShopPermissions();
+    builder.Services.AddAuthorization(options => options.AddPaymentPolicies());
 
-    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrAdminHandler>();
+    builder.Services.AddSingleton<IAuthorizationHandler, SameUserOrPermissionHandler>();
 
     // Payment audit Stage 11 (M8). The shared CorsOriginGuard, run while the host is composed. The old check sat inside the
     // AddPolicy lambda, which CORS builds lazily, so a misconfigured deploy started healthy and threw on its first
