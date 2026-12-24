@@ -96,15 +96,7 @@ public class RefreshTokenRepository : IRefreshTokenRepository
         string revokeReason,
         CancellationToken cancellationToken = default)
     {
-        // Detach first: the row is about to be updated server-side, so a tracked copy would go
-        // stale and could later be written back over this update.
-        var trackedEntity = _context.RefreshTokens.Local
-            .FirstOrDefault(t => t.TokenHash == tokenHash);
-
-        if (trackedEntity != null)
-        {
-            _context.Entry(trackedEntity).State = EntityState.Detached;
-        }
+        Detach(tokenHash);
 
         // The WHERE clause is the atomicity guarantee: a token that is already revoked or expired
         // matches nothing and the caller gets 0, which is what stops a refresh-token replay from
@@ -119,5 +111,46 @@ public class RefreshTokenRepository : IRefreshTokenRepository
                 .SetProperty(t => t.ReplacedByTokenHash, replacedByTokenHash)
                 .SetProperty(t => t.RevokeReason, revokeReason),
                 cancellationToken);
+    }
+
+    public async Task<int> ReplaceUnusedSuccessorAtomicallyAsync(
+        string tokenHash,
+        string? successorHash,
+        string newSuccessorHash,
+        DateTime rotatedSince,
+        CancellationToken cancellationToken = default)
+    {
+        Detach(tokenHash);
+
+        var now = DateTime.UtcNow;
+
+        // One statement again, for the same reason: of two requests that both saw the same successor, the second no longer
+        // finds it here. A successor that is still active was never used, because using it is what revokes it; and signing
+        // out, a password change or an administrator revokes it with a reason of their own. In all those cases this
+        // matches nothing.
+        return await _context.RefreshTokens
+            .Where(t => t.TokenHash == tokenHash
+                && t.RevokeReason == RefreshTokenEntity.RotatedReason
+                && t.RevokedAt >= rotatedSince
+                && t.ExpiresAt > now
+                && t.ReplacedByTokenHash == successorHash
+                && _context.RefreshTokens.Any(successor => successor.TokenHash == successorHash
+                    && successor.RevokedAt == null
+                    && successor.ExpiresAt > now))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(t => t.ReplacedByTokenHash, newSuccessorHash),
+                cancellationToken);
+    }
+
+    /// <summary>
+    /// For a row that is about to be updated server-side: a tracked copy would go stale and could later be written back over
+    /// the update.
+    /// </summary>
+    private void Detach(string tokenHash)
+    {
+        if (_context.RefreshTokens.Local.FirstOrDefault(t => t.TokenHash == tokenHash) is { } tracked)
+        {
+            _context.Entry(tracked).State = EntityState.Detached;
+        }
     }
 }

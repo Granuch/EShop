@@ -21,6 +21,17 @@ namespace EShop.Identity.Infrastructure.Services;
 /// </summary>
 public class TokenService : ITokenService
 {
+    /// <summary>
+    /// How long a token that a refresh has replaced is accepted once more, as long as nobody has used its replacement.
+    ///
+    /// <para>
+    /// The reply to a refresh can be lost after the database has committed it: the gateway gives up after 10 seconds, or
+    /// the connection breaks. The client then holds only the old token, and without this it was signed out for good. It
+    /// also means that a stolen token works for this long after a refresh, so keep it short.
+    /// </para>
+    /// </summary>
+    internal static readonly TimeSpan LostReplyWindow = TimeSpan.FromSeconds(60);
+
     private readonly JwtSettings _jwtSettings;
     private readonly AccessTokenSigning _signing;
     private readonly UserManager<ApplicationUser> _userManager;
@@ -187,7 +198,9 @@ public class TokenService : ITokenService
         if (refreshToken == null)
             return (false, null, null);
 
-        if (!refreshToken.IsActive)
+        // A token replaced a moment ago passes here; whether its replacement is unused is decided by RotateRefreshTokenAsync,
+        // in the statement that acts on it.
+        if (!refreshToken.IsActive && !refreshToken.WasRotatedSince(DateTime.UtcNow - LostReplyWindow))
             return (false, null, refreshToken);
 
         return (true, refreshToken.User, refreshToken);
@@ -217,14 +230,23 @@ public class TokenService : ITokenService
 
         try
         {
-            // Step 1: Atomically revoke the old token (with race condition protection)
-            var affectedRows = await _refreshTokenRepository.RevokeTokenByHashAtomicallyAsync(
-                oldToken.TokenHash,
-                now,
-                ipAddress,
-                newTokenHash,
-                "Rotated",
-                cancellationToken);
+            // Step 1: Atomically revoke the old token (with race condition protection). One that a refresh has already
+            // replaced gets another replacement instead, if the client never used the first (LostReplyWindow). The first
+            // is not revoked: two requests may have asked at once, and then the other one holds it.
+            var affectedRows = oldToken.IsRevoked
+                ? await _refreshTokenRepository.ReplaceUnusedSuccessorAtomicallyAsync(
+                    oldToken.TokenHash,
+                    oldToken.ReplacedByTokenHash,
+                    newTokenHash,
+                    now - LostReplyWindow,
+                    cancellationToken)
+                : await _refreshTokenRepository.RevokeTokenByHashAtomicallyAsync(
+                    oldToken.TokenHash,
+                    now,
+                    ipAddress,
+                    newTokenHash,
+                    RefreshTokenEntity.RotatedReason,
+                    cancellationToken);
 
             if (affectedRows == 0)
             {

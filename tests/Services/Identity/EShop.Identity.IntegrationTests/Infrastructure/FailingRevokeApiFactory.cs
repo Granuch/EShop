@@ -73,5 +73,14 @@ public class FailingRevokeApiFactory : PostgresIdentityApiFactory
             CancellationToken cancellationToken = default)
             => inner.RevokeTokenByHashAtomicallyAsync(
                 tokenHash, revokedAt, revokedByIp, replacedByTokenHash, revokeReason, cancellationToken);
+
+        public Task<int> ReplaceUnusedSuccessorAtomicallyAsync(
+            string tokenHash,
+            string? successorHash,
+            string newSuccessorHash,
+            DateTime rotatedSince,
+            CancellationToken cancellationToken = default)
+            => inner.ReplaceUnusedSuccessorAtomicallyAsync(
+                tokenHash, successorHash, newSuccessorHash, rotatedSince, cancellationToken);
     }
 }

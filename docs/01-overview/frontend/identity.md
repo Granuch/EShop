@@ -176,8 +176,9 @@ Exchanges a refresh token for a new pair. Source: `RefreshTokenCommand`.
 **200** [`RefreshTokenResponse`](#refreshtokenresponse): `{ "accessToken": "…", "refreshToken": "…", "expiresIn": 900 }`.
 Unlike login, it carries no `user` and no `tokenType`.
 
-**The old refresh token is dead from this point.** Store the new one before anything else. Run one refresh at a time
-([conventions.md §4](conventions.md#tokens)).
+**The new refresh token replaces the old one.** Store it before anything else. Run one refresh at a time
+([conventions.md §4](conventions.md#tokens)). If the reply never arrives (a timeout, a 5xx), send the same token again
+within 60 seconds: it still works as long as nobody has used the token that was lost.
 
 The new access token is built from the account as it is now, so after [`confirm-email`](#post-apiv1authconfirm-email) it
 carries `email_verified=true`. That is how a signed-in user becomes able to order without signing in again.
@@ -185,8 +186,8 @@ carries `email_verified=true`. That is how a signed-in user becomes able to orde
 | Status | `errorCode` | When |
 |---|---|---|
 | 400 | `ValidationError` | `refreshToken` is empty |
-| 401 | `Auth.InvalidToken` | Unknown, expired, revoked or already rotated. This includes every token of a user whose password was changed or reset, or who was deactivated, deleted or signed out by an admin |
-| 401 | `Auth.TokenAlreadyUsed` | Lost a race with a parallel refresh of the same token. From source, not observed |
+| 401 | `Auth.InvalidToken` | Unknown, expired, revoked, or replaced more than 60 seconds ago. This includes every token of a user whose password was changed or reset, or who was deactivated, deleted or signed out by an admin |
+| 401 | `Auth.TokenAlreadyUsed` | Replaced less than 60 seconds ago, and the token that replaced it has been used or revoked. Also a refresh that lost a race with a parallel one |
 | 401 | `Auth.AccountDisabled` | The account was deactivated while the token stayed valid. From source, not observed: deactivating also revokes every token, so the client sees `Auth.InvalidToken` instead |
 | 429 | `Request.RateLimited` | `auth` bucket spent |
 
@@ -909,7 +910,7 @@ without parameters normally returns them all.
 #### `POST /api/v1/roles`
 
 Body ([`CreateRoleRequest`](#createrolerequest)): `name` (required, at most 256 characters, only letters, digits,
-spaces, `_` and `-`), `description` (optional, at most 250 characters) and `permissions` (optional, what the role grants
+spaces, `_` and `-`, no space at either end), `description` (optional, at most 250 characters) and `permissions` (optional, what the role grants
 from the start; omitted, `null` or `[]` means nothing). The rules for `permissions` are those of
 [`PUT /roles/{id}/permissions`](#put-apiv1rolesidpermissions).
 
