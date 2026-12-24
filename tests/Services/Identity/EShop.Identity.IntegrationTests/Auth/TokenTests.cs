@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using EShop.Identity.Domain.Security;
 using EShop.Identity.IntegrationTests.Models;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using IdentityDbContext = EShop.Identity.Infrastructure.Data.IdentityDbContext;
 
 namespace EShop.Identity.IntegrationTests.Auth;
 
@@ -118,32 +122,82 @@ public class TokenTests : PostgresIntegrationTestBase
     }
 
     [Test]
-    public async Task RefreshToken_OldTokenShouldBeInvalidAfterRotation()
+    public async Task RefreshToken_OldTokenIsDead_OnceItsReplacementHasBeenUsed()
     {
-        // Arrange
-        var loginResult = await LoginAsAdminAsync();
-        var originalRefreshToken = loginResult.RefreshToken;
+        var original = (await LoginAsAdminAsync()).RefreshToken;
+        var replacement = await RefreshAsync(original);
+        await RefreshAsync(replacement);
 
-        // First refresh
-        var firstRefreshRequest = new RefreshTokenRequest
-        {
-            RefreshToken = originalRefreshToken
-        };
-        var firstRefreshResponse = await Client.PostAsJsonAsync(RefreshEndpoint, firstRefreshRequest);
-        firstRefreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        // Try to use original token again
-        var secondRefreshRequest = new RefreshTokenRequest
-        {
-            RefreshToken = originalRefreshToken // Using old token
-        };
-
-        // Act
-        var response = await Client.PostAsJsonAsync(RefreshEndpoint, secondRefreshRequest);
-
-        // Assert - Old token should be invalid after rotation
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await StatusOfRefreshAsync(original)).Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    /// <summary>
+    /// The reply to a refresh can be lost after it is committed: the gateway gives up on a slow answer, or the connection
+    /// breaks. The client then holds only the old token, and used to be signed out.
+    /// </summary>
+    [Test]
+    public async Task RefreshToken_WhoseReplyWasLost_CanBeUsedAgain()
+    {
+        var original = (await LoginAsAdminAsync()).RefreshToken;
+        await RefreshAsync(original); // the reply the client never saw
+
+        var second = await RefreshAsync(original);
+
+        second.Should().NotBe(original);
+        (await StatusOfRefreshAsync(second)).Should().Be(HttpStatusCode.OK, "the session goes on from the new token");
+        (await StatusOfRefreshAsync(original)).Should().Be(HttpStatusCode.Unauthorized, "the client has moved on");
+    }
+
+    /// <summary>Two requests that asked at once each got a token. Neither may lose the session because of the other.</summary>
+    [Test]
+    public async Task RefreshToken_UsedTwice_LeavesBothRepliesUsable()
+    {
+        var original = (await LoginAsAdminAsync()).RefreshToken;
+        var first = await RefreshAsync(original);
+        var second = await RefreshAsync(original);
+
+        (await StatusOfRefreshAsync(first)).Should().Be(HttpStatusCode.OK);
+        (await StatusOfRefreshAsync(second)).Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>Signing out ends the session at once: the token that was replaced a moment ago must not bring it back.</summary>
+    [Test]
+    public async Task RefreshToken_ReplacedJustBeforeASignOut_DoesNotBringTheSessionBack()
+    {
+        var original = (await LoginAsAdminAsync()).RefreshToken;
+        var replacement = await RefreshAsync(original);
+        await Client.PostAsJsonAsync(RevokeEndpoint, new RevokeTokenRequest { RefreshToken = replacement });
+
+        (await StatusOfRefreshAsync(original)).Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>A minute after the refresh the old token is worth nothing, even if its replacement was never used.</summary>
+    [Test]
+    public async Task RefreshToken_ReplacedLongerAgo_IsDead()
+    {
+        var original = (await LoginAsAdminAsync()).RefreshToken;
+        await RefreshAsync(original);
+
+        var hash = RefreshTokenHasher.Hash(original);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().RefreshTokens
+                .Where(token => token.TokenHash == hash)
+                .ExecuteUpdateAsync(set => set.SetProperty(token => token.RevokedAt, DateTime.UtcNow.AddSeconds(-61)));
+        }
+
+        (await StatusOfRefreshAsync(original)).Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    private async Task<string> RefreshAsync(string refreshToken)
+    {
+        var response = await Client.PostAsJsonAsync(RefreshEndpoint, new RefreshTokenRequest { RefreshToken = refreshToken });
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<RefreshTokenResponse>())!.RefreshToken;
+    }
+
+    private async Task<HttpStatusCode> StatusOfRefreshAsync(string refreshToken)
+        => (await Client.PostAsJsonAsync(RefreshEndpoint, new RefreshTokenRequest { RefreshToken = refreshToken })).StatusCode;
 
     [Test]
     public async Task RevokeToken_WithValidToken_ShouldSucceed()

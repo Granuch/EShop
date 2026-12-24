@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- FluentAssertions 8.12 writes a folder of its own into the repository root on every local build. Not wanted here. -->
+    <FluentAssertionsSkill>false</FluentAssertionsSkill>
+  </PropertyGroup>
+</Project>

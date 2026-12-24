@@ -84,8 +84,8 @@ sequenceDiagram
   running [`disable-2fa`](identity.md#post-apiv1adminusersiddisable-2fa) on their account. Do not tell users the
   codes shown at enrollment will let them sign in.
 - **Refresh rotates the token, one at a time.** [`POST /refresh-token`](identity.md#post-apiv1authrefresh-token)
-  invalidates the old refresh token as soon as it is used; run one refresh at a time (a parallel second refresh with
-  the same token gets `Auth.InvalidToken` or, rarely, `Auth.TokenAlreadyUsed`) and store the new pair before any other
+  replaces the refresh token every time; run one refresh at a time, send the same token again only if the reply was lost
+  (it is accepted for 60 seconds, until its replacement is used), and store the new pair before any other
   request that might itself trigger a refresh. How the shop's UI does this:
   [ui/README.md, "Sessions"](../../../ui/README.md#sessions).
 - **Wrong passwords throttle and then lock the account** ([Failed logins and

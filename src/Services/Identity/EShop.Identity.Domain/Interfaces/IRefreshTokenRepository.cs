@@ -26,4 +26,14 @@ public interface IRefreshTokenRepository
     /// or un-hashed lookup simply matches no row, and rotation reports "token already used".
     /// </summary>
     Task<int> RevokeTokenByHashAtomicallyAsync(string tokenHash, DateTime revokedAt, string? revokedByIp, string? replacedByTokenHash, string revokeReason, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts <paramref name="newSuccessorHash"/> in the place of the token that a refresh replaced this one with, so that a
+    /// client that never received that one can be given another. Every token is addressed by its <b>hash</b>.
+    /// </summary>
+    /// <returns>
+    /// 1 when done; 0 when the token was not replaced by a refresh at or after <paramref name="rotatedSince"/>, or when its
+    /// successor has been used, revoked or replaced meanwhile.
+    /// </returns>
+    Task<int> ReplaceUnusedSuccessorAtomicallyAsync(string tokenHash, string? successorHash, string newSuccessorHash, DateTime rotatedSince, CancellationToken cancellationToken = default);
 }

@@ -5,6 +5,9 @@ namespace EShop.Identity.Domain.Entities;
 /// </summary>
 public class RefreshTokenEntity
 {
+    /// <summary>The <see cref="RevokeReason"/> of a token that a refresh replaced.</summary>
+    public const string RotatedReason = "Rotated";
+
     public Guid Id { get; set; }
 
     /// <summary>
@@ -39,6 +42,9 @@ public class RefreshTokenEntity
     public bool IsExpired => DateTime.UtcNow >= ExpiresAt;
     public bool IsRevoked => RevokedAt != null;
     public bool IsActive => !IsRevoked && !IsExpired;
+
+    /// <summary>Whether a refresh replaced this token at or after <paramref name="since"/>, and nothing else ended it.</summary>
+    public bool WasRotatedSince(DateTime since) => RevokeReason == RotatedReason && RevokedAt >= since && !IsExpired;
 
     // Navigation property
     public ApplicationUser User { get; set; } = null!;

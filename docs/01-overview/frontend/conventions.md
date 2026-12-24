@@ -462,14 +462,16 @@ This section is an overview. The request and response contracts are in [identity
 | Token | Lifetime | Notes |
 |---|---|---|
 | Access token (JWT) | **15 minutes** (`expiresIn: 900`, in seconds) | Signed with HS256 or, once Identity is switched to its key pair, ES256: a client should not depend on which. Validated with **zero clock skew** by the gateway and every service; it stops working exactly at `exp` |
-| Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair; the old refresh token is dead from then on. The new one has 7 days again, so only a user who stays away for 7 days has to sign in |
+| Refresh token (opaque string) | **7 days** | **Rotated on every use.** `POST /api/v1/auth/refresh-token` returns a new pair, and the old refresh token is not to be used again. The new one has 7 days again, so only a user who stays away for 7 days has to sign in |
 
 - **Refresh.** Refresh shortly before `expiresIn` runs out, or on the first 401. Run only **one refresh at a time**: a
   second refresh with the same token fails. Requests that go out together (several tabs, a page and an action) have to
   share one refresh and its result.
-- **Rejected refresh tokens.** A replayed, revoked or expired refresh token answers **401 `Auth.InvalidToken`**
-  (observed). The source also has `Auth.TokenAlreadyUsed` for a rotation that loses a database race, but four parallel
-  refreshes of one token all produced `Auth.InvalidToken`. Handle both codes the same way: the user has to sign in
+- **A lost reply.** If a refresh times out or answers 5xx, send the same token again within **60 seconds**. A token that
+  was just replaced is accepted once more as long as its replacement is unused; signing out or changing the password
+  ends that at once.
+- **Rejected refresh tokens.** A revoked, expired or long replaced refresh token answers **401 `Auth.InvalidToken`**, and
+  one whose replacement has already been used **401 `Auth.TokenAlreadyUsed`**. Handle both codes the same way: the user has to sign in
   again, unless another request of theirs has just refreshed. Do not delete a stored pair on this answer: the pair that
   replaced the refused token may be in the same place by then.
 - **Log out.** `POST /api/v1/auth/revoke-token` with `{ "refreshToken": "…" }` answers **204**. The access token stays

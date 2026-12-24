@@ -81,8 +81,8 @@ public sealed class CreatePaymentIntentCommandHandler : IRequestHandler<CreatePa
         //
         // Stage 6 (H2, M3). No catch either. Failing to reach Stripe says nothing about the payment. It used to be
         // recorded Failed with a PaymentFailedEvent, which cancelled the order. Nothing has been written, so the
-        // exception just propagates: a temporary failure is PaymentProviderUnavailableException (503), anything else
-        // a 500. The calls are idempotent (M1), so the retry gets back the same customer and intent.
+        // exception just propagates: a temporary failure is PaymentProviderUnavailableException (503), a refusal by
+        // Stripe a 502, anything else a 500. The calls are idempotent (M1), so the retry gets back the same customer and intent.
         var stripeCustomerId = await _stripeCustomerService.CreateOrGetCustomerAsync(
             payment.UserId,
             request.Email,
