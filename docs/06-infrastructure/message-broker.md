@@ -60,6 +60,10 @@ This supports eventual consistency while reducing direct runtime coupling.
 ## Reliability Considerations
 
 - Keep consumers idempotent where possible.
+- Messages of one queue are handled in parallel and in no fixed order, and events of different types travel in separate
+  queues. A consumer that updates a record several messages can reach at once must not rely on retries to sort them out:
+  they are retried at the same intervals and collide again. Payment handles
+  [one order's events one at a time](../05-services/payment-service.md#one-orders-events-are-handled-one-at-a-time).
 - Monitor queue depth and retry behavior.
 - Use dead-letter/retry visibility to detect failing workflows.
 - Keep message contract changes backward-compatible when possible.
@@ -93,4 +97,4 @@ Use:
 ---
 
 **Version**: 2.0  
-**Last Updated**: 2026-04-14
+**Last Updated**: 2026-12-24

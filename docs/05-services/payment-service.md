@@ -65,6 +65,24 @@ Payment service participates in asynchronous order flow by:
 - processing payment outcomes
 - publishing payment result events for ordering updates
 
+### One order's events are handled one at a time
+
+`OrderCreatedEvent`, `OrderTotalChangedEvent` and `OrderCancelledEvent` arrive in three queues, and each queue is
+consumed in parallel. Before it reads the payment, each consumer takes a PostgreSQL advisory lock on the order
+(`IPaymentRepository.LockOrderAsync`), which ends with its transaction. So events of one order wait for each other, in
+one Payment replica or several, and events of other orders do not.
+
+- **Order of arrival does not matter.** `PaymentTransaction.AmountAsOf` holds the instant of the total the payment
+  reflects, and an older total that arrives later is ignored.
+- **Webhooks and requests do not take the lock.** If one of them changes the payment while a consumer is working on it,
+  the row version (`xmin`) rejects whichever saves second, and the consumer's message is retried.
+- **An amount that is already charged is not revised.** The message goes to `payment_order_total_changed_error` at once,
+  for a person to refund the payment or correct the order.
+
+Without the lock, several quick edits of an order collided on the row version and were retried in step until the retries
+ran out. If the newest total was among the messages that ended in the error queue, the payment stayed on an old amount.
+See [Payments left on an old amount](#payments-left-on-an-old-amount) for finding such payments.
+
 ---
 
 ## API Areas (High Level)
@@ -123,6 +141,28 @@ And emits structured logs, traces, and metrics for payment diagnostics.
 - Keep Stripe and JWT secrets environment-specific and non-placeholder.
 - Treat webhook and idempotency behavior as critical regression areas.
 - Validate payment state transitions with integration tests.
+
+### Payments left on an old amount
+
+This lists the Pending orders whose payment is for another amount. It only reads. The two services have separate
+databases, so the comparison is made in the shell (bash):
+
+```bash
+join -t'|' \
+  <(kubectl -n eshop exec ordering-postgres-0 -- psql -U postgres -d eshop_ordering -Atc \
+    "select \"Id\", \"TotalPrice\" from \"Orders\" where \"Status\" = 'Pending'" | LC_ALL=C sort) \
+  <(kubectl -n eshop exec payment-postgres-0 -- psql -U postgres -d eshop_payment -Atc \
+    "select \"OrderId\", \"Amount\", \"Status\" from \"PaymentTransactions\" where \"Status\" in ('Pending', 'Processing', 'Success')" | LC_ALL=C sort) \
+  | awk -F'|' '$2 != $3 { print "order " $1 ": total " $2 ", payment " $3 " (" $4 ")" }'
+```
+
+An order edited a moment ago can appear for a few seconds. What to do with one that stays:
+
+- **`Pending` or `Processing`**: nothing is charged yet. Change an item's quantity and change it back. Each change sends
+  the order's current total to Payment. Moving the order's messages from `payment_order_total_changed_error` back to
+  `payment_order_total_changed` does the same, because older totals among them are ignored.
+- **`Success`**: the customer paid the old amount and the order cannot become Paid. Refund the payment, or settle the
+  difference with the customer.
 
 ---
 

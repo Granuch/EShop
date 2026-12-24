@@ -26,6 +26,30 @@ public class PaymentRepository : IPaymentRepository
             .FirstOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
     }
 
+    /// <summary>
+    /// A PostgreSQL advisory lock, released by the server when the transaction commits or rolls back, or when the
+    /// connection is lost. Two orders whose ids hash alike only wait for each other. A wait longer than the command
+    /// timeout fails like any other database error, and the message is retried.
+    /// <para>InMemory (tests) has neither transactions nor locks, so there it does nothing.</para>
+    /// </summary>
+    public async Task LockOrderAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        if (!_context.Database.IsRelational())
+        {
+            return;
+        }
+
+        if (_context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "LockOrderAsync must run inside a transaction: without one the lock is released as soon as it is taken.");
+        }
+
+        var key = $"payment-order:{orderId:D}";
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+    }
+
     public Task<PaymentTransaction?> GetByPaymentIntentIdAsync(string paymentIntentId, CancellationToken cancellationToken = default)
     {
         return _context.PaymentTransactions

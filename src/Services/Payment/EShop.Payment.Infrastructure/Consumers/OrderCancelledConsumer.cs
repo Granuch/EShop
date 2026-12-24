@@ -43,6 +43,8 @@ namespace EShop.Payment.Infrastructure.Consumers;
 ///   so the customer could pay a cancelled order. Any other Failed payment has nothing to cancel.</item>
 ///   <item><b>Refunded, Cancelled</b> — nothing to do.</item>
 /// </list>
+/// <para>Handled one at a time with the order's other events (<see cref="IPaymentRepository.LockOrderAsync"/>), so a
+/// burst of item changes cannot use up a cancellation's retries and leave the payment open.</para>
 /// <para>Any other failure (a Stripe outage, the database) propagates unchanged and is retried.</para>
 /// </summary>
 public class OrderCancelledConsumer : IdempotentConsumer<OrderCancelledEvent, PaymentDbContext>
@@ -85,6 +87,8 @@ public class OrderCancelledConsumer : IdempotentConsumer<OrderCancelledEvent, Pa
     {
         var message = context.Message;
         var now = DateTime.UtcNow;
+
+        await _paymentRepository.LockOrderAsync(message.OrderId, cancellationToken);
 
         var payment = await _paymentRepository.GetByOrderIdAsync(message.OrderId, cancellationToken);
 

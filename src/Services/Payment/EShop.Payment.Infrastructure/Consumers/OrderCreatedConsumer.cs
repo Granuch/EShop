@@ -21,6 +21,8 @@ namespace EShop.Payment.Infrastructure.Consumers;
 ///   <item><b>Stripe off</b> — the order is settled through the simulator (<see cref="IPaymentProcessor"/>).</item>
 /// </list>
 /// A payment still in flight that this consumer did not start is left to the flow that owns it.
+/// <para>Handled one at a time with the order's other events (<see cref="IPaymentRepository.LockOrderAsync"/>): an item
+/// change or a cancellation that arrives while the payment is being recorded waits for it instead of failing.</para>
 /// </summary>
 public class OrderCreatedConsumer : IdempotentConsumer<OrderCreatedEvent, PaymentDbContext>
 {
@@ -62,6 +64,8 @@ public class OrderCreatedConsumer : IdempotentConsumer<OrderCreatedEvent, Paymen
     protected override async Task HandleAsync(ConsumeContext<OrderCreatedEvent> context, CancellationToken cancellationToken)
     {
         var message = context.Message;
+
+        await _paymentRepository.LockOrderAsync(message.OrderId, cancellationToken);
 
         var payment = await _paymentRepository.GetByOrderIdAsync(message.OrderId, cancellationToken);
         if (payment is not null && TerminalStatuses.Contains(payment.Status))

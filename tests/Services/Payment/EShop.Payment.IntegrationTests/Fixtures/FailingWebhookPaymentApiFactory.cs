@@ -58,6 +58,9 @@ public sealed class FailingWebhookPaymentApiFactory : StripeEnabledPaymentApiFac
         public Task<PaymentTransaction?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
             => inner.GetByIdAsync(id, cancellationToken);
 
+        public Task LockOrderAsync(Guid orderId, CancellationToken cancellationToken = default)
+            => inner.LockOrderAsync(orderId, cancellationToken);
+
         public Task<PaymentTransaction?> GetByOrderIdAsync(Guid orderId, CancellationToken cancellationToken = default)
             => inner.GetByOrderIdAsync(orderId, cancellationToken);
 
