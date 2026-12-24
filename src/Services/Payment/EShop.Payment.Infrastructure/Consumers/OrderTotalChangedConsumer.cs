@@ -31,7 +31,13 @@ namespace EShop.Payment.Infrastructure.Consumers;
 ///   <item><b>Failed, Cancelled, Refunded</b> — the order is, or is about to be, final; nothing will be charged.
 ///   Nothing to do.</item>
 /// </list>
-/// <para>Any other failure (a Stripe outage, the database) propagates unchanged and is retried.</para>
+/// <para><b>One order's events are handled one at a time</b> (<see cref="IPaymentRepository.LockOrderAsync"/>, taken by
+/// every consumer of order events here). Several quick edits arrive together. Handled in parallel, they all read the
+/// payment at one row version, one save won, and the rest were retried in step and collided again. Whatever was left
+/// after the last retry went to the error queue, and if the newest total was in it, the payment kept an old one for
+/// good.</para>
+/// <para>Any other failure (a Stripe outage, the database, a webhook or a request that changed the payment meanwhile)
+/// propagates unchanged and is retried.</para>
 /// </summary>
 public class OrderTotalChangedConsumer : IdempotentConsumer<OrderTotalChangedEvent, PaymentDbContext>
 {
@@ -63,6 +69,8 @@ public class OrderTotalChangedConsumer : IdempotentConsumer<OrderTotalChangedEve
     {
         var message = context.Message;
         var now = DateTime.UtcNow;
+
+        await _paymentRepository.LockOrderAsync(message.OrderId, cancellationToken);
 
         var payment = await _paymentRepository.GetByOrderIdAsync(message.OrderId, cancellationToken)
             ?? throw new PaymentNotRecordedYetException(message.OrderId);

@@ -411,6 +411,9 @@ public class PaymentWriteCollisionTests
         public Task<PaymentTransaction?> GetByOrderIdAsync(Guid orderId, CancellationToken cancellationToken = default)
             => inner.GetByOrderIdAsync(orderId, cancellationToken);
 
+        public Task LockOrderAsync(Guid orderId, CancellationToken cancellationToken = default)
+            => inner.LockOrderAsync(orderId, cancellationToken);
+
         public Task<PaymentTransaction?> GetByPaymentIntentIdAsync(string paymentIntentId, CancellationToken cancellationToken = default)
             => inner.GetByPaymentIntentIdAsync(paymentIntentId, cancellationToken);
 
