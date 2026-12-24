@@ -1,4 +1,5 @@
 using EShop.Payment.API.Endpoints;
+using EShop.Payment.API.Infrastructure.Configuration;
 using EShop.Payment.API.Infrastructure.HealthChecks;
 using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
@@ -189,6 +190,7 @@ try
         .AddNotFound()
         .AddEfConcurrency()
         .AddEfDuplicateKey()
+        .AddStripeRefusal()
         .AddMalformedJsonBody());
 
     var app = builder.Build();

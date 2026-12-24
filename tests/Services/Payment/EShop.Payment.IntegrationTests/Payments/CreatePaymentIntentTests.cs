@@ -181,6 +181,32 @@ public class CreatePaymentIntentTests : AuthenticatedIntegrationTestBase
     }
 
     /// <summary>
+    /// frontend-contracts F-53. A refusal no retry can fix, here a wrong secret key, was a 500 that looked like a defect of
+    /// ours. Stripe's message names the key, so it must not reach the customer.
+    /// </summary>
+    [Test]
+    public async Task ARefusalByStripe_Is502_NamesNoSecret_AndRecordsNothing()
+    {
+        var seeded = await SeedAsync();
+        Stripe.StripeCustomers
+            .Setup(x => x.CreateOrGetCustomerAsync(TestUserId, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new global::Stripe.StripeException("Invalid API Key provided: sk_test_abc") { HttpStatusCode = HttpStatusCode.Unauthorized });
+
+        var response = await Client.PostAsJsonAsync(Endpoint, new { seeded.OrderId });
+
+        var text = await response.Content.ReadAsStringAsync();
+        var untouched = await Stripe.FindByOrderIdAsync(seeded.OrderId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadGateway));
+            Assert.That(text, Does.Contain("PAYMENT_PROVIDER_REFUSED"));
+            Assert.That(text, Does.Not.Contain("sk_test"));
+            Assert.That(untouched!.Status, Is.EqualTo(PaymentStatus.Pending));
+            Assert.That(OutboxRowsFor(seeded.OrderId, "PaymentFailedEvent"), Is.Zero);
+        });
+    }
+
+    /// <summary>
     /// Payment audit Stage 6 (H2), over HTTP. A Stripe outage used to be recorded as the payment failing, with a
     /// PaymentFailedEvent, so Ordering cancelled the order and every later attempt was a conflict.
     /// </summary>

@@ -192,7 +192,7 @@ is now `Processing`.
 | 404 | `PAYMENT_NOT_FOUND` | The order belongs to another user and the caller does not hold `payments.write`: `"Payment not found."` |
 | 409 | `PAYMENT_NOT_READY` | Payment has no record for this order yet: `"The order's payment is not ready yet. Retry shortly."`. **Also for an order id that does not exist at all** |
 | 409 | `PAYMENT_ALREADY_EXISTS` | The payment cannot be paid by card: it was paid, settled offline, refunded, cancelled or failed, or staff are settling it through the simulator. `detail` names the status: `"This order's payment is Success and cannot be paid by card."` (observed for `Success`, `Refunded` and `Cancelled`) |
-| 500 | `InternalServerError` | Stripe refused the request for a reason a retry cannot fix. Observed for an order of 90 194 313 174.00 (Stripe: "Amount must be no more than $9,999,999,999.99"). Nothing was recorded; the payment stays `Pending` (F-53) |
+| 502 | `PAYMENT_PROVIDER_REFUSED` | Stripe refused the request for a reason a retry cannot fix, such as a wrong secret key in this deployment or an amount above its maximum. Observed for an order of 90 194 313 174.00 (Stripe: "Amount must be no more than $9,999,999,999.99"). Nothing was recorded; the payment stays `Pending` (F-53) |
 | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` | Stripe could not be reached, timed out or was rate limited, when creating or when resuming: `"The payment provider is unavailable. Retry shortly."`. Nothing was recorded; retry (from source) |
 | 503 | `STRIPE_NOT_ENABLED` | Stripe is switched off in this deployment; orders are then settled by the simulator (from source) |
 
@@ -1006,8 +1006,8 @@ export interface PaymentSimulationDiagnostics {
 > `GET /api/v1/orders/{id}` with back-off, or poll the payment, which turns `Success` as soon as Stripe's webhook
 > arrives.
 
-> ⚠ **`create-intent` can answer a generic 500** when Stripe refuses the request outright, for example for an amount
-> above Stripe's maximum. Nothing was recorded, and retrying does not help. (F-53)
+> ⚠ **`create-intent` answers 502 `PAYMENT_PROVIDER_REFUSED`** when Stripe refuses the request outright, for example for
+> an amount above Stripe's maximum. Nothing was recorded, and retrying does not help. (F-53, fixed: it was a generic 500)
 
 > **Two different `status` fields.** `Payment.status` is one of ours (`"Processing"`); create-intent's `status` is
 > Stripe's lower-case intent status (`"requires_payment_method"`). Type them separately.

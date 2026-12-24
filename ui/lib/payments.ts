@@ -74,6 +74,9 @@ export async function startPayment(orderId: string): Promise<StartPaymentResult>
             return { kind: "retry" }
         case "PAYMENT_PROVIDER_UNAVAILABLE":
             return { kind: "retry" }
+        // Stripe said no for good (its key, the amount), so there is nothing to try again.
+        case "PAYMENT_PROVIDER_REFUSED":
+            return { kind: "closed", message: "Card payment is not available for this order right now. Please contact the shop" }
         case "PAYMENT_ALREADY_EXISTS":
             return { kind: "closed", message: problem.detail ?? "This order cannot be paid by card" }
         case "PAYMENT_NOT_FOUND":
