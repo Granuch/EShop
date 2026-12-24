@@ -17,13 +17,30 @@ public class CatalogConfigurationTests
     [TestCase("not-a-url")]
     public void TheHostRefusesToStart_WithoutAnAbsoluteCatalogUrl(string baseUrl)
     {
-        using var factory = new CatalogUrlFactory(baseUrl);
+        StartupFailure(baseUrl).Should().Match<Exception>(
+            e => Flatten(e).Any(m => m.Contains("CatalogService:BaseUrl")),
+            "the startup failure must name the missing setting");
+    }
 
-        var act = () => factory.CreateClient();
+    /// <summary>
+    /// The setting is checked while the host starts, and a host that fails to start disposes itself. The test server may be
+    /// just about to use it then and reports <see cref="ObjectDisposedException"/> in place of the real failure. That says
+    /// nothing about the setting, so the host is started again. A host that does start fails the test at once.
+    /// </summary>
+    private static Exception StartupFailure(string baseUrl)
+    {
+        const int attempts = 5;
 
-        act.Should().Throw<Exception>()
-            .Where(e => Flatten(e).Any(m => m.Contains("CatalogService:BaseUrl")),
-                "the startup failure must name the missing setting");
+        for (var attempt = 1; ; attempt++)
+        {
+            using var factory = new CatalogUrlFactory(baseUrl);
+            var failure = Assert.Catch(() => factory.CreateClient())!;
+
+            if (failure is not ObjectDisposedException || attempt == attempts)
+            {
+                return failure;
+            }
+        }
     }
 
     private static IEnumerable<string> Flatten(Exception e)
