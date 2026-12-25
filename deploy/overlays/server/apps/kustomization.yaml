@@ -28,9 +28,9 @@ configMapGenerator:
       - Cors__AllowedOrigins__0=https://granuch-shop.duckdns.org
       - Cors__AllowedOrigins__1=https://granuch-shop.duckdns.org
       # The public key every component checks ES256 access tokens with: the base64 text of the PEM block, on one line.
-      # Not a secret. Empty means none yet. Its private half is jwt-private-key in infra/secrets.enc.yaml. The order
+      # Not a secret. Its private half is jwt-private-key in infra/secrets.enc.yaml. The order
       # of the steps matters: docs/02-getting-started/jwt-key-pair.md.
-      - JwtSettings__PublicKeys__0=
+      - JwtSettings__PublicKeys__0=MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEq2TIR51IVVDj085Rx/j172O3kEn7KIh+z2x2nLn4RCKfZvn1Azn0gu6Tv7XAPExVsDzGMLd/FAld1jx8Nkq5cQ==
   - name: identity-config
     behavior: merge
     literals:
