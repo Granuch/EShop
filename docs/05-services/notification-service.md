@@ -44,7 +44,7 @@ Notification service follows layered architecture:
 
 `NotificationConfigurationGuard` runs before anything is registered, so a misconfigured deploy never starts: the
 Identity base URL, the password-reset and email-confirmation URLs, the SMTP host, sender and security mode, every email template, the
-connection string, the internal API key, the JWT signing key (through the shared `JwtSecretGuard`) and a non-empty
+connection string, the internal API key, the public keys of the access tokens and a non-empty
 JWT issuer and audience. Sandbox is guarded like Production; Production additionally requires https,
 non-loopback reset and confirmation URLs and TLS on SMTP.
 
@@ -156,9 +156,9 @@ every 502.
 
 Gaining a web surface meant gaining the rest of the stack every other service already had:
 
-- **JWT bearer authentication** against `JwtSettings:SecretKey` / `PublicKeys` / `Issuer` / `Audience`, through the
+- **JWT bearer authentication** against `JwtSettings:PublicKeys` / `Issuer` / `Audience`, through the
   shared `AddEShopJwtAuthentication`: issuer, audience and lifetime are checked with zero clock skew, and
-  only HS256 signatures made with the secret and ES256 signatures of a listed public key are accepted.
+  only ES256 signatures of a listed public key are accepted.
 - **CORS** through the shared `CorsOriginGuard`, validated while the host is composed rather than
   inside the `AddPolicy` lambda that CORS builds lazily.
 - **A global rate limiter** partitioned per client address, off under `Testing` unless

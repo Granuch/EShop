@@ -26,8 +26,8 @@ namespace EShop.Tests.Shared;
 /// </para>
 ///
 /// <para>
-/// <b>Both ways of signing are tested on the same host:</b> HS256 with the shared secret and ES256 with a key pair. The
-/// host knows two public keys, as it does while one key replaces another.
+/// <b>The host knows two public keys</b>, as it does while one key replaces another. It is also still given the secret
+/// that all components once shared, which must mean nothing any more.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -35,12 +35,11 @@ namespace EShop.Tests.Shared;
 public abstract class AccessTokenValidationContract
 {
     /// <summary>
-    /// 72 bytes, more than the suites' own keys. HS384 and HS512 need 48 and 64: under a shorter key a token signed with
-    /// them is refused for the key's size, whether or not the algorithm is pinned.
+    /// What <c>JwtSettings:SecretKey</c> used to hold. 72 bytes, because HS512 needs 64: under a shorter key such a token
+    /// is refused for the key's size, whether or not the algorithm is pinned.
     /// </summary>
-    private const string SecretKey = "SigningMaterialOfTheTokenValidationContractLongEnoughForHS512AsWell12345";
+    private const string OldSharedSecret = "SigningMaterialOfTheTokenValidationContractLongEnoughForHS512AsWell12345";
 
-    private const string OtherSecretKey = "SomebodyElsesSigningMaterialWhichNoComponentWasEverConfiguredWithAtAll12";
     private const string Issuer = "EShop.TokenContract.Issuer";
     private const string Audience = "EShop.TokenContract.Audience";
 
@@ -70,7 +69,8 @@ public abstract class AccessTokenValidationContract
         _suiteFactory = CreateFactory();
         _factory = _suiteFactory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("JwtSettings:SecretKey", SecretKey);
+            builder.UseSetting("JwtSettings:SecretKey", OldSharedSecret);
+            builder.UseSetting("JwtSettings:PrivateKey", _keys.PrivateKey); // read by Identity alone
             builder.UseSetting("JwtSettings:PublicKeys:0", _keys.PublicKey);
             builder.UseSetting("JwtSettings:PublicKeys:1", _nextKeys.PublicKeyPem);
             builder.UseSetting("JwtSettings:Issuer", Issuer);
@@ -93,7 +93,7 @@ public abstract class AccessTokenValidationContract
     [Test]
     public async Task AValidToken_IsAccepted()
     {
-        using var response = await SendAsync(Token());
+        using var response = await SendAsync(Es256Token(_keys));
 
         Assert.That(response.StatusCode, Accepted);
     }
@@ -109,45 +109,50 @@ public abstract class AccessTokenValidationContract
     [Test]
     public Task AnExpiredToken_IsRefused_WithNoClockSkew()
         // Half a minute, not an hour: the library forgives five minutes unless it is told not to.
-        => AssertRefused(Token(expiresIn: TimeSpan.FromSeconds(-30)));
+        => AssertRefused(Es256Token(_keys, expiresIn: TimeSpan.FromSeconds(-30)));
 
     [Test]
     public Task AnUnsignedToken_IsRefused()
-        => AssertRefused(Token(algorithm: "none"));
+        => AssertRefused(Token("none", keyId: null, _ => []));
+
+    [Test]
+    public Task AnUnsignedToken_NamingAKnownKey_IsRefused()
+        => AssertRefused(Token("none", _keys.KeyId, _ => []));
 
     [Test]
     public async Task AToken_WhoseSignatureWasRemoved_IsRefused()
     {
-        var token = Token();
+        var token = Es256Token(_keys);
 
         await AssertRefused(token[..(token.LastIndexOf('.') + 1)]);
     }
 
+    /// <summary>
+    /// How every token was signed before the key pair. Whoever once read the secret from any component could still make
+    /// themselves an administrator if one of them accepted this.
+    /// </summary>
     [Test]
-    public Task AToken_SignedWithAnotherKey_IsRefused()
-        => AssertRefused(Token(secretKey: OtherSecretKey));
+    public Task AToken_SignedWithTheOldSharedSecret_IsRefused(
+        [Values(SecurityAlgorithms.HmacSha256, SecurityAlgorithms.HmacSha384, SecurityAlgorithms.HmacSha512)] string algorithm,
+        [Values] bool namingAKnownKey)
+    {
+        var secret = Encoding.UTF8.GetBytes(OldSharedSecret);
 
-    /// <summary>The right key, the right claims and a correct signature: only the algorithm is not the pinned one.</summary>
-    [TestCase(SecurityAlgorithms.HmacSha384)]
-    [TestCase(SecurityAlgorithms.HmacSha512)]
-    public Task AToken_SignedWithAnotherAlgorithm_IsRefused(string algorithm)
-        => AssertRefused(Token(algorithm: algorithm));
+        return AssertRefused(Token(algorithm, namingAKnownKey ? _keys.KeyId : null, content => algorithm switch
+        {
+            SecurityAlgorithms.HmacSha256 => HMACSHA256.HashData(secret, content),
+            SecurityAlgorithms.HmacSha384 => HMACSHA384.HashData(secret, content),
+            _ => HMACSHA512.HashData(secret, content)
+        }));
+    }
 
     [Test]
     public Task AToken_ForAnotherAudience_IsRefused()
-        => AssertRefused(Token(audience: "EShop.SomeoneElse"));
+        => AssertRefused(Es256Token(_keys, audience: "EShop.SomeoneElse"));
 
     [Test]
     public Task AToken_FromAnotherIssuer_IsRefused()
-        => AssertRefused(Token(issuer: "EShop.SomeoneElse"));
-
-    [Test]
-    public async Task ATokenSignedWithThePrivateKey_IsAccepted()
-    {
-        using var response = await SendAsync(Es256Token(_keys));
-
-        Assert.That(response.StatusCode, Accepted);
-    }
+        => AssertRefused(Es256Token(_keys, issuer: "EShop.SomeoneElse"));
 
     /// <summary>While a key is being replaced, tokens of the old one and of the new one are in use together.</summary>
     [Test]
@@ -164,23 +169,19 @@ public abstract class AccessTokenValidationContract
 
     [Test]
     public Task AnEs256Token_SignedWithAForeignKey_ButNamingAKnownOne_IsRefused()
-        => AssertRefused(Es256Token(_foreignKeys, keyId: _keys.KeyId));
+        => AssertRefused(Es256TokenNaming(_keys.KeyId, _foreignKeys));
 
     [Test]
     public Task AnEs256Token_NamingTheOtherKnownKey_IsRefused()
-        => AssertRefused(Es256Token(_keys, keyId: _nextKeys.KeyId));
+        => AssertRefused(Es256TokenNaming(_nextKeys.KeyId, _keys));
 
     [Test]
     public Task AnEs256Token_NamingNoKey_IsRefused()
-        => AssertRefused(Es256Token(_keys, keyId: null));
+        => AssertRefused(Es256TokenNaming(null, _keys));
 
     [Test]
     public Task AnEs256Token_WithAnotherHash_IsRefused()
         => AssertRefused(Token(SecurityAlgorithms.EcdsaSha384, _keys.KeyId, content => _keys.Sign(content, HashAlgorithmName.SHA384)));
-
-    [Test]
-    public Task AnExpiredEs256Token_IsRefused()
-        => AssertRefused(Es256Token(_keys, expiresIn: TimeSpan.FromSeconds(-30)));
 
     [Test]
     public async Task AnEs256Token_WhoseContentWasChanged_IsRefused()
@@ -193,7 +194,7 @@ public abstract class AccessTokenValidationContract
     }
 
     /// <summary>
-    /// The classic attack on a move from a secret to a key pair: the public key is known to everybody, so a check that
+    /// The classic attack on a check with a public key: the key is known to everybody, so a check that
     /// used it as the secret of an HS256 token would accept anybody's token.
     /// </summary>
     [Test]
@@ -211,15 +212,9 @@ public abstract class AccessTokenValidationContract
             content => HMACSHA256.HashData(secret, content)));
     }
 
-    /// <summary>The reverse: a token that says ES256 and is signed with the secret all components share.</summary>
-    [Test]
-    public Task AnEs256Token_SignedWithTheSharedSecret_IsRefused()
-        => AssertRefused(Token(SecurityAlgorithms.EcdsaSha256, _keys.KeyId,
-            content => HMACSHA512.HashData(Encoding.UTF8.GetBytes(SecretKey), content)));
-
     /// <summary>
-    /// A component that started without the key would work until Identity began to sign with it, and then refuse
-    /// everybody. A private key counts as malformed here: the setting is not a secret.
+    /// A component that started anyway would report healthy and refuse everybody. A private key counts as malformed here:
+    /// the setting is not a secret.
     /// </summary>
     [Test]
     public void APublicKeyThatIsNotOne_StopsTheHost([Values("#{JWT_PUBLIC_KEY}#", "private")] string value)
@@ -231,6 +226,18 @@ public abstract class AccessTokenValidationContract
         var failure = Assert.Catch(() => factory.CreateClient().Dispose());
 
         Assert.That(failure!.ToString(), Does.Contain("JwtSettings:PublicKeys:0 is not a PUBLIC KEY"));
+    }
+
+    /// <summary>In Testing, the most lenient environment, so this holds in all of them.</summary>
+    [Test]
+    public void NoPublicKey_StopsTheHost()
+    {
+        using var suiteFactory = CreateFactory();
+        using var factory = suiteFactory.WithWebHostBuilder(builder => builder.UseSetting("JwtSettings:PublicKeys:0", ""));
+
+        var failure = Assert.Catch(() => factory.CreateClient().Dispose());
+
+        Assert.That(failure!.ToString(), Does.Contain("JwtSettings:PublicKeys is not configured"));
     }
 
     private async Task AssertRefused(string token)
@@ -252,33 +259,15 @@ public abstract class AccessTokenValidationContract
         return await _client.SendAsync(request);
     }
 
-    /// <summary>An HS256 token as Identity issues it, except for what the caller changes.</summary>
-    private static string Token(
-        string algorithm = SecurityAlgorithms.HmacSha256,
-        string secretKey = SecretKey,
-        string issuer = Issuer,
-        string audience = Audience,
-        TimeSpan? expiresIn = null)
-    {
-        var key = Encoding.UTF8.GetBytes(secretKey);
-
-        return Token(algorithm, keyId: null, content => algorithm switch
-        {
-            "none" => [],
-            SecurityAlgorithms.HmacSha256 => HMACSHA256.HashData(key, content),
-            SecurityAlgorithms.HmacSha384 => HMACSHA384.HashData(key, content),
-            SecurityAlgorithms.HmacSha512 => HMACSHA512.HashData(key, content),
-            _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "no signature is written for it here")
-        }, issuer, audience, expiresIn);
-    }
-
     /// <summary>An ES256 token as Identity issues it, naming the key it is signed with.</summary>
-    private static string Es256Token(TestJwtKeyPair keys, TimeSpan? expiresIn = null)
-        => Es256Token(keys, keys.KeyId, expiresIn);
+    private static string Es256Token(
+        TestJwtKeyPair keys, string issuer = Issuer, string audience = Audience, TimeSpan? expiresIn = null)
+        => Token(SecurityAlgorithms.EcdsaSha256, keys.KeyId, content => keys.Sign(content, HashAlgorithmName.SHA256),
+            issuer, audience, expiresIn);
 
-    private static string Es256Token(TestJwtKeyPair keys, string? keyId, TimeSpan? expiresIn = null)
-        => Token(SecurityAlgorithms.EcdsaSha256, keyId, content => keys.Sign(content, HashAlgorithmName.SHA256),
-            expiresIn: expiresIn);
+    /// <summary>The same, naming another key or none.</summary>
+    private static string Es256TokenNaming(string? keyId, TestJwtKeyPair keys)
+        => Token(SecurityAlgorithms.EcdsaSha256, keyId, content => keys.Sign(content, HashAlgorithmName.SHA256));
 
     /// <summary>An administrator's token with the given header and signature.</summary>
     private static string Token(

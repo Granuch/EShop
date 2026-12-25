@@ -37,8 +37,7 @@ Identity service already includes:
 ### 1) Authentication flow hardening
 - Validate login/refresh/logout behavior.
 - Ensure token settings are environment-safe.
-- Finish the move to a key pair for access tokens: see
-  [the operator's guide](../02-getting-started/jwt-key-pair.md). Removing the shared secret is still to be written.
+- Access tokens are signed with a key pair: see [the operator's guide](../02-getting-started/jwt-key-pair.md).
 - Keep placeholder detection strict for non-local environments.
 
 ### 2) Authorization and policy refinement

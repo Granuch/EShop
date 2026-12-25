@@ -90,11 +90,11 @@ create the pair and in which order to release it:
 - Replace the whole file from a plaintext Secret (public key only):
   `sops encrypt --filename-override deploy/overlays/server/infra/secrets.enc.yaml plain.yaml > deploy/overlays/server/infra/secrets.enc.yaml`,
   then delete `plain.yaml`.
-- Keys: the five `*-db-password`s, `redis-password`, `rabbitmq-username`, `rabbitmq-password`, `jwt-secret-key`,
+- Keys: the five `*-db-password`s, `redis-password`, `rabbitmq-username`, `rabbitmq-password`,
   `jwt-private-key` (Identity signs with it and does not start without it), `internal-service-api-key`,
   `seed-admin-password`, `smtp-username`, `smtp-password`, `smtp-from-email`,
   `stripe-secret-key` (test mode only), `stripe-publishable-key`, `stripe-webhook-secret`, `seq-admin-password`,
-  `grafana-admin-password`, `duckdns-token`.
+  `grafana-admin-password`, `duckdns-token`. The server's file may still hold `jwt-secret-key`, which nothing reads.
 
 Values go into connection strings, so keep them free of `;`, `=` and quotes (hex is safest). `jwt-private-key` is the
 exception: it is base64 and goes into no connection string.

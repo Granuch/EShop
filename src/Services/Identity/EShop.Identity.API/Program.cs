@@ -253,11 +253,11 @@ try
     // Add Metrics
     builder.Services.AddSingleton<IIdentityMetrics, IdentityMetrics>();
 
-    // Configure JWT Authentication, after AddIdentity, whose cookie would otherwise stay the default scheme. The shared
-    // JwtSecretGuard runs inside, so an unusable signing key stops the host here.
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    // Configure JWT Authentication, after AddIdentity, whose cookie would otherwise stay the default scheme. Reads the
+    // public keys, and stops the host here when there is none.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
 
-    // What new tokens are signed with. After the check above, which has already refused an unusable secret.
+    // What new tokens are signed with: the private key, whose public half must be among the keys above.
     builder.Services.AddAccessTokenSigning(builder.Configuration);
 
     // MapInboundClaims (default true) is load-bearing here and was previously implicit:

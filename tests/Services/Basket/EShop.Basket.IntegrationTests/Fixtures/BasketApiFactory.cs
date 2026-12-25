@@ -18,13 +18,11 @@ namespace EShop.Basket.IntegrationTests.Fixtures;
 ///
 /// <para>
 /// Every setting goes through <c>UseSetting</c> (host configuration). <c>Program.cs</c> reads the JWT settings and
-/// the Redis connection string while composing the app, and a <c>ConfigureAppConfiguration</c> source arrives too
-/// late; until S2 the JWT values only worked because <c>appsettings.Testing.json</c> held the same ones.
+/// the Redis connection string while composing the app, and a <c>ConfigureAppConfiguration</c> source arrives too late.
 /// </para>
 /// </summary>
 public class BasketApiFactory : WebApplicationFactory<Program>
 {
-    public const string JwtSecret = "TestSecretKeyThatIsLongEnoughForHS256Algorithm12345!";
     private const string JwtIssuer = "EShop.Basket.Test";
     private const string JwtAudience = "EShop.Test";
 
@@ -92,7 +90,7 @@ public class BasketApiFactory : WebApplicationFactory<Program>
             : [new Claim(EmailVerification.ClaimType, emailVerified, ClaimValueTypes.Boolean)];
 
         return TestAccessToken.Create(
-            new TestTokenSettings(JwtSecret, JwtIssuer, JwtAudience),
+            new TestTokenSettings(JwtIssuer, JwtAudience),
             userId,
             roles,
             permissions,
@@ -103,7 +101,7 @@ public class BasketApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
 
-        builder.UseSetting("JwtSettings:SecretKey", JwtSecret);
+        builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
         builder.UseSetting("JwtSettings:Issuer", JwtIssuer);
         builder.UseSetting("JwtSettings:Audience", JwtAudience);
         builder.UseSetting("ConnectionStrings:Redis", RedisConnectionString);

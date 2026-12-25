@@ -2,10 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using EShop.Payment.Domain.Entities;
 using EShop.Payment.IntegrationTests.Fixtures;
-using Microsoft.IdentityModel.Tokens;
+using EShop.Tests.Shared;
 
 namespace EShop.Payment.IntegrationTests.Payments;
 
@@ -100,9 +99,6 @@ public class PaymentRefundAndSecurityTests : AuthenticatedIntegrationTestBase
 
     private static string GenerateTokenWithoutSubjectClaim()
     {
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(PaymentApiFactory.TestJwtSecretKey));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
         var claims = new[]
         {
             new Claim(ClaimTypes.Email, "user@test.com"),
@@ -115,7 +111,7 @@ public class PaymentRefundAndSecurityTests : AuthenticatedIntegrationTestBase
             audience: PaymentApiFactory.TestJwtAudience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: credentials);
+            signingCredentials: TestJwtKeyPair.Shared.SigningCredentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

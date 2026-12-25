@@ -420,44 +420,41 @@ already carries the answer and lives 15 minutes.
 
 ## ADR-009: Sign Access Tokens with a Key Pair
 
-**Status**: Accepted; production signs with the key pair, and the shared secret is still accepted until it is removed  
+**Status**: Accepted  
 **Date**: 2026-12-23  
 **Deciders**: Core maintainers
 
 ### Context
 
-Access tokens are signed with HS256, whose one key both creates and checks them. The gateway and all six
-services check tokens themselves (ADR-005), so all seven hold that key, and whoever reads it from any one of
-them can make a valid `Admin` token.
+Access tokens were signed with HS256, whose one key both creates and checks them. The gateway and all six
+services check tokens themselves (ADR-005), so all seven held that key, and whoever read it from any one of
+them could make a valid `Admin` token.
 
 ### Decision
 
 - Sign with ES256 (ECDSA on P-256). Identity alone holds the private key; every component holds the public one.
 - Give the public key to the components as a setting, a list, so that two keys can be valid while one replaces
   the other. A token names its key in the `kid` header, by the key's RFC 7638 thumbprint.
-- Move without an interruption: every component accepts both kinds of token, and Identity's
-  `JwtSettings:SigningAlgorithm`, which starts at `HS256`, says which kind it issues. The shared secret and its
-  check are removed after the switch.
+- The move was made without an interruption: every component first accepted both kinds of token, then Identity changed
+  over by a setting, and then the shared secret, that setting and the check of HS256 were removed (December 2026).
 
 The settings and the format of the keys are in
-[Security Architecture](security-architecture.md#signing-the-shared-secret-and-the-key-pair); the order of the releases is
-in [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md). Removing the secret is a code change
-that is still to be written.
+[Security Architecture](security-architecture.md#signing-the-key-pair); how to create, check and change a key is in
+[Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md).
 
 ### Consequences
 
 **Positive:**
-- A leak from the gateway or from any service but Identity no longer gives away the right to issue tokens, once
-  the shared secret is gone.
-- Going back is the same one setting, and refresh tokens are not affected either way, so nobody has to sign in again.
+- A leak from the gateway or from any service but Identity no longer gives away the right to issue tokens.
+- Changing the key signs nobody out: refresh tokens are not JWTs.
 - A token cannot choose how it is checked: each algorithm is tied to its own kind of key.
 
 **Negative:**
-- Until the shared secret is removed the protection is not there, only the preparation for it.
+- Every component needs a key before it starts, on a developer's machine too.
 - Replacing a key takes a deploy of all seven components.
 
 **Risks:**
-- Identity cannot tell whether the other components have its public key. Changing the algorithm before they do
+- Identity cannot tell whether the other components have its public key. Signing with a new key before they do
   means 401 for every signed-in user on the component that lacks it.
 
 ### Alternatives Considered

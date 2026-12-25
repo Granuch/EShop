@@ -21,7 +21,7 @@ using Serilog;
 using Serilog.Events;
 using System.Threading.RateLimiting;
 using CorsOriginGuard = EShop.BuildingBlocks.Infrastructure.Configuration.CorsOriginGuard;
-using JwtSecretGuard = EShop.BuildingBlocks.Infrastructure.Configuration.JwtSecretGuard;
+using ConfigurationPlaceholders = EShop.BuildingBlocks.Infrastructure.Configuration.ConfigurationPlaceholders;
 
 ThreadPool.SetMinThreads(workerThreads: 50, completionPortThreads: 50);
 
@@ -92,12 +92,10 @@ try
         environment: builder.Environment,
         additionalSources: "EShop.Payment");
 
-    // Payment audit Stage 11 (M8). The shared JwtSecretGuard runs inside this call, with Sandbox checked like any
-    // deployed environment.
-    // Payment's own check used to exempt Sandbox (its IsProductionLikeEnvironment excluded it). So a placeholder key booted
-    // payment-api and crash-looped Identity on the same shared key. The one Sandbox exemption left is the Stripe webhook
-    // bypass above, which is deliberate. Configuration/StartupGuardTests boots this file as Production and as Sandbox.
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    // Reads the public keys access tokens are checked with, and stops the host here when there is none, in every
+    // environment. The one Sandbox exemption in this file is the Stripe webhook bypass above, which is deliberate.
+    // Configuration/StartupGuardTests boots this file as Production and as Sandbox.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
 
     if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
     {
@@ -339,7 +337,7 @@ static bool IsPostgresStartupException(Exception exception)
 }
 
 // Payment audit Stage 11 (M8). The connection string a deployed Payment may use. It must be present and free of the repo's
-// placeholder patterns (the list JwtSecretGuard checks). It must not be localhost, which inside a container is the
+// placeholder patterns (ConfigurationPlaceholders). It must not be localhost, which inside a container is the
 // container itself.
 static void EnsureDeployableConnectionString(string? connectionString, string environmentName)
 {
@@ -348,7 +346,7 @@ static void EnsureDeployableConnectionString(string? connectionString, string en
         throw new InvalidOperationException($"ConnectionStrings:PaymentDb is required in {environmentName}.");
     }
 
-    foreach (var pattern in JwtSecretGuard.PlaceholderPatterns)
+    foreach (var pattern in ConfigurationPlaceholders.Patterns)
     {
         if (connectionString.Contains(pattern, StringComparison.OrdinalIgnoreCase))
         {

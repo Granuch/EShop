@@ -1,6 +1,7 @@
 using EShop.BuildingBlocks.Domain;
 using EShop.Ordering.Domain.Interfaces;
 using EShop.Ordering.Infrastructure.Data;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,6 @@ namespace EShop.Ordering.IntegrationTests.Fixtures;
 /// </summary>
 public class OrderingApiFactory : WebApplicationFactory<Program>
 {
-    internal const string TestJwtSecretKey = "THIS_IS_A_TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM";
     internal const string TestJwtIssuer = "ESHOP_ORDERING_TEST_ISSUER";
     internal const string TestJwtAudience = "ESHOP_ORDERING_TEST_AUDIENCE";
 
@@ -39,12 +39,10 @@ public class OrderingApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
 
         // UseSetting, not ConfigureAppConfiguration. Program.cs reads JwtSettings in its
-        // top-level statements while composing the app and throws if SecretKey is blank;
+        // top-level statements while composing the app and throws if there is no public key;
         // ConfigureAppConfiguration sources are only applied when the host is finally built,
-        // which is after that read. This appeared to work locally only because a developer shell
-        // exported JwtSettings__SecretKey — on a clean checkout (and in CI) the guard fired and
-        // every test in this assembly failed at SetUp.
-        builder.UseSetting("JwtSettings:SecretKey", TestJwtSecretKey);
+        // which is after that read.
+        builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
         builder.UseSetting("JwtSettings:Issuer", TestJwtIssuer);
         builder.UseSetting("JwtSettings:Audience", TestJwtAudience);
 

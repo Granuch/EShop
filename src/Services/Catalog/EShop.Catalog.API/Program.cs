@@ -178,10 +178,8 @@ try
     builder.Services.AddSingleton(mapsterConfig);
     builder.Services.AddScoped<IMapper, ServiceMapper>();
 
-    // Configure JWT Authentication. The shared JwtSecretGuard runs inside. L27: Catalog's own copy of its placeholder
-    // list once had five patterns and omitted LOCAL_ and REPLACE_WITH_, so the exact placeholder that crash-loops
-    // Identity booted Catalog cleanly on the same shared key.
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    // Reads the public keys access tokens are checked with, and stops the host here when there is none.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
 
     // Decision Q4c: one policy per permission, and nothing here asks for a role. An endpoint that changes the catalog
     // needs catalog.write; one that reads what the public cannot see needs catalog.read. An Admin token carries every

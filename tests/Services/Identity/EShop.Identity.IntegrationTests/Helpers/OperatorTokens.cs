@@ -21,7 +21,7 @@ internal static class OperatorTokens
         var settings = factory.Services.GetRequiredService<IConfiguration>().GetSection("JwtSettings");
         var client = factory.CreateClient();
         client.SetBearerToken(TestAccessToken.Create(
-            new TestTokenSettings(settings["SecretKey"]!, settings["Issuer"]!, settings["Audience"]!),
+            new TestTokenSettings(settings["Issuer"]!, settings["Audience"]!),
             userId,
             roles,
             permissions));

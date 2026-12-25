@@ -111,7 +111,7 @@ Runs `deploy/validate.sh` on the Kubernetes manifests in `deploy/` (see [deploy/
 - the committed server Secret must still be SOPS-encrypted, so a decrypted copy cannot be merged by mistake;
 - every workload needs a pinned image, a memory limit and (except jobs and the Stripe listener) a readiness probe;
 - the keys of access tokens go where they belong (`check_jwt_keys.py`, as for Compose). The server's private key is
-  encrypted, so there it checks only that the entry exists once Identity is set to sign with it.
+  encrypted, so there it checks only that the entry exists.
 
 kustomize and kubeconform are downloaded as release binaries pinned by version and SHA-256.
 
@@ -281,7 +281,7 @@ bash deploy/validate.sh
 npm ci && npm run lint && npx next typegen && npx tsc --noEmit && npm run build
 
 # build-test (unset any ambient JWT variables, or you are testing your shell rather than the repo)
-env -u JwtSettings__SecretKey -u JWT_SIGNING_KEY dotnet test EShop.slnx -c Release
+env -u JwtSettings__PublicKeys__0 -u JwtSettings__PrivateKey dotnet test EShop.slnx -c Release
 
 # Docker Smoke's checks, against your own running stack
 python .github/scripts/smoke_e2e.py

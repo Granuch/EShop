@@ -1,12 +1,13 @@
 using EShop.Catalog.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EShop.Catalog.IntegrationTests.Configuration;
 
 /// <summary>
-/// The JWT key check acts only outside Development and Testing, and every other host in this suite runs as Testing, so
-/// no other test could see it go. These run <c>Program.cs</c> as <b>Production</b>, as Ordering's do.
+/// A host without a usable public key must not start: it would report healthy and refuse every token. These run
+/// <c>Program.cs</c> as <b>Production</b>, as Ordering's do.
 ///
 /// <para><b>How "stopped by the check" is told apart from "failed for another reason".</b> The check runs while
 /// <c>Program.cs</c> composes the host; the factory's <c>ConfigureServices</c> callback runs only when it reaches
@@ -19,28 +20,20 @@ namespace EShop.Catalog.IntegrationTests.Configuration;
 [Category("Integration")]
 public class StartupGuardTests
 {
-    private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
+    private static string RealKey => TestJwtKeyPair.Shared.PublicKey;
 
-    [TestCase("#{JWT_SECRET_KEY}#-and-enough-padding-to-pass")]
-    [TestCase("CHANGE_ME_jwt_secret_key_of_at_least_32_chars")]
-    [TestCase("LOCAL_jwt_secret_key_of_at_least_32_characters")]
-    [TestCase("REPLACE_WITH_a_real_jwt_secret_of_32_chars")]
-    [TestCase("YOUR_JWT_SECRET_GOES_HERE_at_least_32_chars")]
-    [TestCase("some-TestKey-jwt-secret-of-at-least-32-chars")]
-    [TestCase("a-placeholder-jwt-secret-of-at-least-32-chars")]
-    public void InProduction_TheHostRefusesToStart_WithAPlaceholderJwtKey(string key)
-        => AssertRefused(key, "JWT SecretKey contains placeholder pattern");
+    [TestCase("#{JWT_PUBLIC_KEY}#")]
+    [TestCase("CHANGE_ME_jwt_public_key")]
+    [TestCase("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE")] // cut off
+    public void InProduction_TheHostRefusesToStart_WithAPublicKeyThatIsNotOne(string key)
+        => AssertRefused(key, "JwtSettings:PublicKeys:0 is not a PUBLIC KEY");
 
     [Test]
-    public void InProduction_TheHostRefusesToStart_WithAJwtKeyShorterThan32Characters()
-        => AssertRefused(RealKey[..31], "at least 32 characters");
+    public void InProduction_TheHostRefusesToStart_WithoutAPublicKey()
+        => AssertRefused(string.Empty, "JwtSettings:PublicKeys is not configured");
 
     [Test]
-    public void InProduction_TheHostRefusesToStart_WithoutAJwtKey()
-        => AssertRefused(string.Empty, "JWT SecretKey is not configured");
-
-    [Test]
-    public void InProduction_ARealJwtKey_GetsPastTheCheck()
+    public void InProduction_ARealPublicKey_GetsPastTheCheck()
     {
         var (messages, reachedBuild) = StartInProduction(RealKey);
 
@@ -48,7 +41,7 @@ public class StartupGuardTests
         {
             Assert.That(reachedBuild, Is.True,
                 "a real key must pass the check, or the refusals above prove nothing: " + string.Join(" | ", messages));
-            Assert.That(messages, Has.None.Contains("JWT SecretKey"));
+            Assert.That(messages, Has.None.Contains("JwtSettings:PublicKeys"));
         });
     }
 
@@ -104,7 +97,7 @@ public class StartupGuardTests
             base.ConfigureWebHost(builder);
 
             builder.UseEnvironment("Production");
-            builder.UseSetting("JwtSettings:SecretKey", jwtKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", jwtKey);
             builder.UseSetting("JwtSettings:Issuer", "EShop.Identity");
             builder.UseSetting("JwtSettings:Audience", "EShop.Services");
             builder.UseSetting("Cors:AllowedOrigins:0", "https://shop.eshop-real.test");

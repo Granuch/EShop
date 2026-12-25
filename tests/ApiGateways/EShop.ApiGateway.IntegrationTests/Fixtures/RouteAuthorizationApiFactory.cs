@@ -28,7 +28,6 @@ namespace EShop.ApiGateway.IntegrationTests.Fixtures;
 /// </summary>
 public sealed class RouteAuthorizationApiFactory : GatewayApiFactory
 {
-    public const string SecretKey = "TestSecretKeyThatIsLongEnoughForHS256Algorithm12345!";
     public const string Issuer = "EShop.Identity";
     public const string Audience = "EShop.Services";
 
@@ -61,5 +60,5 @@ public sealed class RouteAuthorizationApiFactory : GatewayApiFactory
         => Token("operator-1", roles: [], permission);
 
     private static string Token(string subject, string[] roles, params string[] permissions)
-        => TestAccessToken.Create(new TestTokenSettings(SecretKey, Issuer, Audience), subject, roles, permissions);
+        => TestAccessToken.Create(new TestTokenSettings(Issuer, Audience), subject, roles, permissions);
 }

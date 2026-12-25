@@ -12,16 +12,17 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace EShop.Identity.IntegrationTests.Auth;
 
 /// <summary>
-/// Identity moves from the shared secret to the key pair by one setting, and back by the same one, while people are
-/// signed in. Each host here is Identity after one more release, all on one database.
+/// One key pair replaces another while people are signed in. Each host here is Identity after one more release, all on
+/// one database; both know both public keys, as the release before the change sees to.
 /// </summary>
 [TestFixture]
 [Category("Integration")]
-public class SigningSwitchTests
+public class SigningKeyChangeTests
 {
     private const string ProtectedPath = "/api/v1/account/profile";
 
-    private readonly TestJwtKeyPair _keys = new();
+    private readonly TestJwtKeyPair _oldKeys = new();
+    private readonly TestJwtKeyPair _newKeys = new();
     private PostgresIdentityApiFactory _factory = null!;
 
     [OneTimeSetUp]
@@ -35,14 +36,15 @@ public class SigningSwitchTests
     public void Dispose()
     {
         _factory?.Dispose();
-        _keys.Dispose();
+        _oldKeys.Dispose();
+        _newKeys.Dispose();
     }
 
     [Test]
-    public async Task ASession_SurvivesTheSwitch_AndTheWayBack()
+    public async Task ASession_SurvivesTheChange_AndTheWayBack()
     {
-        using var before = Release(signingAlgorithm: null);
-        using var after = Release("ES256");
+        using var before = Release(_oldKeys);
+        using var after = Release(_newKeys);
         using var beforeClient = before.CreateClient();
         using var afterClient = after.CreateClient();
 
@@ -52,9 +54,9 @@ public class SigningSwitchTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Header(login.AccessToken), Is.EqualTo(("HS256", "")));
-            Assert.That(Header(switched.AccessToken), Is.EqualTo(("ES256", _keys.KeyId)));
-            Assert.That(Header(back.AccessToken), Is.EqualTo(("HS256", "")));
+            Assert.That(Header(login.AccessToken), Is.EqualTo(("ES256", _oldKeys.KeyId)));
+            Assert.That(Header(switched.AccessToken), Is.EqualTo(("ES256", _newKeys.KeyId)));
+            Assert.That(Header(back.AccessToken), Is.EqualTo(("ES256", _oldKeys.KeyId)));
         });
 
         // During a release both versions run, so each has to take the tokens of the other.
@@ -67,17 +69,13 @@ public class SigningSwitchTests
         }
     }
 
-    /// <summary>Identity on the first release: the keys are delivered, and signing is as it was unless told otherwise.</summary>
-    private WebApplicationFactory<Program> Release(string? signingAlgorithm)
+    /// <summary>Identity signing with this pair.</summary>
+    private WebApplicationFactory<Program> Release(TestJwtKeyPair signingKeys)
         => _factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("JwtSettings:PublicKeys:0", _keys.PublicKey);
-            builder.UseSetting("JwtSettings:PrivateKey", _keys.PrivateKey);
-
-            if (signingAlgorithm is not null)
-            {
-                builder.UseSetting("JwtSettings:SigningAlgorithm", signingAlgorithm);
-            }
+            builder.UseSetting("JwtSettings:PublicKeys:0", _oldKeys.PublicKey);
+            builder.UseSetting("JwtSettings:PublicKeys:1", _newKeys.PublicKey);
+            builder.UseSetting("JwtSettings:PrivateKey", signingKeys.PrivateKey);
         });
 
     private static async Task<RefreshTokenResponse> RefreshAsync(HttpClient client, string refreshToken)

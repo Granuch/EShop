@@ -47,7 +47,6 @@ public abstract class AuthenticatedIntegrationTestBase : IntegrationTestBase
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
         var settings = new TestTokenSettings(
-            configuration["JwtSettings:SecretKey"] ?? "TestSecretKey12345678901234567890!@#$",
             configuration["JwtSettings:Issuer"] ?? "EShop.Identity",
             configuration["JwtSettings:Audience"] ?? "EShop.Services");
 

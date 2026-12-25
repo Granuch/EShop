@@ -251,8 +251,8 @@ Details:
 - strict non-local configuration validation for placeholders/secrets
 - a permission model (`EShopPermissions`, 15 named permissions): the gateway admits a caller who holds
   any permission to the admin routes, and each service asks for the exact one; roles only carry permissions
-- access tokens signed with a shared secret by default, or with a key pair
-  ([how to switch](docs/02-getting-started/jwt-key-pair.md))
+- access tokens signed with a key pair: only Identity can issue them
+  ([keys, checks and changing one](docs/02-getting-started/jwt-key-pair.md))
 - owner-or-permission rules on a customer's basket, orders and payments
 - environment-aware runtime safeguards
 

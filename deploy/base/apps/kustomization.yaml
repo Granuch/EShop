@@ -54,9 +54,6 @@ configMapGenerator:
       - Identity__RequireConfirmedEmail=false
       # Used only when the database has no admin yet.
       - Identity__SeedAdminEmail=admin@eshop.local
-      # How new access tokens are signed: HS256 with the shared secret, or ES256 with the private key. An overlay
-      # switches it once every component has the public key (docs/02-getting-started/jwt-key-pair.md).
-      - JwtSettings__SigningAlgorithm=HS256
       - InternalServiceAuth__HeaderName=X-Internal-Api-Key
   - name: notification-config
     literals:

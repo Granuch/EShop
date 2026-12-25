@@ -8,7 +8,7 @@ namespace EShop.Basket.API.Infrastructure.Configuration;
 /// <c>#{RABBITMQ_HOST}#</c> passed it, and so did <c>#{REDIS_CONNECTION_STRING}#</c>: an unsubstituted deploy started and
 /// failed on its first connection instead of at startup.
 ///
-/// <para>The rule is <see cref="JwtSecretGuard"/>'s, with its pattern list: refused outside Development and Testing,
+/// <para>A value holding one of the <see cref="ConfigurationPlaceholders"/> is refused outside Development and Testing,
 /// Sandbox included. A missing Redis connection string is refused everywhere — the tracked <c>appsettings.json</c> ships
 /// an empty one, which the old <c>?? throw</c> let through because it is not null.</para>
 /// </summary>
@@ -43,7 +43,7 @@ public static class BasketConfigurationGuard
                 continue;
             }
 
-            foreach (var pattern in JwtSecretGuard.PlaceholderPatterns)
+            foreach (var pattern in ConfigurationPlaceholders.Patterns)
             {
                 if (value.Contains(pattern, StringComparison.OrdinalIgnoreCase))
                 {

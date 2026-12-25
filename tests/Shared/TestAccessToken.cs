@@ -1,16 +1,14 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using EShop.BuildingBlocks.Infrastructure.Authorization;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EShop.Tests.Shared;
 
 /// <summary>The token settings a test host was started with; a token must carry the same ones to be accepted.</summary>
-internal sealed record TestTokenSettings(string SecretKey, string Issuer, string Audience);
+internal sealed record TestTokenSettings(string Issuer, string Audience);
 
 /// <summary>
-/// Issues access tokens for tests, signed the way Identity signs them. Linked into every integration suite whose
+/// Issues access tokens for tests, signed the way Identity signs them, with <see cref="TestJwtKeyPair.Shared"/>. Linked into every integration suite whose
 /// callers do not come from a real login, so the claims a caller is made of, and the signing, are written once.
 ///
 /// <para>
@@ -51,9 +49,7 @@ internal static class TestAccessToken
             claims: claims,
             notBefore: DateTime.UtcNow.AddMinutes(-1),
             expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.SecretKey)),
-                SecurityAlgorithms.HmacSha256));
+            signingCredentials: TestJwtKeyPair.Shared.SigningCredentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

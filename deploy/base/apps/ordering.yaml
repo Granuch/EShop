@@ -85,11 +85,6 @@ spec:
                 secretKeyRef:
                   name: eshop-secrets
                   key: rabbitmq-password
-            - name: JwtSettings__SecretKey
-              valueFrom:
-                secretKeyRef:
-                  name: eshop-secrets
-                  key: jwt-secret-key
             - name: CatalogService__BaseUrl
               value: "http://catalog-api:8080/"
           # Start-up applies EF migrations before the host listens, so allow up to five minutes.

@@ -251,8 +251,8 @@ Details:
 - a permission model (`EShopPermissions`, 15 named permissions): the gateway admits a caller who holds
   any permission to the admin routes, and each service asks for the exact one; roles only carry permissions
 - strict non-local configuration validation for placeholders/secrets
-- access tokens signed with a shared secret by default, or with a key pair
-  ([how to switch](02-getting-started/jwt-key-pair.md))
+- access tokens signed with a key pair: only Identity can issue them
+  ([keys, checks and changing one](02-getting-started/jwt-key-pair.md))
 - owner-or-permission rules on a customer's basket, orders and payments
 - environment-aware runtime safeguards
 
@@ -279,8 +279,8 @@ Details: [03-architecture/security-architecture.md](03-architecture/security-arc
 - [Prerequisites](02-getting-started/prerequisites.md)
 - [Local Setup](02-getting-started/local-setup.md)
 - [Docker Setup](02-getting-started/docker-setup.md)
-- [Signing access tokens with a key pair](02-getting-started/jwt-key-pair.md): switching production from the shared
-  secret to the key pair, checking each step, going back, and changing a key later
+- [Signing access tokens with a key pair](02-getting-started/jwt-key-pair.md): creating the keys, checking
+  them, changing one, and what to do when one has leaked
 - [Running on k3s (operations runbook)](02-getting-started/k3s-deployment.md): how the public shop runs, releases,
   rollbacks, backups and restores
 - [Self-Hosting with Docker Compose](02-getting-started/self-hosting.md): superseded by k3s, kept for reference

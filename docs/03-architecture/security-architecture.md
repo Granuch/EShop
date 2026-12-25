@@ -38,37 +38,29 @@ The gateway and every service validate access tokens themselves, in memory, on e
 asks Identity. All seven do it through one shared method, `AddEShopJwtAuthentication`
 (`BuildingBlocks/…/Authentication/EShopJwtAuthentication.cs`), so the rules cannot differ between them:
 
-- The token must be signed in one of two ways: **HS256** with the secret all components share, or **ES256**
-  with a private key whose public half is in `JwtSettings:PublicKeys`. The algorithm in the token's header
-  picks the kind of key, so a token signed with a public key passed off as a secret is refused, and so is
-  any other algorithm, such as HS384, even if the key is right.
-- An ES256 token names its key in the `kid` header, and only that key is tried. The id is the key's RFC 7638
-  thumbprint; nobody configures it. Without a public key a component accepts HS256 only.
+- The token must be signed with **ES256**, with the private key whose public half is in `JwtSettings:PublicKeys`.
+  Any other algorithm is refused, so a token signed with a public key passed off as an HS256 secret is too.
+- The token names its key in the `kid` header, and only that key is tried. The id is the key's RFC 7638
+  thumbprint; nobody configures it.
 - Issuer and audience must match `JwtSettings:Issuer` and `JwtSettings:Audience`.
 - Lifetime is checked with **zero clock skew**.
-- The keys are checked first. A missing secret or one under 32 characters stops the host in every
-  environment, a placeholder everywhere outside Development and Testing (`JwtSecretGuard`). An entry of the
-  list that is not a public P-256 key stops it in every environment, a private key above all.
+- The keys are checked first. An empty list, or an entry that is not a public P-256 key, stops the host in every
+  environment, a private key above all.
 
 Anything else gets 401. `AccessTokenValidationContract` (`tests/Shared/`) sends a good token and each kind
 of bad one to every component, and `JwtAuthenticationSourceTests` fails when a component sets up token
 validation of its own.
 
-#### Signing: the shared secret and the key pair
+#### Signing: the key pair
 
-HS256 uses one shared key, so whatever can check a token can also create one. Every component holds that
-key, and a leak from any of them is a leak of the right to issue tokens. With ES256 only Identity can create
-tokens; the others hold a public key, which can only check them. **The risk is gone only when the secret is:**
-as long as a component accepts HS256, a token signed with a leaked secret still works. Removing it is a code change that
-is **still to be written** ([what it covers](../02-getting-started/jwt-key-pair.md#release-3-remove-the-shared-secret)). See
+Only Identity can create tokens. The others hold a public key, which can only check them, so a leak from the gateway or
+from any other service does not give away the right to issue tokens. See
 [ADR-009](architecture-decisions.md#adr-009-sign-access-tokens-with-a-key-pair).
 
 | Setting | Where | Value |
 |---------|-------|-------|
-| `JwtSettings:SecretKey` | Every component | The HS256 secret, at least 32 characters |
-| `JwtSettings:PublicKeys` | Every component | A list (`JwtSettings__PublicKeys__0`, `__1`, …). Empty entries are skipped |
-| `JwtSettings:SigningAlgorithm` | Identity | `HS256` (the default) or `ES256`: what new tokens are signed with |
-| `JwtSettings:PrivateKey` | **Identity only** | A secret. Needed for `ES256`; may be set earlier, and is then only checked |
+| `JwtSettings:PublicKeys` | Every component | A list (`JwtSettings__PublicKeys__0`, `__1`, …) with at least one key. Empty entries are skipped |
+| `JwtSettings:PrivateKey` | **Identity only** | A secret |
 
 A key is a PEM block, as `openssl` prints it, or the base64 text inside the block on one line. The private
 key is PKCS#8 (`BEGIN PRIVATE KEY`), not encrypted:
@@ -78,15 +70,15 @@ openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out jwt-private.
 openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
 ```
 
-Identity does not start with `ES256` when the private key is missing, or when its public half is not in
-Identity's own list: every token it issued would be refused. It cannot see the lists of the others, so the
-public key has to reach **every** component before the algorithm changes. Refresh tokens are random strings
-and not JWTs, so changing the algorithm, in either direction, signs nobody out.
+Identity does not start when the private key is missing, or when its public half is not in Identity's own list: every
+token it issued would be refused. It cannot see the lists of the others, so a new public key has to reach **every**
+component before Identity signs with it. Refresh tokens are random strings and not JWTs, so changing the key signs
+nobody out.
 
 To replace a key, add the new public key to every list, give Identity the new private key, and remove the old
 public key once the last token signed with it has expired (`AccessTokenExpirationMinutes`).
 
-The steps for production and Compose, with the checks between them, are in
+The steps for production and Compose, and the checks, are in
 [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md). What the code cannot see, that every
 component of a deployment has the same public keys and only Identity the private one, CI checks on the rendered
 Compose files and manifests (`.github/scripts/check_jwt_keys.py`).

@@ -10,7 +10,6 @@ using EShop.Identity.Infrastructure.Services;
 using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 using Moq;
 
 namespace EShop.Identity.UnitTests.Services;
@@ -29,18 +28,10 @@ namespace EShop.Identity.UnitTests.Services;
 /// Permissions: the services know what <c>Admin</c> may do and nothing about other roles, so a token names the permissions
 /// of the others and only those.
 /// </para>
-///
-/// <para>All of it holds for both ways of signing, so everything here runs once for each.</para>
 /// </summary>
-[TestFixture(SecurityAlgorithms.HmacSha256)]
-[TestFixture(SecurityAlgorithms.EcdsaSha256)]
-public class TokenServiceClaimsTests(string algorithm)
+[TestFixture]
+public class TokenServiceClaimsTests
 {
-    private readonly TestJwtKeyPair _keys = new();
-
-    [OneTimeTearDown]
-    public void DisposeKeys() => _keys.Dispose();
-
     [TestCase(true, "true")]
     [TestCase(false, "false")]
     public async Task TheAccessToken_CarriesEmailVerified_FromTheUser(bool emailConfirmed, string expected)
@@ -112,7 +103,7 @@ public class TokenServiceClaimsTests(string algorithm)
         var token = new JwtSecurityTokenHandler()
             .ReadJwtToken(await service.GenerateAccessTokenAsync(user, CancellationToken.None));
 
-        Assert.That(token.Header.Alg, Is.EqualTo(algorithm), "otherwise the fixture tests one way of signing twice");
+        Assert.That((token.Header.Alg, token.Header.Kid), Is.EqualTo(("ES256", TestJwtKeyPair.Shared.KeyId)));
         return token.Claims.ToList();
     }
 
@@ -122,9 +113,7 @@ public class TokenServiceClaimsTests(string algorithm)
     {
         var settings = Options.Create(new JwtSettings
         {
-            SecretKey = "THIS_IS_A_TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM",
-            SigningAlgorithm = algorithm,
-            PrivateKey = _keys.PrivateKey,
+            PrivateKey = TestJwtKeyPair.Shared.PrivateKey,
             Issuer = "issuer",
             Audience = "audience",
             AccessTokenExpirationMinutes = 60
@@ -140,7 +129,7 @@ public class TokenServiceClaimsTests(string algorithm)
 
         return new TokenService(
             settings,
-            AccessTokenSigning.Create(settings.Value, [JwtEcdsaKeys.ReadPublic(_keys.PublicKey, "test")]),
+            AccessTokenSigning.Create(settings.Value, [JwtEcdsaKeys.ReadPublic(TestJwtKeyPair.Shared.PublicKey, "test")]),
             userManager.Object,
             Mock.Of<IRefreshTokenRepository>(),
             Mock.Of<IUnitOfWork>(),

@@ -13,9 +13,6 @@ namespace EShop.Notification.IntegrationTests.Fixtures;
 /// </summary>
 public class NotificationApiFactory : WebApplicationFactory<Program>
 {
-    /// <summary>Long enough for HS256, and free of every pattern <c>JwtSecretGuard</c> refuses.</summary>
-    public const string SecretKey = "NotificationSuiteSigningMaterialLongEnoughForHS256!";
-
     public const string Issuer = "EShop.Identity";
     public const string Audience = "EShop.Services";
 
@@ -26,7 +23,7 @@ public class NotificationApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("IdentityService:BaseUrl", "http://identity.invalid/");
         builder.UseSetting("PasswordReset:ResetUrlBase", "https://shop.eshop-real.test/reset-password");
         builder.UseSetting("EmailConfirmation:ConfirmUrlBase", "https://shop.eshop-real.test/confirm-email");
-        builder.UseSetting("JwtSettings:SecretKey", SecretKey);
+        builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
         builder.UseSetting("JwtSettings:Issuer", Issuer);
         builder.UseSetting("JwtSettings:Audience", Audience);
     }
@@ -61,5 +58,5 @@ public class NotificationApiFactory : WebApplicationFactory<Program>
         => Token("operator-2", roles: [role], permissions);
 
     private static string Token(string subject, string[] roles, string[]? permissions = null)
-        => TestAccessToken.Create(new TestTokenSettings(SecretKey, Issuer, Audience), subject, roles, permissions);
+        => TestAccessToken.Create(new TestTokenSettings(Issuer, Audience), subject, roles, permissions);
 }

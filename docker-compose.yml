@@ -255,13 +255,11 @@ services:
       InternalServiceAuth__HeaderName: ${INTERNAL_SERVICE_API_KEY_HEADER:-X-Internal-Api-Key}
 
       # JWT
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
-      # Identity alone: how it signs new tokens, and the private key. No other service may be given the key
+      # Identity alone: the private key it signs new tokens with. No other service may be given it
       # (.github/scripts/check_jwt_keys.py). See docs/02-getting-started/jwt-key-pair.md.
-      JwtSettings__SigningAlgorithm: ${JWT_SIGNING_ALGORITHM:-HS256}
-      JwtSettings__PrivateKey: ${JWT_PRIVATE_KEY:-}
+      JwtSettings__PrivateKey: ${JWT_PRIVATE_KEY:?JWT_PRIVATE_KEY must be set (see .env.example)}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
       JwtSettings__AccessTokenExpirationMinutes: ${JWT_ACCESS_TOKEN_EXPIRATION:-15}
@@ -351,8 +349,7 @@ services:
       ForwardedHeaders__KnownNetworks__3: "fc00::/7"
 
       # JWT
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
@@ -452,8 +449,7 @@ services:
       Serilog__WriteTo__2__Args__serverUrl: http://seq:5341
 
       # JWT
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
@@ -546,8 +542,7 @@ services:
       Serilog__WriteTo__2__Args__serverUrl: http://seq:5341
 
       # JWT
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
@@ -663,8 +658,7 @@ services:
       Serilog__WriteTo__2__Args__serverUrl: http://seq:5341
 
       # JWT
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
@@ -769,8 +763,7 @@ services:
       RabbitMQ__Username: ${RABBITMQ_USERNAME:-guest}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD:-guest}
 
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}
@@ -965,11 +958,9 @@ services:
       IdentityService__ApiKeyHeaderName: ${INTERNAL_SERVICE_API_KEY_HEADER:-X-Internal-Api-Key}
 
       # Admin panel S12. Notification gained a web surface (the delivery journal), so it now validates tokens like
-      # every other service. NotificationConfigurationGuard refuses a missing, short or placeholder key and an empty
-      # issuer or audience, so an unset JWT_SECRET_KEY crash-loops notification-api rather than starting a host that
-      # rejects every token while reporting healthy.
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
-      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:-}
+      # every other service. NotificationConfigurationGuard refuses a missing or malformed public key and an empty
+      # issuer or audience, rather than starting a host that rejects every token while reporting healthy.
+      JwtSettings__PublicKeys__0: ${JWT_PUBLIC_KEY_0:?JWT_PUBLIC_KEY_0 must be set (see .env.example)}
       JwtSettings__PublicKeys__1: ${JWT_PUBLIC_KEY_1:-}
       JwtSettings__Issuer: ${JWT_ISSUER}
       JwtSettings__Audience: ${JWT_AUDIENCE}

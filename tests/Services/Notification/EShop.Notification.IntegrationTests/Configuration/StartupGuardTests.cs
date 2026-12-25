@@ -1,4 +1,5 @@
 using EShop.Notification.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 
 namespace EShop.Notification.IntegrationTests.Configuration;
@@ -41,16 +42,16 @@ public class StartupGuardTests
 
     /// <summary>
     /// Admin panel S12. The same shape for the token settings the web surface needs: the guard runs before the host is
-    /// built, so a placeholder key cannot produce a running notification-api that trusts it.
+    /// built, so a placeholder cannot produce a running notification-api that refuses every token.
     /// </summary>
     [Test]
-    public void InSandbox_ThePlaceholderSigningKey_StopsTheHost()
+    public void InSandbox_APlaceholderPublicKey_StopsTheHost()
     {
         var (failure, reachedBuild) = Start("Sandbox", UnreachableDatabase,
-            ("JwtSettings:SecretKey", "CHANGE_ME_notification_service_secret_key_32_chars_min"));
+            ("JwtSettings:PublicKeys:0", "CHANGE_ME_jwt_public_key"));
 
         Assert.That(reachedBuild, Is.False, "the guard runs while the host is composed, before it is built");
-        Assert.That(Messages(failure), Has.Some.Contains("placeholder"));
+        Assert.That(Messages(failure), Has.Some.Contains("JwtSettings:PublicKeys:0 is not a PUBLIC KEY"));
     }
 
     /// <summary>What the tracked appsettings.Development.json ships.</summary>
@@ -136,7 +137,7 @@ public class StartupGuardTests
             // Admin panel S12. Restated rather than inherited so the token settings a deployed host needs are visible
             // here: the base factory sets them too, but the clean control's meaning depends on them being real values,
             // and the placeholder case above works by overriding exactly one of them.
-            builder.UseSetting("JwtSettings:SecretKey", NotificationApiFactory.SecretKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
             builder.UseSetting("JwtSettings:Issuer", NotificationApiFactory.Issuer);
             builder.UseSetting("JwtSettings:Audience", NotificationApiFactory.Audience);
             builder.UseSetting(setting.Key, setting.Value);

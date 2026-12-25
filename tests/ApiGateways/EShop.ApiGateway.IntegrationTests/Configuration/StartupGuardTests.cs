@@ -1,3 +1,4 @@
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -5,11 +6,10 @@ using Microsoft.AspNetCore.TestHost;
 namespace EShop.ApiGateway.IntegrationTests.Configuration;
 
 /// <summary>
-/// docker-ci DC-36. The gateway was the one component that called neither <c>JwtSecretGuard</c> nor
-/// <c>CorsOriginGuard</c>: under the production override, with the <c>.env.example</c> values, all six services
-/// refused to start and the gateway served traffic, validating tokens with the public <c>CHANGE_ME_…</c> key. Both
-/// guards act only outside Development and Testing, and every other host in this suite runs as Testing, so these
-/// tests boot <c>Program.cs</c> as <b>Production</b> (the pattern of Ordering's <c>StartupGuardTests</c>).
+/// docker-ci DC-36. The gateway was the one component that made neither of the two checks its services make: that the key
+/// it checks tokens with is one, and that its CORS origins are real. <c>CorsOriginGuard</c> acts only outside Development
+/// and Testing, and every other host in this suite runs as Testing, so these tests boot <c>Program.cs</c> as
+/// <b>Production</b> (the pattern of Ordering's <c>StartupGuardTests</c>).
 ///
 /// <para><b>How "stopped by the guard" is told apart from "failed for another reason".</b> The guards run while
 /// <c>Program.cs</c> composes the host. The factory's test-services callback runs only when <c>Program.cs</c>
@@ -21,21 +21,32 @@ namespace EShop.ApiGateway.IntegrationTests.Configuration;
 [Category("Integration")]
 public class StartupGuardTests
 {
-    private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
+    private static string RealKey => TestJwtKeyPair.Shared.PublicKey;
     private const string RealOrigin = "https://shop.eshop-real.test";
 
-    [TestCase("CHANGE_ME_jwt_secret_key_32_chars_min")] // .env.example's JWT_SECRET_KEY, the value DC-36 booted on
-    [TestCase("CHANGE_ME_gateway_jwt_secret_key_32_chars_min")] // the tracked appsettings.Development.json
-    [TestCase("#{JWT_SECRET_KEY}#-and-enough-padding-to-pass")]
-    [TestCase("LOCAL_gateway_jwt_secret_key_32_chars_min")]
-    public void InProduction_TheHostRefusesToStart_WithAPlaceholderJwtKey(string key)
+    [TestCase("#{JWT_PUBLIC_KEY}#")]
+    [TestCase("CHANGE_ME_jwt_public_key")]
+    [TestCase("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE")] // cut off
+    public void InProduction_TheHostRefusesToStart_WithAPublicKeyThatIsNotOne(string key)
     {
         var (failure, reachedBuild) = StartInProduction(key, RealOrigin);
 
         Assert.Multiple(() =>
         {
             Assert.That(reachedBuild, Is.False, "the guard runs while the host is composed, before it is built");
-            Assert.That(Messages(failure), Has.Some.Contains("JWT SecretKey contains placeholder pattern"));
+            Assert.That(Messages(failure), Has.Some.Contains("JwtSettings:PublicKeys:0 is not a PUBLIC KEY"));
+        });
+    }
+
+    [Test]
+    public void InProduction_TheHostRefusesToStart_WithoutAPublicKey()
+    {
+        var (failure, reachedBuild) = StartInProduction(string.Empty, RealOrigin);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reachedBuild, Is.False);
+            Assert.That(Messages(failure), Has.Some.Contains("JwtSettings:PublicKeys is not configured"));
         });
     }
 
@@ -60,7 +71,7 @@ public class StartupGuardTests
         {
             Assert.That(reachedBuild, Is.True,
                 "a real key and a real origin must pass both guards, or the refusals above prove nothing");
-            Assert.That(Messages(failure), Has.None.Contains("JWT SecretKey"));
+            Assert.That(Messages(failure), Has.None.Contains("JwtSettings:PublicKeys"));
             Assert.That(Messages(failure), Has.None.Contains("Cors:AllowedOrigins"));
         });
     }
@@ -107,7 +118,7 @@ public class StartupGuardTests
         {
             builder.UseEnvironment("Production");
             // UseSetting, not ConfigureAppConfiguration: Program.cs reads both values while composing the host.
-            builder.UseSetting("JwtSettings:SecretKey", jwtKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", jwtKey);
             builder.UseSetting("JwtSettings:Issuer", "EShop.Identity");
             builder.UseSetting("JwtSettings:Audience", "EShop.Services");
             builder.UseSetting("Cors:AllowedOrigins:0", origin);

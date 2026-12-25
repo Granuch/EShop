@@ -1,5 +1,6 @@
 using EShop.Notification.API.Configuration;
 using EShop.Notification.Infrastructure.Services;
+using EShop.Tests.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -26,7 +27,7 @@ public class NotificationConfigurationGuardTests
         ["RabbitMQ:Username"] = "eshop",
         ["RabbitMQ:Password"] = "s3cret-rabbit-password",
         // Admin panel S12: the guard now also gates the web surface's token settings.
-        ["JwtSettings:SecretKey"] = "NotificationSuiteSigningMaterialLongEnoughForHS256!",
+        ["JwtSettings:PublicKeys:0"] = TestJwtKeyPair.Shared.PublicKey,
         ["JwtSettings:Issuer"] = "EShop.Identity",
         ["JwtSettings:Audience"] = "EShop.Services"
     };
@@ -212,15 +213,15 @@ public class NotificationConfigurationGuardTests
     // ---------- Admin panel S12: the token settings ----------
 
     /// <summary>
-    /// The key is checked in <b>every</b> environment, Testing included — HS256 needs 256 bits whoever is asking, and a
-    /// host that cannot validate a token has no usable web surface. That is <c>JwtSecretGuard</c>'s rule, not a local one.
+    /// The public key is checked in <b>every</b> environment, Testing included: a host that cannot check a token has no
+    /// usable web surface.
     /// </summary>
-    [TestCase("", "JWT SecretKey is not configured")]
-    [TestCase("too-short", "at least 32 characters")]
-    public void TheSigningKey_IsRefusedEverywhere_WhenMissingOrTooShort(string key, string message)
+    [TestCase("", "JwtSettings:PublicKeys is not configured")]
+    [TestCase("CHANGE_ME_jwt_public_key", "JwtSettings:PublicKeys:0 is not a PUBLIC KEY")]
+    public void ThePublicKey_IsRefusedEverywhere_WhenMissingOrMalformed(string key, string message)
     {
         var settings = Clean();
-        settings["JwtSettings:SecretKey"] = key;
+        settings["JwtSettings:PublicKeys:0"] = key;
 
         Assert.Multiple(() =>
         {
@@ -229,22 +230,6 @@ public class NotificationConfigurationGuardTests
                 Assert.That(() => Validate(environment, settings),
                     Throws.InvalidOperationException.With.Message.Contains(message), environment);
             }
-        });
-    }
-
-    /// <summary>The first is what the tracked appsettings.json ships, the second what appsettings.Development.json does.</summary>
-    [TestCase("CHANGE_ME_notification_service_secret_key_32_chars_min")]
-    [TestCase("LOCAL_notification_service_dev_secret_key_32_chars_min")]
-    public void APlaceholderSigningKey_IsRefusedInSandbox_ButAllowedInDevelopment(string key)
-    {
-        var settings = Clean();
-        settings["JwtSettings:SecretKey"] = key;
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => Validate("Sandbox", settings),
-                Throws.InvalidOperationException.With.Message.Contains("placeholder"));
-            Assert.That(() => Validate("Development", settings), Throws.Nothing);
         });
     }
 

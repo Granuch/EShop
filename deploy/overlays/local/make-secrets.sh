@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the two generated files of a local or test cluster, both gitignored; never commit them:
-#   secrets.env          fresh random credentials, among them the private key access tokens can be signed with
+#   secrets.env          fresh random credentials, among them the private key access tokens are signed with
 #   jwt-public-key.env   the public half of that key, which every component is given
 # Leaves an existing secrets.env alone (pass --force to replace it), but adds the private key to one written before
 # the key pair existed. The public half is always worked out from the private one, so the two cannot disagree.
@@ -38,7 +38,6 @@ notification-db-password=$(rand 24)
 redis-password=$(rand 24)
 rabbitmq-username=eshop
 rabbitmq-password=$(rand 24)
-jwt-secret-key=$(rand 32)
 jwt-private-key=$private_key
 internal-service-api-key=$(rand 32)
 seed-admin-password=Local-$(rand 8)-Admin1!

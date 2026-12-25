@@ -31,9 +31,8 @@ This repository is backend-focused. Roadmap items prioritize backend architectur
 ### 2) Security posture improvements
 - **Done**: every administrative endpoint asks for a permission, and what a role may do is edited in the admin panel
   (see [Security Architecture](../03-architecture/security-architecture.md#permission-model))
-- finish the move of access tokens to a key pair: production signs with it, and removing the shared secret is a code
-  change that is still to be written (see
-  [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md))
+- **Done**: access tokens are signed with a key pair that only Identity can sign with
+  (see [Signing access tokens with a key pair](../02-getting-started/jwt-key-pair.md))
 - tighten configuration guardrails for non-local environments
 - strengthen secret-management integration patterns
 

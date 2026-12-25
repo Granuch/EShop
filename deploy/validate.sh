@@ -75,7 +75,7 @@ sys.exit(1 if problems else 0)
 PY
 
 # 5. Access token keys. The server's private key is encrypted here, so only its presence is checked; Identity compares
-#    the two halves itself when it starts with ES256.
+#    the two halves itself when it starts.
 keys="$root/.github/scripts/check_jwt_keys.py"
 "$python" "$keys" manifests "$work/server/infra/secrets.enc.yaml" "$work/server/apps/apps.yaml"
 "$python" "$keys" manifests "$work/local/local.yaml"

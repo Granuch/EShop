@@ -162,12 +162,9 @@ try
     }
 
     // Configure JWT Authentication
-    // Audit M7, decision D18: the shared JwtSecretGuard runs inside. A missing or short key fails everywhere; a
-    // placeholder (the seven patterns Identity checks) fails outside Development and Testing. Ordering's
-    // own copy of this list once had five patterns and omitted LOCAL_ and REPLACE_WITH_, so the exact
-    // placeholder that crash-loops Identity booted Ordering cleanly on the same shared key.
+    // Reads the public keys access tokens are checked with, and stops the host here when there is none.
     // Configuration/StartupGuardTests boots this file as Production to prove the call is still here.
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
 
     // Decision Q4c: one policy per permission, and nothing here asks for a role. A staff-only endpoint names its
     // permission; one that a customer may use on their own order takes an owner-or-permission policy from
