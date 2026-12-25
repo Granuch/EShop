@@ -37,8 +37,9 @@ configMapGenerator:
       # Not a real mailbox on purpose: the seed admin exists only on an empty database, and a password reset
       # for an address on someone else's domain would mail them a live admin token.
       - Identity__SeedAdminEmail=admin@granuch-shop.duckdns.org
-      # ES256 once every component runs with the public key above (docs/02-getting-started/jwt-key-pair.md, release 2).
-      - JwtSettings__SigningAlgorithm=HS256
+      # Signed with the private key. HS256 goes back to the shared secret and signs nobody out
+      # (docs/02-getting-started/jwt-key-pair.md, release 2).
+      - JwtSettings__SigningAlgorithm=ES256
   - name: notification-config
     behavior: merge
     literals:

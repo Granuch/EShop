@@ -91,8 +91,8 @@ create the pair and in which order to release it:
   `sops encrypt --filename-override deploy/overlays/server/infra/secrets.enc.yaml plain.yaml > deploy/overlays/server/infra/secrets.enc.yaml`,
   then delete `plain.yaml`.
 - Keys: the five `*-db-password`s, `redis-password`, `rabbitmq-username`, `rabbitmq-password`, `jwt-secret-key`,
-  `jwt-private-key` (optional until Identity signs with it), `internal-service-api-key`, `seed-admin-password`,
-  `smtp-username`, `smtp-password`, `smtp-from-email`,
+  `jwt-private-key` (Identity signs with it and does not start without it), `internal-service-api-key`,
+  `seed-admin-password`, `smtp-username`, `smtp-password`, `smtp-from-email`,
   `stripe-secret-key` (test mode only), `stripe-publishable-key`, `stripe-webhook-secret`, `seq-admin-password`,
   `grafana-admin-password`, `duckdns-token`.
 
