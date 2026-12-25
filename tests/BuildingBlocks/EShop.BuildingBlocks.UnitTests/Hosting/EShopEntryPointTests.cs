@@ -47,7 +47,7 @@ public class EShopEntryPointTests
     {
         try
         {
-            throw new InvalidOperationException("JWT SecretKey contains placeholder pattern 'CHANGE_ME'");
+            throw new InvalidOperationException("ConnectionStrings:Redis is required.");
         }
         catch (InvalidOperationException e)
         {

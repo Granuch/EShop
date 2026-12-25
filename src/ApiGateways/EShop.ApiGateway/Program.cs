@@ -62,11 +62,10 @@ try
     // works under Docker/Kubernetes, and logs rather than silently dropping an unparseable entry.
     var forwardedHeadersEnabled = builder.Services.AddEShopForwardedHeaders(builder.Configuration);
 
-    // docker-ci DC-36: the shared guards every service already calls; JwtSecretGuard runs inside the first of these two
-    // calls. The gateway used to check only length and emptiness, so under the production override it started on the
-    // public CHANGE_ME key from .env.example while all six services refused it. Both guards exempt Development and Testing only; Configuration/StartupGuardTests boots
-    // this file as Production to prove the calls are still here.
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    // docker-ci DC-36: the shared checks every service makes too. The first refuses to start without a public key to check
+    // access tokens with, in every environment; the second exempts Development and Testing.
+    // Configuration/StartupGuardTests boots this file as Production to prove the calls are still here.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
     var corsAllowedOrigins = CorsOriginGuard.GetValidatedOrigins(builder.Configuration, builder.Environment);
 
     builder.Services.AddAuthorization(options =>

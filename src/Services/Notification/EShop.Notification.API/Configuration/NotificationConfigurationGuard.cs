@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using EShop.BuildingBlocks.Infrastructure.Authentication;
 using EShop.BuildingBlocks.Infrastructure.Configuration;
 using EShop.Notification.Infrastructure.Configuration;
 using EShop.Notification.Infrastructure.Services;
@@ -20,7 +21,7 @@ namespace EShop.Notification.API.Configuration;
 ///   reset and email-confirmation pages) are absolute http(s) URLs, <c>Smtp:Host</c> is set,
 ///   <c>Smtp:FromEmail</c> is an address, and every template in <see cref="NotificationTemplates.All"/> exists.</item>
 ///   <item>Outside Testing, which runs on EF InMemory: <c>ConnectionStrings:NotificationDb</c> is set.</item>
-///   <item>Outside Development and Testing — Sandbox included, as <see cref="JwtSecretGuard"/> and Basket's guard do:
+///   <item>Outside Development and Testing — Sandbox included, as Basket's guard does:
 ///   <c>IdentityService:ApiKey</c> is set, and no setting in <see cref="PlaceholderCheckedSettings"/> contains a
 ///   placeholder pattern.</item>
 ///   <item>Production (D4): each storefront URL uses https and is not a loopback address. Sandbox and k8s are local stacks
@@ -30,9 +31,9 @@ namespace EShop.Notification.API.Configuration;
 /// <see cref="SmtpSecurity.None"/> are refused and the SMTP credentials are placeholder-checked; Production also refuses
 /// <see cref="SmtpSecurity.None"/> altogether.</para>
 ///
-/// <para><b>Admin panel S12 added the token settings</b>, because the service gained a web surface. The signing key goes
-/// through the shared <see cref="JwtSecretGuard"/> — missing or under 32 characters is refused in every environment,
-/// a placeholder outside Development and Testing. The issuer and audience are required everywhere for a reason worth
+/// <para><b>Admin panel S12 added the token settings</b>, because the service gained a web surface. At least one
+/// public key is required, and each must be one, in every environment
+/// (<see cref="EShopJwtAuthentication.ReadPublicKeys"/>). The issuer and audience are required everywhere for a reason worth
 /// stating: <c>Program.cs</c> sets <c>ValidateIssuer</c> and <c>ValidateAudience</c>, so an empty one is not a lenient
 /// default but a service that rejects <i>every</i> token while reporting healthy.</para>
 /// </summary>
@@ -48,9 +49,6 @@ public static class NotificationConfigurationGuard
 
     /// <summary>The storefront links the emails carry, each held to the rules above.</summary>
     public static IReadOnlyList<string> StorefrontUrlSettings { get; } = [ResetUrlKey, ConfirmUrlKey];
-
-    /// <summary>Admin panel S12. The section <c>Program.cs</c> binds before it configures JWT bearer authentication.</summary>
-    public const string JwtSecretKey = "JwtSettings:SecretKey";
 
     /// <summary>The settings checked for a placeholder outside Development and Testing.</summary>
     public static IReadOnlyList<string> PlaceholderCheckedSettings { get; } =
@@ -74,9 +72,8 @@ public static class NotificationConfigurationGuard
         }
 
         // Admin panel S12. Before the rest: a host that cannot validate a token has no usable web surface, whatever
-        // else is configured. JwtSecretGuard applies its own environment rules — length everywhere, placeholders
-        // outside Development and Testing.
-        JwtSecretGuard.Validate(configuration[JwtSecretKey], environment);
+        // else is configured.
+        EShopJwtAuthentication.ReadPublicKeys(configuration);
         RequireValue(configuration, "JwtSettings:Issuer");
         RequireValue(configuration, "JwtSettings:Audience");
 
@@ -108,7 +105,7 @@ public static class NotificationConfigurationGuard
                 continue;
             }
 
-            foreach (var pattern in JwtSecretGuard.PlaceholderPatterns)
+            foreach (var pattern in ConfigurationPlaceholders.Patterns)
             {
                 if (value.Contains(pattern, StringComparison.OrdinalIgnoreCase))
                 {

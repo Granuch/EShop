@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using EShop.ApiGateway.Notifications;
+using EShop.Tests.Shared;
 
 namespace EShop.ApiGateway.IntegrationTests.Fixtures;
 
@@ -20,11 +21,9 @@ public class GatewayApiFactory : WebApplicationFactory<Program>
 
         // JWT settings must go through UseSetting, not ConfigureAppConfiguration. Program.cs
         // reads JwtSettings in its top-level statements while composing the app and throws if
-        // SecretKey is blank; sources added via ConfigureAppConfiguration are only applied when
-        // the host is finally built, which is after that read. It appeared to work locally only
-        // because a developer shell exported JwtSettings__SecretKey — on a clean checkout (and
-        // in CI) the guard fired and every test in this assembly failed at SetUp.
-        builder.UseSetting("JwtSettings:SecretKey", "TestSecretKeyThatIsLongEnoughForHS256Algorithm12345!");
+        // there is no public key; sources added via ConfigureAppConfiguration are only applied when
+        // the host is finally built, which is after that read.
+        builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
         builder.UseSetting("JwtSettings:Issuer", "EShop.Identity");
         builder.UseSetting("JwtSettings:Audience", "EShop.Services");
 

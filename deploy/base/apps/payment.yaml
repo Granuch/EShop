@@ -80,11 +80,6 @@ spec:
                 secretKeyRef:
                   name: eshop-secrets
                   key: rabbitmq-password
-            - name: JwtSettings__SecretKey
-              valueFrom:
-                secretKeyRef:
-                  name: eshop-secrets
-                  key: jwt-secret-key
             - name: Stripe__SecretKey
               valueFrom:
                 secretKeyRef:

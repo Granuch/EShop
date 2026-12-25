@@ -63,9 +63,8 @@ On startup, after migrations, Identity seeds baseline data via `SeedData`
 ### Security Configuration Guards
 
 Identity startup validates critical configuration, including:
-- JWT secret strength and placeholder detection, through the shared `JwtSecretGuard`
-- The key pair for ES256 (`JwtSettings:PrivateKey`, `PublicKeys`, `SigningAlgorithm`): a malformed key, an unknown
-  algorithm, or `ES256` without a private key whose public half is in the list
+- The key pair of the access tokens (`JwtSettings:PrivateKey`, `PublicKeys`): a missing or malformed key, or a private
+  key whose public half is not in the list
 - Internal service API key requirements in non-local environments
 
 ### Distributed Cache
@@ -125,9 +124,8 @@ Admin-reachable commands are recorded in this service's `audit_log` and served o
   `User`; for any other role, its rows in `role_claims` (`ClaimType` = `permission`, one row per permission, unique
   within a role). The table is read when a token is issued, for the login response and for the profile, and is not
   cached
-- `AccessTokenSigning` holds the key new access tokens are signed with: the shared secret (HS256, the default) or the
-  private key (ES256), by `JwtSettings:SigningAlgorithm` — see
-  [Security Architecture](../03-architecture/security-architecture.md#signing-the-shared-secret-and-the-key-pair), and
+- `AccessTokenSigning` holds the private key new access tokens are signed with (ES256) — see
+  [Security Architecture](../03-architecture/security-architecture.md#signing-the-key-pair), and
   [the operator's guide](../02-getting-started/jwt-key-pair.md) before changing it anywhere
 - `TokenService` writes those permissions into the access token as `permission` claims, which is how the gateway and
   the other services learn them. A token of an administrator or a customer has none

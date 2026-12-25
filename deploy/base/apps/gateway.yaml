@@ -63,11 +63,6 @@ spec:
             - configMapRef:
                 name: gateway-config
           env:
-            - name: JwtSettings__SecretKey
-              valueFrom:
-                secretKeyRef:
-                  name: eshop-secrets
-                  key: jwt-secret-key
             - name: Email__Username
               valueFrom:
                 secretKeyRef:

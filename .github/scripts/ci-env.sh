@@ -3,8 +3,7 @@
 #
 # Every value that still holds a CHANGE_ME placeholder gets a fresh random one: the services' startup guards refuse
 # placeholders outside Development, and a run that brings the stack up must use the same file that compose-validate
-# renders. The two halves of the access token key pair are generated too, since random text is not a key; which of the
-# two ways Identity signs with stays the template's choice. Every other line keeps the template's value. The generated
+# renders. The two halves of the access token key pair are generated too, since random text is not a key. Every other line keeps the template's value. The generated
 # values are throwaway and never leave the runner.
 #
 # Usage: bash .github/scripts/ci-env.sh <output file>
@@ -23,7 +22,7 @@ public_key=$(openssl pkey -pubout <<< "$private_pem" | one_line)
 while IFS= read -r line || [[ -n $line ]]; do
   line=${line%$'\r'}
   if [[ $line =~ ^([A-Z0-9_]+)=.*CHANGE_ME ]]; then
-    # 48 hex characters: longer than JwtSecretGuard's 32, and free of every placeholder pattern.
+    # Random hex, free of every placeholder pattern the services refuse.
     printf '%s=ci_%s\n' "${BASH_REMATCH[1]}" "$(openssl rand -hex 24)" >> "$out"
   elif [[ $line == JWT_PRIVATE_KEY= ]]; then
     printf '%s%s\n' "$line" "$private_key" >> "$out"

@@ -59,7 +59,7 @@ On startup, after migrations, Catalog seeds a small baseline catalog via `Catalo
 
 ### Startup Validation
 
-Catalog startup validates critical configuration in non-local environments, including database and JWT settings. The JWT key goes through the shared `JwtSecretGuard`.
+Catalog startup validates critical configuration in non-local environments, including database and JWT settings. Without a public key to check access tokens with, it does not start in any environment.
 
 ### Cache Strategy
 

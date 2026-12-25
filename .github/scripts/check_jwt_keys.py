@@ -10,7 +10,8 @@ given the private one. This does, for the two ways the stack is deployed:
 It fails when
   - a component other than Identity can read the private key, or the private key is not in a Secret;
   - two components have different public keys, or an entry is not a public P-256 key;
-  - Identity is set to sign with ES256 but has no private key;
+  - Identity has no private key, or no component has a public one;
+  - a component is still given the secret tokens used to be signed with, which nothing reads any more;
   - the private key is readable here (the server's is encrypted) and its public half is not in the list.
 A component is anything that is given JwtSettings__Issuer, which all that check tokens need. Values are never printed.
 
@@ -27,7 +28,7 @@ import sys
 ISSUER = "JwtSettings__Issuer"
 PRIVATE = "JwtSettings__PrivateKey"
 PUBLIC = "JwtSettings__PublicKeys__"
-ALGORITHM = "JwtSettings__SigningAlgorithm"
+OLD_SECRET = "JwtSettings__SecretKey"
 IDENTITY = "identity-api"
 PRIVATE_ENTRY = "jwt-private-key"
 COMPONENTS = 7
@@ -73,6 +74,8 @@ def problems_in(components):
     for name, env in sorted(components.items()):
         if env.get(PRIVATE) and name != IDENTITY:
             found.append(f"{name} is given {PRIVATE}; only {IDENTITY} may have the private key")
+        if OLD_SECRET in env:
+            found.append(f"{name} is given {OLD_SECRET}, which nothing reads; tokens are signed with the key pair only")
 
     lists = {}
     for name, env in sorted(using.items()):
@@ -88,16 +91,16 @@ def problems_in(components):
 
     identity = components.get(IDENTITY, {})
     private = identity.get(PRIVATE)
-    if identity.get(ALGORITHM) == "ES256" and not private:
-        found.append(f"{ALGORITHM} is ES256, but {IDENTITY} has no private key")
+    if not private:
+        found.append(f"{IDENTITY} has no private key to sign access tokens with")
+    if not identity_keys:
+        found.append("no component has a public key to check access tokens with")
     if private and private is not HIDDEN:
         public = public_half(private)
         if public is None:
             found.append(f"{IDENTITY}: {PRIVATE} is not an unencrypted private key")
         elif public not in {der(key) for key in identity_keys if is_public_key(key)}:
             found.append(f"the public half of {IDENTITY}'s private key is not in the list of public keys")
-    elif identity.get(ALGORITHM) == "ES256" and not identity_keys:
-        found.append(f"{ALGORITHM} is ES256, but no component has a public key")
     return found
 
 
@@ -173,8 +176,7 @@ def main(arguments):
     if not found:
         identity = components[IDENTITY]
         keys = sum(1 for setting, value in identity.items() if setting.startswith(PUBLIC) and value)
-        print(f"access token keys ok: {identity.get(ALGORITHM) or 'HS256'}, {keys} public key(s) in "
-              f"{COMPONENTS} components, private key {'only in ' + IDENTITY if identity.get(PRIVATE) else 'not set'}")
+        print(f"access token keys ok: {keys} public key(s) in {COMPONENTS} components, private key only in {IDENTITY}")
     return 1 if found else 0
 
 

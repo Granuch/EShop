@@ -1,4 +1,5 @@
 using EShop.Basket.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 
@@ -6,8 +7,7 @@ namespace EShop.Basket.IntegrationTests.Configuration;
 
 /// <summary>
 /// Basket audit M11, closed by S10. Every other host in this suite runs as Testing, where the startup checks do not act, so
-/// these run <c>Program.cs</c> as Production or Sandbox. Before S10 the JWT check was length-only, so every placeholder
-/// below (and the tracked Development key) booted Basket, and RabbitMQ and Redis placeholders passed as well.
+/// these run <c>Program.cs</c> as Production or Sandbox. Before S10, RabbitMQ and Redis placeholders booted Basket.
 ///
 /// <para><b>"Refused by the check" is told apart from "failed for another reason"</b> by <see cref="GuardedHostFactory.ReachedBuild"/>:
 /// the checks run while <c>Program.cs</c> composes the host, and the factory's <c>ConfigureServices</c> callback runs only
@@ -18,43 +18,27 @@ namespace EShop.Basket.IntegrationTests.Configuration;
 [Category("Integration")]
 public class StartupGuardTests
 {
-    private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
+    private static string RealKey => TestJwtKeyPair.Shared.PublicKey;
 
-    /// <summary>What the tracked <c>appsettings.Development.json</c> ships: longer than 32 characters.</summary>
-    private const string TrackedDevelopmentKey =
-        "CHANGE_ME_generate_a_secure_key_at_least_32_characters_long_using_openssl_rand_base64_64";
-
-    [TestCase("#{JWT_SECRET_KEY}#-and-enough-padding-to-pass")]
-    [TestCase("CHANGE_ME_basket_jwt_secret_32_characters_x")]
-    [TestCase("LOCAL_basket_jwt_secret_at_least_32_chars_x")]
-    [TestCase("REPLACE_WITH_a_real_jwt_secret_of_32_chars")]
-    [TestCase("YOUR_JWT_SECRET_GOES_HERE_at_least_32_chars")]
-    [TestCase("basket-TestKey-jwt-secret-at-least-32-chars")]
-    [TestCase("a-placeholder-jwt-secret-of-at-least-32-chars")]
-    public void InProduction_TheHostRefusesToStart_WithAPlaceholderJwtKey(string key)
+    [TestCase("#{JWT_PUBLIC_KEY}#")]
+    [TestCase("CHANGE_ME_jwt_public_key")]
+    [TestCase("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE")] // cut off
+    public void InProduction_TheHostRefusesToStart_WithAPublicKeyThatIsNotOne(string key)
     {
         var (failure, reachedBuild) = Start("Production", key);
 
         reachedBuild.Should().BeFalse("the check runs while the host is composed, before it is built");
-        Messages(failure).Should().Contain(m => m.Contains("JWT SecretKey contains placeholder pattern"));
+        Messages(failure).Should().Contain(m => m.Contains("JwtSettings:PublicKeys:0 is not a PUBLIC KEY"));
     }
 
-    [Test]
-    public void InSandbox_TheTrackedDevelopmentJwtKey_IsRefused()
+    [TestCase("Production")]
+    [TestCase("Sandbox")]
+    public void TheHostRefusesToStart_WithoutAPublicKey(string environment)
     {
-        var (failure, reachedBuild) = Start("Sandbox", TrackedDevelopmentKey);
-
-        reachedBuild.Should().BeFalse("Sandbox is deployed and reachable, so it is guarded like Production");
-        Messages(failure).Should().Contain(m => m.Contains("JWT SecretKey contains placeholder pattern 'CHANGE_ME'"));
-    }
-
-    [Test]
-    public void InProduction_TheHostRefusesToStart_WithAJwtKeyShorterThan32Characters()
-    {
-        var (failure, reachedBuild) = Start("Production", RealKey[..31]);
+        var (failure, reachedBuild) = Start(environment, string.Empty);
 
         reachedBuild.Should().BeFalse();
-        Messages(failure).Should().Contain(m => m.Contains("at least 32 characters"));
+        Messages(failure).Should().Contain(m => m.Contains("JwtSettings:PublicKeys is not configured"));
     }
 
     /// <summary>The first three are what the tracked <c>appsettings.Production.json</c> ships when not substituted.</summary>
@@ -133,7 +117,7 @@ public class StartupGuardTests
             base.ConfigureWebHost(builder);
 
             builder.UseEnvironment(environment);
-            builder.UseSetting("JwtSettings:SecretKey", jwtKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", jwtKey);
             builder.UseSetting("Cors:AllowedOrigins:0", "https://shop.eshop-real.test");
             builder.UseSetting("CatalogService:BaseUrl", "http://catalog-api:8080/");
             builder.UseSetting("ConnectionStrings:Redis", "redis.invalid:6379,abortConnect=false");

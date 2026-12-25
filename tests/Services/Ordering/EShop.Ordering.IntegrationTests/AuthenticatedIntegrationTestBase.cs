@@ -56,12 +56,6 @@ public abstract class AuthenticatedIntegrationTestBase : IntegrationTestBase
         using var scope = Factory.Services.CreateScope();
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
-        var jwtKey = configuration["JwtSettings:SecretKey"];
-        if (string.IsNullOrWhiteSpace(jwtKey))
-        {
-            jwtKey = Fixtures.OrderingApiFactory.TestJwtSecretKey;
-        }
-
         var issuer = configuration["JwtSettings:Issuer"];
         if (string.IsNullOrWhiteSpace(issuer))
         {
@@ -84,7 +78,7 @@ public abstract class AuthenticatedIntegrationTestBase : IntegrationTestBase
         claims.AddRange(extraClaims);
 
         return TestAccessToken.Create(
-            new TestTokenSettings(jwtKey, issuer, audience),
+            new TestTokenSettings(issuer, audience),
             TestUserId,
             roles: role is null ? [] : [role],
             extraClaims: claims);

@@ -76,10 +76,8 @@ try
         environment: builder.Environment,
         additionalSources: "EShop.Basket");
 
-    // Basket audit S10 (M11): the shared JwtSecretGuard runs inside this call. The hand-rolled check here tested length
-    // only, so the tracked Development placeholder (CHANGE_ME_..., longer than 32 characters) would have booted Basket in
-    // Sandbox or Production.
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    // Reads the public keys access tokens are checked with, and stops the host here when there is none.
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
 
     builder.Services.AddAuthorization(options =>
     {

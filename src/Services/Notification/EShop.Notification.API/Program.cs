@@ -80,10 +80,10 @@ try
     // ---------------------------------------------------------------------------------------------------------
     // Admin panel S12 (endpoints #70, #71, #77). Notification's first web surface: JWT bearer authentication,
     // permission policies, CORS, a partitioned rate limiter and the OpenAPI document. NotificationConfigurationGuard
-    // has already refused a missing, short or placeholder signing key and an empty issuer or audience, so this
+    // has already refused a missing or malformed public key and an empty issuer or audience, so this
     // call cannot produce a host that rejects every token while reporting healthy.
     // ---------------------------------------------------------------------------------------------------------
-    builder.Services.AddEShopJwtAuthentication(builder.Configuration, builder.Environment);
+    builder.Services.AddEShopJwtAuthentication(builder.Configuration);
 
     // Decision Q4c: one policy per permission, held through a permission claim or through the Admin role.
     // No component declares an "Admin" policy: an admin endpoint asks for a permission. The journal needs

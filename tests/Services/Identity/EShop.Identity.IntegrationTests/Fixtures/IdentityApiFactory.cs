@@ -3,6 +3,7 @@ using EShop.Identity.Application.Telemetry;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Infrastructure.Data;
 using EShop.Identity.Infrastructure.Extensions;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -30,6 +31,11 @@ public class IdentityApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+
+        // Both halves: Identity signs with the one and checks with the other. The rest of the token settings are in
+        // appsettings.Testing.json; a key is made anew in every run and is in no file.
+        builder.UseSetting("JwtSettings:PrivateKey", TestJwtKeyPair.Shared.PrivateKey);
+        builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
 
         builder.ConfigureServices(services =>
         {

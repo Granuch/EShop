@@ -1,4 +1,5 @@
 using EShop.Payment.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,8 +9,7 @@ namespace EShop.Payment.IntegrationTests.Configuration;
 /// Payment audit Stage 11 (M8), ported from Ordering's. The startup checks act only outside Development and Testing,
 /// and every other host in this suite runs as Testing, so no other test could see one go. These run <c>Program.cs</c>
 /// as <b>Production</b> and as <b>Sandbox</b>. Each misconfiguration must stop the host with its own check's message.
-/// <para>Sandbox is checked since this stage. Payment used to exempt it from the JWT and connection-string checks,
-/// so a placeholder key booted payment-api while the same shared key crash-looped Identity. The Stripe webhook bypass
+/// <para>Sandbox is checked since this stage. Payment used to exempt it from the connection-string check. The Stripe webhook bypass
 /// is the one Sandbox exemption kept.</para>
 /// <para><b>How "stopped by a check" is told apart from "failed for another reason".</b> The checks run while
 /// <c>Program.cs</c> composes the host. The factory's <c>ConfigureServices</c> callback runs only when
@@ -22,37 +22,27 @@ namespace EShop.Payment.IntegrationTests.Configuration;
 [Category("Integration")]
 public class StartupGuardTests
 {
-    private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
+    private static string RealKey => TestJwtKeyPair.Shared.PublicKey;
     private const string RealOrigin = "https://shop.eshop-real.test";
     private const string RealConnection = "Host=127.0.0.1;Port=1;Database=eshop_payment;Username=payment;Password=k7Qp2vXw9sLm";
 
     private sealed record Setup(
         string Environment,
-        string JwtKey = RealKey,
+        string? JwtKey = null,
         string Origin = RealOrigin,
         string Connection = RealConnection,
         bool WebhookBypass = false);
 
-    [TestCase("#{JWT_SECRET_KEY}#-and-enough-padding-to-pass")]
-    [TestCase("CHANGE_ME_payment_service_secret_key_32_chars_min")]
-    [TestCase("LOCAL_payment_service_dev_secret_key_32_chars_min")]
-    [TestCase("REPLACE_WITH_a_real_jwt_secret_of_32_chars")]
-    [TestCase("YOUR_JWT_SECRET_GOES_HERE_at_least_32_chars")]
-    [TestCase("payment-TestKey-jwt-secret-at-least-32-chars")]
-    [TestCase("a-placeholder-jwt-secret-of-at-least-32-chars")]
-    public void InProduction_APlaceholderJwtKey_StopsTheHost(string key)
-        => AssertRefused(new Setup("Production", JwtKey: key), "JWT SecretKey contains placeholder pattern");
+    [TestCase("#{JWT_PUBLIC_KEY}#")]
+    [TestCase("CHANGE_ME_jwt_public_key")]
+    [TestCase("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE")] // cut off
+    public void InProduction_APublicKeyThatIsNotOne_StopsTheHost(string key)
+        => AssertRefused(new Setup("Production", JwtKey: key), "JwtSettings:PublicKeys:0 is not a PUBLIC KEY");
 
-    [Test]
-    public void InProduction_AJwtKeyShorterThan32Characters_StopsTheHost()
-        => AssertRefused(new Setup("Production", JwtKey: RealKey[..31]), "at least 32 characters");
-
-    /// <summary>The tracked Development key, which booted payment-api in Sandbox before this stage.</summary>
-    [Test]
-    public void InSandbox_APlaceholderJwtKey_StopsTheHost()
-        => AssertRefused(
-            new Setup("Sandbox", JwtKey: "LOCAL_payment_service_dev_secret_key_32_chars_min"),
-            "JWT SecretKey contains placeholder pattern 'LOCAL_'");
+    [TestCase("Production")]
+    [TestCase("Sandbox")]
+    public void NoPublicKey_StopsTheHost(string environment)
+        => AssertRefused(new Setup(environment, JwtKey: string.Empty), "JwtSettings:PublicKeys is not configured");
 
     [Test]
     public void InSandbox_APlaceholderConnectionString_StopsTheHost()
@@ -110,7 +100,7 @@ public class StartupGuardTests
             Assert.That(reachedBuild, Is.True,
                 "a clean configuration must pass every check, or the refusals prove nothing: " + string.Join(" | ", messages));
             Assert.That(
-                messages.Any(m => m.Contains("JWT SecretKey") || m.Contains("Cors:AllowedOrigins")
+                messages.Any(m => m.Contains("JwtSettings:PublicKeys") || m.Contains("Cors:AllowedOrigins")
                                   || m.Contains("ConnectionStrings:PaymentDb") || m.Contains("bypass is only allowed")),
                 Is.False,
                 string.Join(" | ", messages));
@@ -160,7 +150,7 @@ public class StartupGuardTests
             base.ConfigureWebHost(builder);
 
             builder.UseEnvironment(setup.Environment);
-            builder.UseSetting("JwtSettings:SecretKey", setup.JwtKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", setup.JwtKey ?? RealKey);
             builder.UseSetting("Cors:AllowedOrigins:0", setup.Origin);
             builder.UseSetting("ConnectionStrings:PaymentDb", setup.Connection);
             builder.UseSetting("Stripe:SkipWebhookSignatureVerification", setup.WebhookBypass ? "true" : "false");

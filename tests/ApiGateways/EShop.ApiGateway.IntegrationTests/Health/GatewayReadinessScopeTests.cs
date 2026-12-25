@@ -62,7 +62,7 @@ public sealed class GatewayReadinessScopeTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
-            builder.UseSetting("JwtSettings:SecretKey", "TestSecretKeyThatIsLongEnoughForHS256Algorithm12345!");
+            builder.UseSetting("JwtSettings:PublicKeys:0", EShop.Tests.Shared.TestJwtKeyPair.Shared.PublicKey);
             builder.UseSetting("JwtSettings:Issuer", "EShop.Identity");
             builder.UseSetting("JwtSettings:Audience", "EShop.Services");
         }

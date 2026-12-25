@@ -1,4 +1,5 @@
 using EShop.Basket.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 
@@ -18,7 +19,6 @@ namespace EShop.Basket.IntegrationTests.Configuration;
 [Category("Integration")]
 public class CatalogConfigurationTests
 {
-    private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
     private const string RealOrigin = "https://shop.eshop-real.test";
 
     [TestCase("")]
@@ -103,7 +103,7 @@ public class CatalogConfigurationTests
             base.ConfigureWebHost(builder);
 
             builder.UseEnvironment("Production");
-            builder.UseSetting("JwtSettings:SecretKey", RealKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", TestJwtKeyPair.Shared.PublicKey);
             builder.UseSetting("Cors:AllowedOrigins:0", RealOrigin);
             builder.UseSetting("ConnectionStrings:Redis", "redis.invalid:6379,abortConnect=false");
             builder.UseSetting("RabbitMQ:Host", "rabbitmq.invalid");

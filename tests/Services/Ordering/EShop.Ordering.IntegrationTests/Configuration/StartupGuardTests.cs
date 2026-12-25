@@ -1,4 +1,5 @@
 using EShop.Ordering.IntegrationTests.Fixtures;
+using EShop.Tests.Shared;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,9 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EShop.Ordering.IntegrationTests.Configuration;
 
 /// <summary>
-/// Ordering audit M7, closed by Stage 22 (D18). The JWT key check and <c>CorsOriginGuard</c> only act outside
-/// Development and Testing, and every other host in this suite runs as Testing, so nothing could see them go:
-/// deleting either call from <c>Program.cs</c> left the whole suite green. These tests run <c>Program.cs</c> as
+/// Ordering audit M7, closed by Stage 22 (D18). <c>CorsOriginGuard</c> only acts outside Development and
+/// Testing, and every other host in this suite runs as Testing with a good key, so nothing could see either check go. These tests run <c>Program.cs</c> as
 /// <b>Production</b> and assert that each misconfiguration stops the host with that check's own message.
 ///
 /// <para><b>How "stopped by the check" is told apart from "failed for another reason".</b> Both checks run
@@ -25,31 +25,27 @@ namespace EShop.Ordering.IntegrationTests.Configuration;
 [Category("Integration")]
 public class StartupGuardTests
 {
-    private const string RealKey = "k7Qp2vXw9sLm4tRz8bNc6yHd3fJg5aUe1oWi0";
+    private static string RealKey => TestJwtKeyPair.Shared.PublicKey;
     private const string RealOrigin = "https://shop.eshop-real.test";
 
-    [TestCase("#{JWT_SECRET_KEY}#-and-enough-padding-to-pass")]
-    [TestCase("CHANGE_ME_ordering_jwt_secret_32_characters")]
-    [TestCase("LOCAL_ordering_jwt_secret_at_least_32_chars")]
-    [TestCase("REPLACE_WITH_a_real_jwt_secret_of_32_chars")]
-    [TestCase("YOUR_JWT_SECRET_GOES_HERE_at_least_32_chars")]
-    [TestCase("ordering-TestKey-jwt-secret-at-least-32-chars")]
-    [TestCase("a-placeholder-jwt-secret-of-at-least-32-chars")]
-    public void InProduction_TheHostRefusesToStart_WithAPlaceholderJwtKey(string key)
+    [TestCase("#{JWT_PUBLIC_KEY}#")]
+    [TestCase("CHANGE_ME_jwt_public_key")]
+    [TestCase("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE")] // cut off
+    public void InProduction_TheHostRefusesToStart_WithAPublicKeyThatIsNotOne(string key)
     {
         var (failure, reachedBuild) = StartInProduction(key, RealOrigin);
 
         reachedBuild.Should().BeFalse("the check runs while the host is composed, before it is built");
-        Messages(failure).Should().Contain(m => m.Contains("JWT SecretKey contains placeholder pattern"));
+        Messages(failure).Should().Contain(m => m.Contains("JwtSettings:PublicKeys:0 is not a PUBLIC KEY"));
     }
 
     [Test]
-    public void InProduction_TheHostRefusesToStart_WithAJwtKeyShorterThan32Characters()
+    public void InProduction_TheHostRefusesToStart_WithoutAPublicKey()
     {
-        var (failure, reachedBuild) = StartInProduction(RealKey[..31], RealOrigin);
+        var (failure, reachedBuild) = StartInProduction(string.Empty, RealOrigin);
 
         reachedBuild.Should().BeFalse();
-        Messages(failure).Should().Contain(m => m.Contains("at least 32 characters"));
+        Messages(failure).Should().Contain(m => m.Contains("JwtSettings:PublicKeys is not configured"));
     }
 
     [Test]
@@ -68,7 +64,7 @@ public class StartupGuardTests
         var (failure, reachedBuild) = StartInProduction(RealKey, RealOrigin);
 
         reachedBuild.Should().BeTrue("a real key and a real origin must pass both checks, or the refusals above prove nothing");
-        Messages(failure).Should().NotContain(m => m.Contains("JWT SecretKey") || m.Contains("Cors:AllowedOrigins"));
+        Messages(failure).Should().NotContain(m => m.Contains("JwtSettings:PublicKeys") || m.Contains("Cors:AllowedOrigins"));
     }
 
     private static (Exception? Failure, bool ReachedBuild) StartInProduction(string jwtKey, string origin)
@@ -115,7 +111,7 @@ public class StartupGuardTests
             base.ConfigureWebHost(builder);
 
             builder.UseEnvironment("Production");
-            builder.UseSetting("JwtSettings:SecretKey", jwtKey);
+            builder.UseSetting("JwtSettings:PublicKeys:0", jwtKey);
             builder.UseSetting("Cors:AllowedOrigins:0", origin);
 
             // Required outside Development before Program.cs reaches the checks; never contacted.

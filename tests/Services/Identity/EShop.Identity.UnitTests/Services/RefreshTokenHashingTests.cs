@@ -1,3 +1,5 @@
+using EShop.BuildingBlocks.Infrastructure.Authentication;
+using EShop.Tests.Shared;
 using EShop.BuildingBlocks.Domain;
 using EShop.Identity.Domain.Entities;
 using EShop.Identity.Domain.Interfaces;
@@ -49,7 +51,7 @@ public class RefreshTokenHashingTests
 
         var settings = Options.Create(new JwtSettings
         {
-            SecretKey = "THIS_IS_A_TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM",
+            PrivateKey = TestJwtKeyPair.Shared.PrivateKey,
             Issuer = "issuer",
             Audience = "audience",
             RefreshTokenExpirationDays = 7
@@ -57,7 +59,7 @@ public class RefreshTokenHashingTests
 
         _service = new TokenService(
             settings,
-            AccessTokenSigning.Create(settings.Value, []),
+            AccessTokenSigning.Create(settings.Value, [JwtEcdsaKeys.ReadPublic(TestJwtKeyPair.Shared.PublicKey, "test")]),
             MockUserManager().Object,
             _repositoryMock.Object,
             _unitOfWorkMock.Object,

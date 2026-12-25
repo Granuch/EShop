@@ -10,6 +10,11 @@ namespace EShop.Tests.Shared;
 /// </summary>
 internal sealed class TestJwtKeyPair : IDisposable
 {
+    /// <summary>
+    /// The pair a suite's ordinary hosts are given and <c>TestAccessToken</c> signs with. One per test run, never disposed.
+    /// </summary>
+    public static TestJwtKeyPair Shared { get; } = new();
+
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
     /// <summary>What <c>JwtSettings:PrivateKey</c> takes on one line.</summary>
@@ -37,6 +42,10 @@ internal sealed class TestJwtKeyPair : IDisposable
             return Base64UrlEncoder.Encode(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         }
     }
+
+    /// <summary>For a token the library writes: it puts the key's id into the header, as Identity's tokens have it.</summary>
+    public SigningCredentials SigningCredentials
+        => new(new ECDsaSecurityKey(_key) { KeyId = KeyId }, SecurityAlgorithms.EcdsaSha256);
 
     public byte[] Sign(byte[] content, HashAlgorithmName hash) => _key.SignData(content, hash);
 

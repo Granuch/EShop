@@ -3,10 +3,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
-using System.Text;
 using System.Text.Json;
 using EShop.Basket.IntegrationTests.Fixtures;
-using Microsoft.IdentityModel.Tokens;
+using EShop.Tests.Shared;
 
 namespace EShop.Basket.IntegrationTests.Errors;
 
@@ -53,15 +52,12 @@ public class ProblemDetailsContractTests
 
     private static string CreateToken(string userId)
     {
-        var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes("TestSecretKeyThatIsLongEnoughForHS256Algorithm12345!"));
-
         var token = new JwtSecurityToken(
             issuer: "EShop.Basket.Test",
             audience: "EShop.Test",
             claims: [new Claim(ClaimTypes.NameIdentifier, userId)],
             expires: DateTime.UtcNow.AddMinutes(30),
-            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+            signingCredentials: TestJwtKeyPair.Shared.SigningCredentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

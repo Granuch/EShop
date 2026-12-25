@@ -112,7 +112,9 @@ When running mixed mode (some services local, some in Docker), verify connection
 
 ## Step 6: Run from CLI (Optional)
 
-You can start individual services from repository root, one per terminal.
+You can start individual services from repository root, one per terminal. Each needs the public key access tokens are
+checked with, and Identity the private one: set them first, as in
+[Running services without containers](jwt-key-pair.md#running-services-without-containers). The same goes for an IDE.
 
 ```bash
 dotnet run --project src/Services/Identity/EShop.Identity.API/EShop.Identity.API.csproj

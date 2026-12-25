@@ -15,7 +15,7 @@ namespace EShop.Payment.IntegrationTests.Fixtures;
 /// the host. They used to come through <c>ConfigureAppConfiguration</c>, which is applied only when the host is built,
 /// after those reads. That had two effects:</para>
 /// <list type="bullet">
-///   <item><c>Program.cs</c> checked and used the tracked <c>appsettings.json</c> placeholder JWT key. A
+///   <item><c>Program.cs</c> checked and used the JWT key the tracked <c>appsettings.json</c> had then, a placeholder. A
 ///   <c>PostConfigure&lt;JwtBearerOptions&gt;</c> then swapped the test key in.</item>
 ///   <item>The Stripe flags never reached the startup bypass check.</item>
 /// </list>
@@ -23,16 +23,15 @@ namespace EShop.Payment.IntegrationTests.Fixtures;
 /// </summary>
 public class PaymentApiFactory : WebApplicationFactory<Program>
 {
-    internal const string TestJwtSecretKey = "THIS_IS_A_TEST_ONLY_SECRET_KEY_32_CHARS_MINIMUM";
     internal const string TestJwtIssuer = "ESHOP_PAYMENT_TEST_ISSUER";
     internal const string TestJwtAudience = "ESHOP_PAYMENT_TEST_AUDIENCE";
 
-    /// <summary>The same three settings, for issuing a token this host accepts.</summary>
-    internal static readonly TestTokenSettings TokenSettings = new(TestJwtSecretKey, TestJwtIssuer, TestJwtAudience);
+    /// <summary>The same issuer and audience, for issuing a token this host accepts.</summary>
+    internal static readonly TestTokenSettings TokenSettings = new(TestJwtIssuer, TestJwtAudience);
 
     internal static readonly IReadOnlyDictionary<string, string?> Settings = new Dictionary<string, string?>
     {
-        ["JwtSettings:SecretKey"] = TestJwtSecretKey,
+        ["JwtSettings:PublicKeys:0"] = TestJwtKeyPair.Shared.PublicKey,
         ["JwtSettings:Issuer"] = TestJwtIssuer,
         ["JwtSettings:Audience"] = TestJwtAudience,
         ["RabbitMQ:Host"] = string.Empty,
