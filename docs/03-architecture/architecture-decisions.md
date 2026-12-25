@@ -420,7 +420,7 @@ already carries the answer and lives 15 minutes.
 
 ## ADR-009: Sign Access Tokens with a Key Pair
 
-**Status**: Accepted; Identity still signs with the shared secret until the setting is changed  
+**Status**: Accepted; production signs with the key pair, and the shared secret is still accepted until it is removed  
 **Date**: 2026-12-23  
 **Deciders**: Core maintainers
 
